@@ -726,3 +726,14 @@ If it changes manifest filenames, publish and verify those immutable packs with
 `scripts/publish-image-packs.py --env-file <private-R2-env-file>` before distributing
 an APK that references them. Old packs must remain for older installed versions.
 See `docs/IMAGE-PACK-COVERAGE-2026-09-19.md` at the repository root for this repair.
+
+## Check-in gate (2026-11-29)
+
+Before a major build/deploy/publish, follow `deploy/CHECKIN.md` from the repo root:
+scoped source/rights/secret review and tests, commit, trigger inspection, authorized
+non-force push, then fresh exact remote-ref verification. Use an isolated full release
+tree for unrelated WIP; never reset/stash/blanket-add it. The check-in receipt does not
+approve deployment. Preserve original source and artifact hashes, CI/build IDs and
+retrieval evidence after the separately authorized operation. Core release entrypoints
+fail closed on dirty/unpushed/mismatched source; newly added entrypoints must use the
+same guard. Historical artifact source and current publisher source are distinct.

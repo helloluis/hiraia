@@ -232,3 +232,14 @@ These were each learned the expensive way in September 2026. Full method and evi
 - The class-name field in the Tala QR is new (0.4.3): older teacher builds send none, and the
   student falls back to a generic heading. Both apps are 0.4.22 / 0.4.3 as of this writing;
   the canonical record is `docs/RELEASE-0.4.22-TALA-0.4.3.md`.
+
+## Check-in gate (2026-11-29)
+
+Before a major build/deploy/publish, follow `deploy/CHECKIN.md` from the repo root:
+scoped source/rights/secret review and tests, commit, trigger inspection, authorized
+non-force push, then fresh exact remote-ref verification. Use an isolated full release
+tree for unrelated WIP; never reset/stash/blanket-add it. The check-in receipt does not
+approve deployment. Preserve original source and artifact hashes, CI/build IDs and
+retrieval evidence after the separately authorized operation. Core release entrypoints
+fail closed on dirty/unpushed/mismatched source; newly added entrypoints must use the
+same guard. Historical artifact source and current publisher source are distinct.

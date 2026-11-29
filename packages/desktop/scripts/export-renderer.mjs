@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { verifyVoices } from '../../mobile/scripts/verify-voices.mjs';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const desktop = path.join(root, 'packages/desktop');
+execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(root, 'deploy/checkin_gate.py'), '--root', root, 'verify'], { stdio: 'inherit' });
 verifyVoices(path.join(root, 'packages/mobile'), { includeDownloads: true });
 // Metro enumerates every sibling for every image to discover scale variants.
 // Shard the selected illustrations instead of repeatedly scanning a 35k-file

@@ -1,6 +1,11 @@
 name: Windows preview
 on:
   workflow_dispatch:
+    inputs:
+      checkin-review:
+        description: 'Exact owner-generated source review JSON'
+        required: true
+        type: string
   push:
     branches: [codex/windows-preview-20260930]
     paths: ['.github/workflows/windows-preview.yml']
@@ -10,5 +15,6 @@ jobs:
   preview:
     uses: ./.github/workflows/windows-build.yml
     with:
+      checkin-review: ${{ inputs.checkin-review }}
       renderer-url: ${{ vars.HIRAIA_WINDOWS_PREVIEW_INPUT_URL }}
       renderer-sha256: ${{ vars.HIRAIA_WINDOWS_PREVIEW_INPUT_SHA256 }}

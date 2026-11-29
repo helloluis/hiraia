@@ -28,6 +28,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 MOBILE="$(cd "$HERE/.." && pwd)"
 REPO="$(cd "$MOBILE/../.." && pwd)"
+python3 "$REPO/deploy/checkin_gate.py" verify
 node "$HERE/verify-voices.mjs"
 python3 "$HERE/audit-image-packs.py" --check
 # Refuse to ship a stale or structurally incomplete required Grade 5 lesson manifest.

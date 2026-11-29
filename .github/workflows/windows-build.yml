@@ -2,6 +2,9 @@ name: Package and test Windows
 on:
   workflow_call:
     inputs:
+      checkin-review:
+        type: string
+        required: true
       renderer-artifact:
         type: string
         default: ''
@@ -17,11 +20,18 @@ jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 60
+    env:
+      HIRAIA_RELEASE_REF: ${{ github.ref }}
     steps:
       - run: git config --system core.longpaths true
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify reviewed source before packaging
+        env:
+          HIRAIA_CHECKIN_REVIEW_JSON: ${{ inputs.checkin-review }}
+        run: python -B deploy/ci_checkin.py
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -86,6 +96,14 @@ jobs:
           node packages/desktop/tests/e2e.cjs
       - name: Record verified Windows artifact
         run: node packages/desktop/scripts/artifact-manifest.cjs
+      - name: Retain source, CI and artifact manifest receipt
+        run: python deploy/checkin_gate.py finish --preflight "$env:HIRAIA_CHECKIN_PREFLIGHT" --output "$env:HIRAIA_CHECKIN_OUTPUT" --artifact build/windows-release/release.json --operation windows-build --verification "Packaged native/UI tests and artifact hashes passed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: checkin-receipt-windows-${{ github.sha }}
+          path: ${{ env.HIRAIA_CHECKIN_OUTPUT }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Complete the three-platform manifest
         if: inputs.renderer-artifact != ''
         run: python deploy/combine-app-artifacts.py build/desktop-inputs/release.json build/windows-release/release.json build/windows-release/all-platforms.json

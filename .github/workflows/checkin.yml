@@ -1,0 +1,23 @@
+name: Source check-in gate fixtures
+on:
+  workflow_dispatch:
+  push:
+    branches: ['audit/checkin-gates-*']
+  pull_request:
+    paths:
+      - 'deploy/checkin*'
+      - 'deploy/test_checkin*'
+      - 'deploy/publish*'
+      - 'deploy/update.sh'
+      - '.github/workflows/checkin.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          lfs: false
+      - run: python3 -B -m unittest discover -s deploy -p 'test_checkin*.py' -v

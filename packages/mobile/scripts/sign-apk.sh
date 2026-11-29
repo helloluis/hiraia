@@ -18,6 +18,7 @@
 #
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+python3 ../../deploy/checkin_gate.py verify
 
 PINNED="40d750d5576cb59c311c7ba713403e065b934967d7a7d1bc80652e1167a20c35"
 APK_IN="android/app/build/outputs/apk/release/app-release.apk"

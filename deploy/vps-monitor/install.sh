@@ -22,6 +22,8 @@
 # ============================================================================
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/../checkin-shell.sh"
+checkin_begin "$(cd "$HERE/../.." && pwd)"
 V="${1:-root@45.76.180.229}"
 SSH="-o StrictHostKeyChecking=no -o ConnectTimeout=15"
 SITE="${SITE:-/etc/nginx/sites-enabled/hiraia.b11.dev}"
@@ -162,3 +164,5 @@ cat <<EOF
    logs:    ssh $V 'tail -f /var/log/hiraia-monitor.log'
 ============================================================================
 EOF
+
+checkin_finish vps-monitor "Existing installer smoke checks completed; local payload hashes recorded" "$HERE/monitor.py" "$HERE/admin_app.py" "$HERE/pilot_analytics.py"

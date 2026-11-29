@@ -19,6 +19,8 @@
 # ============================================================================
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/../checkin-shell.sh"
+checkin_begin "$(cd "$HERE/../.." && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 V="${1:-root@10.77.0.20}"
 RELEASE="${VOICE_RELEASE:-$ROOT/voice-models/expanded-mini/1.0.0-preview.1}"   # weights are git-ignored
@@ -84,3 +86,5 @@ rssh 'curl -s -o /dev/null -w "  local synth %{http_code} %{time_total}s %{size_
 curl -s -o /dev/null -w "  public health %{http_code}\n" https://hiraia.org/api/voice/health
 LEXICON_SHA="$(sha256sum "$ROOT/pronunciation/brand-lexicon.json" | cut -d" " -f1)"
 curl -sf https://hiraia.org/api/voice/health | python3 -c 'import json,sys; h=json.load(sys.stdin); p=h.get("pronunciation") or {}; assert h["ok"] and p.get("sha256")==sys.argv[1], h; print("  public brand lexicon", p["brand_lexicon"], p["sha256"][:12])' "$LEXICON_SHA"
+
+checkin_finish voice-demo "Existing installer smoke checks completed; local payload hashes recorded" "$HERE/server.py"

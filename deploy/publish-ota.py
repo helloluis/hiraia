@@ -691,6 +691,8 @@ def build_update(args, apk, runtime, sha, bucket, key_path):
         assets=assets, expo_client=expo_client(),
         hiraia={'git': sha, 'apkVersionName': apk['versionName'], 'apkVersionCode': apk['versionCode']},
     )
+    import checkin_gate
+    checkin_gate.verify(ROOT, sha)  # Recheck after export, before the first upload.
     print(f'== {1 + len(assets)} content-addressed objects under {PREFIX}/assets/')
     outcomes = [bucket.put_immutable(f"{PREFIX}/assets/{bundle['sha256']}", bundle_path, 'application/javascript', bundle['sha256'])]
     for a in assets:
@@ -719,6 +721,7 @@ def republish(args, runtime, bucket, key_path):
     doc = json.loads(body)
     if doc.get('runtimeVersion') != runtime:
         sys.exit('!! that update belongs to another runtime')
+    verify_update_source(doc)  # Historical source must be preserved BEFORE signing/upload.
     doc['id'] = str(uuid.uuid4())
     doc['createdAt'] = iso_ms(dt.datetime.now(dt.timezone.utc))
     doc.setdefault('extra', {}).setdefault('hiraia', {})['republishedFrom'] = args.republish
@@ -726,6 +729,13 @@ def republish(args, runtime, bucket, key_path):
     print(f"== republish {args.republish} as {doc['id']}")
     body, _ = publish_signed(bucket, runtime, release, doc, key_path)
     return release, body
+
+
+def verify_update_source(doc):
+    import checkin_gate
+    checkin_gate.verify_ref(ROOT, checkin_gate.policy(ROOT)['repository'],
+        os.environ.get('HIRAIA_ARTIFACT_REF') or os.environ.get('HIRAIA_RELEASE_REF'),
+        doc['extra']['hiraia']['git'])
 
 
 def guard_rollback_target(bucket, runtime):
@@ -810,6 +820,7 @@ def measure_bundle(bundle):
 
 
 def main():
+    import checkin_gate
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--env-file', help='R2 credentials (see publish-release-assets.py); optional with --dry-run')
     ap.add_argument('--apk', type=Path, help='the SIGNED APK phones run (its fingerprint is the runtime)')
@@ -830,6 +841,10 @@ def main():
     ap.add_argument('--note', help='free text for channel.json history')
     ap.add_argument('--dry-run', action='store_true', help='everything local; upload and flip nothing')
     args = ap.parse_args()
+    checked_in = checkin_gate.verify(ROOT)
+    receipt_path = os.environ.get('HIRAIA_CHECKIN_OUTPUT')
+    if not args.dry_run and (not receipt_path or checkin_gate.external(ROOT, receipt_path).exists()):
+        ap.error('HIRAIA_CHECKIN_OUTPUT must name a new external OTA receipt')
     args.mode = ('republish' if args.republish else 'rollback' if args.rollback_to_embedded else
                  'promote' if args.promote else 'rollout' if args.rollout_only else
                  'channel' if args.channel_only else 'publish')
@@ -893,9 +908,22 @@ def main():
         sys.exit(f'!! {error}')
     print(f'== channel {PREFIX}/{runtime}/channel.json ({args.ring})')
     print('\n'.join(channel_summary(channel, nxt)))
+    selected = release or nxt[args.ring].get('release') or nxt['production'].get('release')
+    if selected and selected.get('kind') == 'update':
+        selected_body = body
+        if not selected_body:
+            selected_body, _ = bucket.get(release_keys(runtime, selected)[0])
+        if not selected_body:
+            sys.exit('!! selected OTA artifact manifest is absent; refusing channel change')
+        verify_update_source(json.loads(selected_body))
     bucket.put_channel(runtime, nxt, etag)
     if not args.dry_run:
         end_to_end(runtime, nxt, args.ring, release, body, bundle)
+        checkin_gate.receipt(ROOT, checked_in, receipt_path,
+            [{'name': 'channel.json', 'sha256': hashlib.sha256(serialize(nxt)).hexdigest(),
+              'bytes': len(serialize(nxt)), 'verification': 'existing signed OTA end-to-end verification',
+              'runtime': runtime, 'release': release}], operation='ota-' + args.mode,
+            verification='Existing signature/runtime and production/canary checks passed')
     print('\nledger: ' + json.dumps({**nxt['history'][-1], 'runtime': runtime, 'dryRun': args.dry_run}))
 
 

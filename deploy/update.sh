@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 #
 # Redeploy the latest `main` to this VPS:
-#   sync repo (hard reset to origin/main) -> install -> build web -> restart pm2.
+#   verified exact remote source -> install -> build web -> restart pm2.
 #
-# `main` is the single source of truth: this hard-resets the working tree, so do
-# NOT keep local edits on the server — commit them to the repo instead. Untracked
-# files (downloaded models, adapters, the SQLite DB outside the repo) are left alone.
+# Select the authorized exact release ref in an isolated checkout. Dirty or
+# unpushed source fails before any deployment mutation. Existing approval rules apply.
 #
 # Usage (on the VPS, from anywhere):
 #   /root/hiraia/deploy/update.sh
@@ -15,9 +14,10 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 
-echo "==> Syncing to origin/main"
-git fetch origin --quiet
-git reset --hard origin/main
+# The operator selects an isolated, reviewed, pushed release checkout first.
+# Do not reset a working copy or silently deploy a newer remote commit.
+source "$REPO/deploy/checkin-shell.sh"
+checkin_begin "$REPO"
 git log --oneline -1
 
 # Materialize any changed LFS adapters/blobs so the adapter-change check below sees REAL
@@ -75,3 +75,5 @@ if [ "$need_llm" = 1 ]; then
   echo "$cur_hash" > "$MARKER"
   echo "==> hiraia-llm now serving adapter $cur_hash"
 fi
+
+checkin_finish hiraia-web "Existing web HTTP and model checks completed; build hashes recorded" "$REPO/packages/web/.next/BUILD_ID" "$REPO/packages/web/.next/build-manifest.json"

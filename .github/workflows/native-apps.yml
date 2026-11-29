@@ -19,6 +19,11 @@ on:
       - '.github/workflows/native-apps.yml'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
+    inputs:
+      checkin-review:
+        description: 'Exact source review JSON produced by deploy/checkin_gate.py review'
+        required: true
+        type: string
 
 # No pull_request trigger: untrusted PR code must never run beside the signing key.
 permissions:
@@ -30,13 +35,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  source-preservation:
+    name: Verify source preservation before allocating the signing runner
+    runs-on: ubuntu-latest
+    env:
+      HIRAIA_RELEASE_REF: ${{ github.ref }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require the operator's exact source review
+        env:
+          HIRAIA_CHECKIN_REVIEW_JSON: ${{ inputs.checkin-review }}
+        run: python3 -B deploy/ci_checkin.py
   signed-platforms:
     name: Build and verify both signed APKs
+    needs: source-preservation
     # Enable only after provisioning the documented runner and private inputs.
     if: vars.HIRAIA_NATIVE_BUILDS == 'enabled'
     runs-on: [self-hosted, macOS, ARM64, hiraia-native]
     timeout-minutes: 120
     env:
+      HIRAIA_RELEASE_REF: ${{ github.ref }}
       HIRAIA_BUILD_INPUTS_DIR: ${{ vars.HIRAIA_BUILD_INPUTS_DIR }}
       JAVA_HOME: /opt/homebrew/opt/openjdk@17
       # Return the 6 GB Gradle heap when each build finishes on the shared Mac.
@@ -49,6 +70,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify reviewed source is preserved before using private build inputs
+        env:
+          HIRAIA_CHECKIN_REVIEW_JSON: ${{ inputs.checkin-review }}
+        run: python3 -B deploy/ci_checkin.py
       - name: Fetch the retrieval vectors
         run: git lfs pull --include='packages/mobile/assets/rag/*.bin'
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
@@ -116,6 +142,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0 # APKs are already compressed.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: checkin-receipt-android-${{ github.sha }}
+          path: ${{ env.HIRAIA_CHECKIN_OUTPUT }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Export the shared Windows renderer
         env:
           NODE_OPTIONS: --max-old-space-size=6144
@@ -142,3 +174,4 @@ jobs:
     uses: ./.github/workflows/windows-build.yml
     with:
       renderer-artifact: hiraia-desktop-inputs-${{ github.sha }}
+      checkin-review: ${{ inputs.checkin-review }}

@@ -45,6 +45,7 @@ import sys
 import urllib.request
 from pathlib import Path
 from app_artifacts import PLATFORMS, validate_pair
+import checkin_gate
 
 BUCKET = 'hiraia-assets'
 PUBLIC = 'https://assets.hiraia.org'
@@ -259,6 +260,26 @@ def main():
         if a.output.exists():
             ap.error('--output already exists')
         validate_pair(json.loads(a.release.read_text()), a.release.parent)
+    checked_in = None
+    if not a.check:
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads(a.release.read_text()) if a.release else None
+        checked_in = checkin_gate.verify(root, manifest['gitCommit'] if manifest else None)
+        receipt_path = os.environ.get('HIRAIA_CHECKIN_OUTPUT')
+        if not receipt_path or checkin_gate.external(root, receipt_path).exists():
+            ap.error('HIRAIA_CHECKIN_OUTPUT must name a new external publication receipt')
+        if a.asset:
+            retained = os.environ.get('HIRAIA_ARTIFACT_MANIFEST')
+            if not retained:
+                ap.error('Asset publication requires HIRAIA_ARTIFACT_MANIFEST with source and pinned artifacts')
+            records = json.loads(Path(retained).read_text())
+            if records.get('sourceCommit') != checked_in['commit']:
+                ap.error('Asset manifest source does not match reviewed checkout')
+            for asset_path in a.asset:
+                item = next((x for x in records.get('artifacts', []) if x.get('name') == Path(asset_path).name), None)
+                measured = checkin_gate.digest(asset_path)
+                if not item or any(item.get(k) != v for k, v in measured.items()) or not item.get('retainedAt'):
+                    ap.error('Asset manifest is missing retained location or exact hash/size')
     v = load_env(a.env_file)
     import boto3  # in the publish venv (see header)
     s3 = boto3.client('s3', endpoint_url=v['R2_ENDPOINT'], aws_access_key_id=v['R2_ACCESS_KEY_ID'],
@@ -273,9 +294,22 @@ def main():
         key = f'models/{os.path.basename(path)}'
         n, sha, _ = digests(path)
         print(f'== asset {path} ({n} bytes)')
+        ensure_immutable(s3, key, sha)
         upload(s3, key, path, IMMUTABLE, sha)
         head_public(key, n)
 
+    published = []
+    if a.release:
+        for item in manifest['artifacts'].values():
+            published.append({**checkin_gate.artifact(a.release.parent / item['path']),
+                              'url': PUBLIC + '/models/' + item['filename'],
+                              'verification': 'publisher S3 full readback and public HEAD'})
+    for asset_path in a.asset:
+        published.append({**checkin_gate.artifact(asset_path),
+                          'url': PUBLIC + '/models/' + Path(asset_path).name,
+                          'verification': 'publisher S3 full readback and public HEAD'})
+    checkin_gate.receipt(root, checked_in, receipt_path, published,
+                        operation='publish-release-assets', verification='Existing publisher readbacks passed')
 
 
 if __name__ == '__main__':

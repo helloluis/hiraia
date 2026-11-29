@@ -28,6 +28,8 @@
 # ============================================================================
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/../checkin-shell.sh"
+checkin_begin "$(cd "$HERE/../.." && pwd)"
 V="root@10.77.0.20"; OFFSITE_ENV=""; ROTATE=0; SKIP_BACKUP=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -146,3 +148,5 @@ cat <<EOT
    docs:         deploy/crm/README.md   docs/mbp-crm-integration.md
 ============================================================================
 EOT
+
+checkin_finish crm "Existing installer smoke checks completed; local payload hashes recorded" "$HERE/server.cjs" "$HERE/db.cjs" "$HERE/migrate.cjs" "$HERE/package-lock.json"

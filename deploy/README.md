@@ -68,9 +68,12 @@ restart it, run **one command on the VPS**:
 /root/hiraia/deploy/update.sh
 ```
 
-It hard-resets the repo to `origin/main` (so **don't keep local edits on the server**
-— commit them instead; untracked models/adapters/DB are left alone), runs
-`pnpm install && pnpm build`, restarts `pm2: hiraia-web`, and checks it returns 200.
+It now requires an isolated reviewed checkout whose HEAD exactly matches the authorized
+GitHub ref, as described in [CHECKIN.md](CHECKIN.md). It refuses dirty/unpushed source
+and never resets the working tree. Set the external review/output receipts and exact
+release ref first. After preservation checks, it runs `pnpm install && pnpm build`,
+restarts `pm2: hiraia-web`, and checks it returns 200. This command still needs the
+existing product deployment authorization.
 The model server (`pm2: hiraia-llm`) is left running; restart it with
 `pm2 restart hiraia-llm` only when the model/adapters or `run-llama-server.sh` change.
 

@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { spawnSync } = require('node:child_process');
+const { spawnSync, execFileSync } = require('node:child_process');
 const YAML = require('yaml');
 const desktop = path.resolve(__dirname, '..');
 const root = path.resolve(desktop, '../..');
@@ -12,6 +12,7 @@ const stage = path.join(root, 'build/desktop-stage');
 const platform = process.env.HIRAIA_PACKAGE_PLATFORM || process.platform;
 const arch = process.env.HIRAIA_PACKAGE_ARCH || process.arch;
 async function main() {
+  execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(root, 'deploy/checkin_gate.py'), '--root', root, 'verify'], { stdio: 'inherit' });
   if (!fs.existsSync(path.join(desktop, 'renderer/index.html'))) throw new Error('Export the desktop renderer first');
   fs.rmSync(stage, { recursive: true, force: true }); fs.mkdirSync(stage, { recursive: true });
   for (const name of ['src', 'scripts', 'assets', 'renderer', 'resources', 'qvac.config.json', 'forge.config.cjs']) {
@@ -21,6 +22,7 @@ async function main() {
   const pkg = JSON.parse(fs.readFileSync(path.join(desktop, 'package.json')));
   const identity = JSON.parse(fs.readFileSync(path.join(desktop, 'renderer/build-info.json')));
   const app = JSON.parse(fs.readFileSync(path.join(root, 'packages/mobile/app.json'))).expo;
+  execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(root, 'deploy/checkin_gate.py'), '--root', root, 'verify', '--expected-commit', identity.gitCommit], { stdio: 'inherit' });
   if (identity.version !== app.version || identity.versionCode !== app.android.versionCode) throw new Error('Renderer and application versions differ');
   pkg.version = identity.desktopVersion;
   pkg.packageManager = workspace.packageManager; pkg.pnpm = workspace.pnpm;

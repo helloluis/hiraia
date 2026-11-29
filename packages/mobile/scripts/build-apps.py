@@ -15,6 +15,7 @@ MOBILE = Path(__file__).resolve().parents[1]
 ROOT = MOBILE.parents[1]
 sys.path.insert(0, str(ROOT / 'deploy'))
 from app_artifacts import PLATFORMS, measure, validate_pair
+import checkin_gate
 
 
 def source_digest():
@@ -48,6 +49,7 @@ def run(command, log, env, cwd=MOBILE):
 
 
 def build(directory, env):
+    checked_in = checkin_gate.verify(ROOT)
     directory.mkdir(parents=True, exist_ok=False)
     # One formal model gate per pair, before either APK. No skip-gate release mode.
     initial = source_digest()
@@ -91,6 +93,9 @@ def build(directory, env):
                 'sourceSha256': initial, 'artifacts': artifacts}
     validate_pair(manifest, directory)
     (directory / 'release.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    checkin_gate.receipt(ROOT, checked_in, Path(os.environ['HIRAIA_CHECKIN_OUTPUT']),
+        [checkin_gate.artifact(directory / item['path']) for item in artifacts.values()],
+        operation='build-signed-platforms', verification='Existing exam, regression, signature and archive checks passed')
     # Update this pointer only after BOTH builds, signatures and archives passed.
     pointer = directory.parent / 'latest.json'
     temporary = directory.parent / '.latest.json.tmp'
@@ -116,6 +121,11 @@ def main():
             if sdk.is_dir():
                 env['ANDROID_HOME'] = str(sdk)
                 break
+    if not os.environ.get('HIRAIA_CHECKIN_OUTPUT'):
+        parser.error('HIRAIA_CHECKIN_OUTPUT must name a new external build receipt')
+    checkin_gate.external(ROOT, os.environ['HIRAIA_CHECKIN_OUTPUT'])
+    if Path(os.environ['HIRAIA_CHECKIN_OUTPUT']).exists():
+        parser.error('Check-in receipt exists; reconcile before retrying')
     directory = (args.output or ROOT / 'build/app-releases' / dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')).resolve()
     lock_dir = ROOT / 'build/app-releases'
     lock_dir.mkdir(parents=True, exist_ok=True)
