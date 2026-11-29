@@ -622,3 +622,41 @@ final tool also passes all five actual-installer HTTPS/rollback checks (19 reque
 Evidence: `evidence/publisher-permissions-20261129.json`. All staging stayed temporary
 and local. The approved installers and their original manifest bytes are unchanged;
 no renderer, packaging config, package lock, native workflow or production host changed.
+
+
+## Published previews and independent verification — 29 November 2026
+
+Release-owner bridge `0cbae802` reports demo.21 deployed at
+`3e5147553818071dd23c62389c8f91bca1bc43e6` and the exact approved production-check-1
+0.1.0 set published. The 04:30 UTC window did not run: the owner's idle-agent unload
+killed its in-session timer before any push/backup/host change. After Luis's later
+message, the actual locked window ran 07:25:17–07:32:11 UTC. No additional publication
+approval was requested. Owner ledger completion is `76ef173a9` on `tala-v1-filipino`.
+
+Independent full public read-back passed at 07:32:30 UTC. All three installer hashes,
+sizes and headers match the approved candidate. The immutable manifest remains
+`c87fbd2c…`; latest is 2,733 bytes, `0cf73d3f88d60d1cff4787194f672b1ed61cbc95ee350e8fd23f3e4867fe1b4b`,
+stable before and after the downloads. Both Android manifests match their baseline
+byte-for-byte. Four public browser cases (EN/FIL, 1280/390) passed all six check groups,
+with 354 allowed GETs and no HTTP errors. The initial pass's denied-count assertion
+failed on blocked Cloudflare analytics GETs; the preserved report shows the UI groups
+passed. Only the evidence assertion changed; the off-origin/write block stayed intact.
+No sign-in, AI call or production mutation ran from this lane.
+
+Automatic release-tag run `46237956731` is successful on Windows, Mac arm64, Mac x64
+and complete-set, independently confirmed through the public GitHub API. Those new
+demo.21 artifacts remain CI-only. Published downloads still point to the exact c8d99c048
+production-check-1 set. Remaining interactive/Materials/generated-multigrade gaps are
+unchanged, and the old five-account cleanup remains separately unanswered.
+
+Publication exposed one publisher request-header defect: the host's default Python
+User-Agent received Cloudflare 403. The first attempt left no pointer/lock/temp files;
+the owner inspected this and used a named-agent wrapper for the successful attempt.
+The follow-up adds the explicit `tala-stage-release/1` header, preserving TLS, URL,
+hash/size and atomic pointer protections. A local HTTPS regression failed with 403
+before the fix; all four publisher tests pass after it, and one public manifest read
+using the fixed function passes. No new promotion, deployment or native rebuild ran.
+
+Permanent links, exact hashes, current pipeline behavior and evidence are in
+[PUBLICATION-20261129.md](PUBLICATION-20261129.md). The old candidate remains a dated
+historical record with a prominent link to the publication report.

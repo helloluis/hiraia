@@ -90,7 +90,10 @@ def verify_https(url, expected_bytes, expected_sha):
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme != 'https' or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError('Public artifact URL must be plain HTTPS')
-    with urllib.request.urlopen(url, timeout=120) as response:
+    # Identify this read-back explicitly: the publication edge rejects urllib's
+    # generic default agent. Keep normal TLS and all byte/digest checks intact.
+    request = urllib.request.Request(url, headers={'User-Agent': 'tala-stage-release/1'})
+    with urllib.request.urlopen(request, timeout=120) as response:
         if urllib.parse.urlsplit(response.url).scheme != 'https':
             raise ValueError('HTTPS downgraded')
         digest = hashlib.sha256()

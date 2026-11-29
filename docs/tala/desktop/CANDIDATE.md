@@ -1,5 +1,11 @@
 # Tala desktop candidate — 28 November 2026
 
+**Historical candidate review.** Luis approved these exact previews on 29 November
+(`rq_vcfhuwyk`), and the release owner published them with `tala-v1-demo.21`.
+Use the [publication record and permanent downloads](PUBLICATION-20261129.md).
+The pre-approval statements below record the state when this candidate was reviewed;
+the test limits and incident history remain unchanged.
+
 **Verified unsigned preview; not published.** Windows x64, Mac Apple silicon and Mac
 Intel installers exist and passed native hosted-CI checks. Manual checks listed below
 remain unverified, so this is not a claim of exhaustive feature parity. Publication,
