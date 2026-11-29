@@ -43,7 +43,8 @@ function DeviceIcon({ edition, size = 22 }: { edition: Edition; size?: number })
 const CARD = 'flex min-w-0 flex-col gap-4 rounded-[1.25rem] border border-hairline bg-white p-5 shadow-card wide:p-8';
 const BUTTON =
   'inline-flex min-h-touch w-full items-center justify-between gap-3 rounded bg-talaTeal px-5 py-3 text-left font-medium text-white wide:w-auto wide:min-w-[22rem]';
-const TEXT_LINK = 'self-start text-small font-medium text-talaTealText underline underline-offset-2';
+// Text links keep a full touch target (the walk measures every link at 44 px or more).
+const TEXT_LINK = 'inline-flex min-h-touch items-center self-start text-small font-medium text-talaTealText underline underline-offset-2';
 
 function PreviewBadge() {
   const { t } = useT();
@@ -112,7 +113,7 @@ function AndroidCard({ android }: { android: ApkManifest }) {
       )}
       <DownloadLink href={android.file} label={t('download.button', { size: megabytes(android.bytes) })} meta={`v${android.version} · APK`} />
       <details className="text-small">
-        <summary className="cursor-pointer font-medium text-forest">{t('download.installTitle')}</summary>
+        <summary className="cursor-pointer py-3 font-medium text-forest">{t('download.installTitle')}</summary>
         <p className="mt-2 max-w-[40rem]">{t('download.installBody')}</p>
       </details>
       <a href="/download" className={TEXT_LINK}>
@@ -156,13 +157,26 @@ export function DownloadSection({ android, desktop }: { android: ApkManifest | n
   const [active, setActive] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  // Deep links, as on hiraia.org: /#download-windows opens that edition.
+  // Deep links, as on hiraia.org: /#download-windows opens that edition (the browser scrolls to its anchor below).
   useEffect(() => {
     const list = key ? (key.split(',') as Edition[]) : [];
     const fromHash = () => {
       if (!location.hash.startsWith('#download-')) return;
       const index = list.indexOf(location.hash.slice('#download-'.length) as Edition);
-      if (index >= 0) setActive(index);
+      if (index < 0) return;
+      setActive(index);
+      // The browser scrolls to the anchor, but pictures and the curriculum map above can still change height while the
+      // page settles: keep the section in place for a moment, until the visitor scrolls or touches anything.
+      const target = document.getElementById(location.hash.slice(1));
+      if (!target) return;
+      let settled = false;
+      const align = () => { if (!settled) target.scrollIntoView({ block: 'start' }); };
+      const stop = () => { settled = true; observer.disconnect(); };
+      const observer = new ResizeObserver(align);
+      observer.observe(document.body);
+      for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const) window.addEventListener(type, stop, { once: true, passive: true });
+      requestAnimationFrame(align);
+      window.setTimeout(stop, 2500);
     };
     fromHash();
     window.addEventListener('hashchange', fromHash);
@@ -193,6 +207,11 @@ export function DownloadSection({ android, desktop }: { android: ApkManifest | n
 
   return (
     <section id="download" aria-labelledby="home-download" className="scroll-mt-4 border-t border-hairline px-4 py-14 wide:px-8 wide:py-20">
+      {/* Real targets for /#download-<edition>, so the browser itself scrolls here (and keeps the place while the page
+          above settles); the effect above only picks the tab. Found missing by the desktop owner's review, 29 Nov. */}
+      {editions.map((edition) => (
+        <span key={edition} id={`download-${edition}`} aria-hidden="true" className="block h-0 scroll-mt-4" />
+      ))}
       <div className="mx-auto flex max-w-6xl flex-col gap-6 wide:gap-8">
         <h2
           id="home-download"

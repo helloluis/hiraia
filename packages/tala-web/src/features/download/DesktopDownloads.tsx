@@ -48,7 +48,7 @@ export function DesktopDownloads({ manifest }: { manifest: DesktopManifest | nul
               </span>
             </a>
             <details className="mt-2 text-small">
-              <summary className="cursor-pointer">{t('download.desktop.verify')}</summary>
+              <summary className="cursor-pointer py-3">{t('download.desktop.verify')}</summary>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
                 <dt className="text-forestMuted">{t('download.version')}</dt>
                 <dd>{manifest.version}</dd>
