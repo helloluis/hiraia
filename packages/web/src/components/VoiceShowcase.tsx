@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import styles from './VoiceShowcase.module.css';
+import { formatFileSize } from '@/lib/file-size';
 
 /*
  * Hiraia Voices — Expanded Mini 1.0.0-preview.1 (en + tl), 95,400,403 bytes per model.
@@ -9,7 +10,7 @@ import styles from './VoiceShowcase.module.css';
  * bundle/synthesize.py, default scales), peak-levelled to -1 dBFS and encoded to MP3.
  * Exact provenance: public/voices/samples.json.
  */
-const MODEL_MB = '95.4';
+const MODEL_BYTES = 95_400_403;
 
 type Sample = {
   id: string;
@@ -219,17 +220,17 @@ export function VoiceShowcase() {
             </h2>
             <p className="mt-3 px-1 font-zilla text-base font-medium leading-relaxed text-[var(--ink)] sm:text-[1.05rem]">
               We built our own text-to-speech models for Hiraia: one Filipino voice
-              and one English voice. At {MODEL_MB}&nbsp;MB each, they&apos;re small enough
+              and one English voice. At {formatFileSize(MODEL_BYTES, '\u00a0')} each, they&apos;re small enough
               to live on a student&apos;s phone and read science aloud offline. The
               Filipino voice also handles English science words mid-sentence, the way
               Filipino kids actually talk.
             </p>
             <ul className="mt-4 flex flex-wrap gap-2 px-1" aria-label="Model sizes">
               <li className={styles.chip}>
-                Filipino <b>{MODEL_MB} MB</b>
+                Filipino <b>{formatFileSize(MODEL_BYTES)}</b>
               </li>
               <li className={styles.chip}>
-                English <b>{MODEL_MB} MB</b>
+                English <b>{formatFileSize(MODEL_BYTES)}</b>
               </li>
             </ul>
           </div>

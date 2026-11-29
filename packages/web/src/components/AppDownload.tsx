@@ -5,6 +5,7 @@ import { DOWNLOAD } from '@/config/download';
 import { DOWNLOAD_PLATFORMS, platformRelease, type DownloadPlatform, type PlatformRelease } from '@/config/platforms';
 import talaManifest from '@/config/tala-download.json';
 import styles from './AppDownload.module.css';
+import { formatFileSize } from '@/lib/file-size';
 
 function DeviceIcon({device}: {device: DownloadPlatform['device']}) {
   return <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -48,7 +49,7 @@ function PlatformDownload({platform}: {platform: DownloadPlatform}) {
             <span>Download for {platform.name}</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 3v12m-5-4 5 5 5-5M5 21h14"/></svg>
           </a>
-          <p className={styles.fileMeta}>v{release.versionName} <span aria-hidden>·</span> {Math.round(release.bytes / 1_000_000)} MB <span aria-hidden>·</span> {format}</p>
+          <p className={styles.fileMeta}>v{release.versionName} <span aria-hidden>·</span> {formatFileSize(release.bytes)} <span aria-hidden>·</span> {format}</p>
           {platform.whatsNew?.version === release.versionName && <p className={styles.downloadNote}>{platform.whatsNew.text}</p>}
           {platform.downloadNote && <p className={styles.downloadNote}>{platform.downloadNote}</p>}
         </> : <p className={styles.pending}>Preview release pending</p>}
@@ -192,7 +193,7 @@ export function AppDownload() {
       <div><p className={styles.eyebrow}>Same Hiraia. Your choice of screen.</p>
         <h3>Download once. Keep learning offline.</h3></div>
       <p>The science cards and quizzes work without the AI model. Connect to download illustrations and, on devices with enough memory,
-        the optional tutor model (about {DOWNLOAD.modelDownloadGB} GB). Downloaded content stays available offline.</p>
+        the optional tutor model (about {Math.round(DOWNLOAD.modelDownloadGB)} GB). Downloaded content stays available offline.</p>
     </div>
     <div className={styles.sectionFoot}>
       <a href="/hiraia-whitepaper.pdf">Read how the on-device tutor works ↗</a>
@@ -262,7 +263,7 @@ function TalaDownload() {
             }}>
               <span className="flex-1">Download Tala v{tala.versionName} for Android</span>
               <span className="shrink-0 rounded-md bg-[var(--ink)] px-2 py-1 font-gothic text-[9px] uppercase tracking-[0.14em] text-[var(--stock)]">
-                {Math.round(tala.bytes / 1_000_000)} MB
+                {formatFileSize(tala.bytes)}
               </span>
               <span className="mc-arrow mc-arrow-dl" aria-hidden>
                 <svg viewBox="0 0 24 24"><path d="M12 3v12" /><path d="M7 11l5 5 5-5" /><path d="M5 21h14" /></svg>
