@@ -19,7 +19,7 @@ const output=path.join(root,'test-output',`offline-${process.platform}-${process
 const fixtureRoot=path.join(__dirname,'fixtures/offline-synthetic'),origin='https://tala.hiraia.org';
 const nonce='native-offline-'+crypto.randomBytes(8).toString('hex'),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const report={kind:'native Electron; SYNTHETIC local fixtures only',platform:process.platform,arch:process.arch,results:[],isolation:{},teardown:'pending',dialogLimits:'Save chooser is replaced with a test-owned destination; no interactive OS dialog claim.'};
-let app,page,onlinePage,server,fixture,base,step='startup';const fault={hash:null,mode:'unavailable',used:false};const netlogs=[],requests=[];
+let app,page,onlinePage,server,fixture,base,step='startup';const fault={hash:null,mode:'unavailable',used:false};const netlogs=[],requests=[];report.assetRequests=requests;
 const write=()=>fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
 async function check(name,fn){step=name;write();await bounded(fn(),90000,name);report.results.push({name,status:'passed'});console.log('PASS',name);write();}
 async function stop(){await closeElectron(app);app=null;}
@@ -86,9 +86,25 @@ async function savePack(p){
   // TransferStatus has its own fourth "saved" badge. Inspect the three cards,
   // and await their settled states, before following the separate local window.
   const cards=remote.locator('[data-pack-local-materials] h2').locator('..');
-  const states=await eventually(()=>cards.locator('[data-local-state]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-local-state'))),states=>states.length===3&&states.every(s=>s==='saved'),'three material cards saved',{timeout:45000});
+  const evidence={pack:p.id,remoteUrl:remote.url(),materialStates:[]};
+  (report.saveWindows??=[]).push(evidence);write();
+  let states;
+  try{
+    states=await eventually(async()=>{
+      evidence.materialStates=await cards.locator('[data-local-state]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-local-state')));
+      return evidence.materialStates;
+    },states=>states.length===3&&states.every(s=>s==='saved'),'three material cards saved',{timeout:45000});
+  }catch(error){
+    // Compare the visible badges with current persisted-file inspections. This
+    // makes a stale display distinguishable from an incomplete/failed transfer.
+    evidence.persisted=await bounded(remote.evaluate(async packId=>Promise.all(['plan','guide','slides'].map(async kind=>{
+      const result=await window.talaOffline.invoke('inspect',{id:`pack:${packId}:en:${kind}`});
+      return {kind,state:result.state,saved:!!result.saved};
+    })),p.id),3000,'failed card inspection').catch(()=>null);
+    write();throw error;
+  }
   assert.deepEqual(states,['saved','saved','saved']);
-  (report.saveWindows??=[]).push({pack:p.id,materialStates:states,allSavedBadges:await remote.locator('[data-pack-local-materials] [data-local-state=saved]').count(),remoteUrl:remote.url()});write();
+  evidence.allSavedBadges=await remote.locator('[data-pack-local-materials] [data-local-state=saved]').count();write();
   const target='tala-offline://app/#'+encodeURIComponent(`pack:${p.id}:en:plan`);
   page=await eventually(()=>app.windows().find(w=>w.url()===target),Boolean,'save opens the isolated local window',{timeout:45000});
   page.setDefaultTimeout(20000);await page.locator('[data-offline-reader]').waitFor();
@@ -112,7 +128,11 @@ async function exportKind(p,kind,first){
     const u=new URL(req.url,origin),hash=/\/assets\/([a-f0-9]{64})$/.exec(u.pathname)?.[1];
     if(req.headers.host!=='tala.hiraia.org'){res.writeHead(403);res.end();return;}
     if(hash){
-      requests.push({hash,offset:Number(u.searchParams.get('offset')||0)});
+      const request={hash,offset:Number(u.searchParams.get('offset')||0),encoding:u.searchParams.get('encoding')||'identity',
+        attempt:requests.filter(r=>r.hash===hash).length+1,phase:step,status:null,completion:'pending'};
+      requests.push(request);
+      res.once('finish',()=>{request.status=res.statusCode;request.completion='finished';});
+      res.once('close',()=>{if(request.completion==='pending'){request.status=res.headersSent?res.statusCode:null;request.completion='closed-before-finish';}});
       if(fault.hash===hash&&!fault.used){
         fault.used=true;
         if(fault.mode==='hold')return; // abort closes this request; no timer/replay
@@ -241,7 +261,13 @@ async function exportKind(p,kind,first){
   console.error('FAIL',step,JSON.stringify(report.failure));
   report.windows=[];
   if(app)for(const [index,win]of app.windows().entries())if(!win.isClosed()){
-    report.windows.push({index,url:win.url(),current:win===page,online:win===onlinePage});
+    const ui=await bounded(win.evaluate(()=>({fullscreen:document.fullscreenElement?.tagName??null,
+      dialogs:[...document.querySelectorAll('dialog')].map(d=>({open:d.open,modal:d.matches(':modal')})),
+      exportButtons:[...document.querySelectorAll('[data-offline-export] button')].map(button=>{
+        const r=button.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        return {text:button.textContent,hit:hit?.tagName??null,hitInside:!!hit&&(hit===button||button.contains(hit))};
+      })})),2000,'failure UI state').catch(()=>null);
+    report.windows.push({index,url:win.url(),current:win===page,online:win===onlinePage,ui});
     await bounded(win.screenshot({path:path.join(output,`failure-window-${index}.png`)}),3000,'failure window screenshot').catch(()=>{});
   }
   if(page&&!page.isClosed())await bounded(page.screenshot({path:path.join(output,'failure.png')}),3000,'failure screenshot').catch(()=>{});

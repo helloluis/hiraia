@@ -45,6 +45,10 @@ async function checkReader(page, reader, source, kind) {
     await page.keyboard.press('Home');
     await page.waitForFunction(id => document.querySelector('dialog[open] [data-slide-id]')?.getAttribute('data-slide-id') === id, source.slides[0].id);
     await page.keyboard.press('Escape');
+    // Entry/exit may cross a native fullscreen transition. Do not force the next
+    // click past a modal or hidden fullscreen stage; prove the reader is usable.
+    await page.waitForFunction(()=>!document.fullscreenElement&&!document.querySelector('dialog[open]'),{},{timeout:10000});
+    result.presenterExit={fullscreen:false,openDialogs:0};
   }
   return result;
 }

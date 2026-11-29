@@ -1,4 +1,4 @@
-# Offline curriculum candidate — source review checkpoint, 29 November 2026
+# Offline curriculum candidate — verification checkpoint, 30 November 2026
 
 This candidate saves published curriculum pack plans, teacher guides and slides
 on demand. It is **not released**. The live demo.21 website, desktop 0.1.0
@@ -46,15 +46,15 @@ Luis. No offline AI, destructive merge or full offline account-sync work is adde
 
 | Area | Executed evidence | Still required |
 |---|---|---|
-| Published plans | Real local cohort, 5 days in each of two packs, cold browser restart with networking disabled before entry | Windows/macOS and Android runtime |
-| Published guides | Original guide data; all 16 background paragraphs opened and compared; original PDF download/export hashes | Native reader/Save UI and device reopening |
-| Published slides | All 98 slides presented offline; 53 local image uses decoded; teacher notes checked; original PPTX hashes | Native Android, Windows/macOS; external Office opening |
-| Account isolation | Browser logout/switch/return; native-store/vault unit controls; retained copies lock rather than disappear | Real OS secure-store and Android Keystore execution |
+| Published plans | Real cohort: 5 days per pack after cold browser restart without networking; native ARM64 Science cold read/export with synthetic bytes | Windows/Intel cold reopen; Android runtime; native real-cohort coverage |
+| Published guides | Real guide text, 16 background paragraphs, original PDF hashes; native ARM64 Science cold read/export with synthetic bytes | Windows/Intel cold reopen; Android; interactive Save UI |
+| Published slides | Real browser: 98 slides, 53 local image uses, notes and original PPTX hashes; ARM64 synthetic cold presentation reached, then export click failed | New native run confirming presenter correction; Android; external Office opening |
+| Account isolation | Browser logout/switch/return; vault controls; native Windows/ARM64/Intel OS-protection preflight passes; ARM64 encrypted persisted files | Native account-switch walk; Android Keystore runtime |
 | Batches/updates | Browser interruption at 65,536 bytes, identity resume, selection intersections, dedup, partial success; synthetic failed replacement and cold old-copy reopen | Native pause/cancel/resume and device memory/storage |
 | Storage failure | Real browser UI with explicitly injected quota/unavailable-storage faults; file-store failure fixtures | Physical disk-full behavior; Android runtime |
 | Worker | Actual browser failed update, atomic successful update, cold runtime reload, kill switch; four lifecycle fixtures | Other browser engines |
 | Layout/copy | EN/FIL, 1366/390/344/717 widths, measured 44px controls, private screenshots | Assistive-technology and physical-device interaction |
-| Desktop | 42 Node tests; Linux secure-storage preflight correctly refused `basic_text` before registration | Packaged Windows x64 and both Mac architectures |
+| Desktop | 52 Node tests; six component interaction controls; native offline-4 partial passes; Linux refuses plaintext fallback | A passing complete native offline set |
 | Android | Six Kotlin runtime classes + instrumentation source compile; 51 JVM boundary cases; reader TypeScript passes | Gradle app build, emulator instrumentation and signed APK |
 
 The current real-cohort browser walk passes **27/27**. The synthetic walk passes
@@ -64,7 +64,7 @@ zero-user temporary database before local synthetic registration. The real walk
 reconciles 12 saved materials, 60 unique files and 8,314,958 logical bytes.
 Its draft source and generated demonstration video stay private, outside Git.
 
-Server tests: 382 passed, one existing skip. Web tests: 210 passed. Web/server
+Server tests at the prior runtime checkpoint: 385 passed, one existing skip. Web tests after the UI correction: 210 passed. Web/server
 type checks and the Next production build pass. These are local source checks,
 not native parity evidence. The server tests carry their own small synthetic
 fixture; production host builds need no desktop directory.
@@ -74,6 +74,15 @@ contains report hashes, result counts, source-file hashes and explicit limits.
 Full private receipts/screens/video remain in the task handoff directory on
 b11-002. No signed-in-only teaching text/PDF/PPTX has been committed to the public
 repository or made accessible to a GitHub runner.
+
+The latest completed native run is [offline-4](https://github.com/helloluis/hiraia/actions/runs/46287250577),
+source c14207a98. Windows and both Macs pass secure-storage initialization and
+Science first save/export. ARM64 passes seven offline checks, including a cold
+restart with all DNS denied and Science plan/guide reading and export. The run
+fails on stale hosted Math badges (Windows/Intel) and export after presenting
+(ARM64). Both defects have deterministic component reproductions and local fixes;
+a new complete native run is still required. Earlier failed runs remain recorded
+in OFFLINE-MATERIALS.md. No preview result has changed the published downloads.
 
 ## Security and platform design
 

@@ -1,0 +1,325 @@
+{
+  "baseCommit": "c14207a98f0c50599707906be0a7b32d5507a34f",
+  "kind": "local source verification; native offline-5 not run yet",
+  "date": "2026-11-30 Asia/Manila",
+  "node": "v24.21.0",
+  "sourceSha256": {
+    "packages/tala-web/src/features/offline/PackLocalMaterials.tsx": "ada173d4929159ff390a26e54db32a52836ba1ca43ebe55e3fe247f1c187f5f2",
+    "packages/tala-web/src/features/slides/Presenter.tsx": "28a301b03f6186f4f3f5387404b31e7d520351ce231ca695234d6d69e590a6f4",
+    "packages/tala-desktop/test/offline-native.cjs": "30710a9036ed151f29d731bad8418852721d69f1ec0d92b6a88969d637e7d61a",
+    "packages/tala-desktop/test/offline-reader-check.cjs": "f5d81287fd48de55810ec3f844a1febbf7c2f8227b8f4d855ecb18987e815a85",
+    "packages/tala-desktop/test/offline-interactions.cjs": "610201d843ee4c67536c71125000c3e96279463b9c70aa968393204c85f0be18"
+  },
+  "sharedPresenterApproval": "21b8e6d4b1ce4ff28d883c8c37320fed",
+  "rootLockSha256": "561eb926163ec08bcd719ec14cd98c01d6be5caaa890d3293022fd1dcb92ff45",
+  "commonGateSha256": "eddf0a48f15dc02507e1a6d7a1d914f5d0b0bdd0321db0ca991b017c7ebda285",
+  "filipinoSha256": "f3f4178873de2289b475bb1837c9fe998cf1f6d802072e9a449dce25c156d676",
+  "tests": {
+    "desktopNode": {
+      "passed": 52,
+      "failed": 0
+    },
+    "web": {
+      "passed": 210,
+      "failed": 0
+    },
+    "webTypeCheck": {
+      "exit": 0
+    },
+    "nextBuild": {
+      "exit": 0
+    },
+    "standaloneReaderBuild": {
+      "exit": 0
+    }
+  },
+  "walks": {
+    "real": {
+      "reportSha256": "e13b271b57fe5dd62015bc712a2abbf426834970e5d4b76a28a47b1f80471a14",
+      "passed": 27,
+      "teardown": "completed",
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403,
+        "tcpAttempts": 30,
+        "nonLoopbackConnections": 0,
+        "fixtureRequests": 601
+      },
+      "readerCoverage": [
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "plan",
+          "days": 5,
+          "paragraphs": 0,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "guide",
+          "days": 0,
+          "paragraphs": 12,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "slides",
+          "days": 0,
+          "paragraphs": 0,
+          "slides": 56,
+          "notes": 1,
+          "decodedImages": 11,
+          "presenterExit": {
+            "fullscreen": false,
+            "openDialogs": 0
+          }
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "plan",
+          "days": 5,
+          "paragraphs": 0,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "guide",
+          "days": 0,
+          "paragraphs": 4,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "slides",
+          "days": 0,
+          "paragraphs": 0,
+          "slides": 42,
+          "notes": 1,
+          "decodedImages": 42,
+          "presenterExit": {
+            "fullscreen": false,
+            "openDialogs": 0
+          }
+        }
+      ],
+      "upload": null
+    },
+    "synthetic": {
+      "reportSha256": "dddc79cdf9d459b8cb0f31bfe2db94e02f47fbc8b508583087839179cd7014f1",
+      "passed": 28,
+      "teardown": "completed",
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403,
+        "tcpAttempts": 31,
+        "nonLoopbackConnections": 0,
+        "fixtureRequests": 485
+      },
+      "readerCoverage": [
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "plan",
+          "days": 5,
+          "paragraphs": 0,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "guide",
+          "days": 0,
+          "paragraphs": 2,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "slides",
+          "days": 0,
+          "paragraphs": 0,
+          "slides": 12,
+          "notes": 1,
+          "decodedImages": 6,
+          "presenterExit": {
+            "fullscreen": false,
+            "openDialogs": 0
+          }
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "plan",
+          "days": 5,
+          "paragraphs": 0,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "guide",
+          "days": 0,
+          "paragraphs": 2,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "slides",
+          "days": 0,
+          "paragraphs": 0,
+          "slides": 12,
+          "notes": 1,
+          "decodedImages": 12,
+          "presenterExit": {
+            "fullscreen": false,
+            "openDialogs": 0
+          }
+        }
+      ],
+      "upload": null
+    },
+    "linuxFeatureWalk": {
+      "reportSha256": "f0ff7fe72b87176203931eccc851aa4244385710022b8f8e47634e14f41579cd",
+      "passed": 14,
+      "teardown": "completed",
+      "isolation": {
+        "fixtureRequests": 340,
+        "allPeersLoopback": true,
+        "healthBuildNonceVerified": true,
+        "tcpAttempts": 23,
+        "nonLoopbackConnections": 0
+      },
+      "readerCoverage": null,
+      "upload": {
+        "phase": "saved edit survived reload",
+        "listStatus": 200,
+        "fileChooserObserved": true,
+        "beginStatus": 200,
+        "beginRequests": 1
+      }
+    }
+  },
+  "componentControls": {
+    "kind": "actual React components in Chromium; simulated IPC and fullscreen timing",
+    "results": [
+      {
+        "name": "already-saved activation refreshes all three stale badges without a transfer",
+        "status": "passed",
+        "states": [
+          "saved",
+          "saved",
+          "saved"
+        ],
+        "inspections": 7
+      },
+      {
+        "name": "badge refresh reflects a changed or locked account, not a forced saved label",
+        "status": "passed",
+        "states": [
+          "online-only",
+          "online-only",
+          "online-only"
+        ]
+      },
+      {
+        "name": "normal fullscreen entry and Escape restore clickable controls",
+        "status": "passed",
+        "fullscreen": false,
+        "modal": false,
+        "exitCalls": 1
+      },
+      {
+        "name": "Escape before entry completes exits late fullscreen exactly once",
+        "status": "passed",
+        "fullscreen": false,
+        "modal": false,
+        "exitCalls": 1
+      },
+      {
+        "name": "presentation can be reopened after a late exit",
+        "status": "passed",
+        "fullscreen": false,
+        "modal": false,
+        "exitCalls": 2
+      },
+      {
+        "name": "a late old entry does not close an active new presentation",
+        "status": "passed",
+        "active": {
+          "fullscreen": true,
+          "modal": true,
+          "exitCalls": 0
+        },
+        "stopped": {
+          "fullscreen": false,
+          "modal": false,
+          "exitCalls": 1
+        }
+      }
+    ],
+    "pageErrors": []
+  },
+  "beforeFixControl": {
+    "kind": "actual React components in Chromium; simulated IPC and delayed fullscreen completion",
+    "checks": [
+      {
+        "name": "already-saved material reconciles initial stale status after activation",
+        "passed": false,
+        "states": [
+          "online-only",
+          "online-only",
+          "online-only"
+        ],
+        "reads": 4
+      },
+      {
+        "name": "ordinary fullscreen exit",
+        "passed": true,
+        "fullscreen": false,
+        "modal": false,
+        "exitCalls": 1
+      },
+      {
+        "name": "exit before fullscreen finishes",
+        "passed": false,
+        "fullscreen": true,
+        "modal": false,
+        "exitCalls": 0
+      }
+    ],
+    "pageErrors": [],
+    "passed": false
+  },
+  "nativeOffline4": {
+    "run": "https://github.com/helloluis/hiraia/actions/runs/46287250577",
+    "sourceCommit": "c14207a98f0c50599707906be0a7b32d5507a34f",
+    "completeSet": "withheld",
+    "diagnosticsManifestSha256": "ee6dc12ff4c38405f4b0dcf9a0a00dd064e0fd26a1d9f983f3fcde970c57461f",
+    "passedChecks": {
+      "darwin-arm64": 7,
+      "darwin-x64": 2,
+      "win32-x64": 2
+    },
+    "limits": "synthetic bytes only; no complete native offline pass; native fullscreen correction still needs new run"
+  },
+  "limits": [
+    "Chromium component IPC/fullscreen timing controls are explicit simulations",
+    "Browser quota faults are injected; no physical disk exhaustion claim",
+    "Linux feature walk uses test-owned temporary synthetic accounts and a local server",
+    "OS Save dialogs bypassed only by the test driver; Office and assistive technology unverified",
+    "Android APK build/sign/runtime pending release owner and wrapper review",
+    "Real published cohort remains private; no production or public content changes"
+  ]
+}

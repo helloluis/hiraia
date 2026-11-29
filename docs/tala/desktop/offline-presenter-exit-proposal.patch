@@ -1,0 +1,63 @@
+--- a/packages/tala-web/src/features/slides/Presenter.tsx
++++ b/packages/tala-web/src/features/slides/Presenter.tsx
+@@ -25,6 +25,19 @@
+ }
+ 
+ const fullscreenElement = () => (typeof document === 'undefined' ? null : (document.fullscreenElement ?? (document as FsDocument).webkitFullscreenElement ?? null));
++
++// Fullscreen entry is asynchronous. Stop only this presenter's own stage, even
++// when its request finishes after the teacher has already closed the dialog.
++function leaveStageFullscreen(element: Element | null) {
++  if (!element || fullscreenElement() !== element) return;
++  const doc = document as FsDocument;
++  try {
++    const pending = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.();
++    if (pending && typeof pending.catch === 'function') pending.catch(() => {});
++  } catch {
++    /* already left */
++  }
++}
+ 
+ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: (index: number) => void }>(function Presenter({ view, onExit }, ref) {
+   const { t } = useT();
+@@ -59,15 +72,7 @@
+     setHint(false);
+     if (hideTimer.current) clearTimeout(hideTimer.current);
+     if (hintTimer.current) clearTimeout(hintTimer.current);
+-    if (fullscreenElement()) {
+-      const doc = document as FsDocument;
+-      try {
+-        const p = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.();
+-        if (p && typeof (p as Promise<void>).catch === 'function') (p as Promise<void>).catch(() => {});
+-      } catch {
+-        /* already left */
+-      }
+-    }
++    leaveStageFullscreen(stage.current);
+     if (dialog.current?.open) dialog.current.close();
+     wake.current?.release().catch(() => {});
+     wake.current = null;
+@@ -94,7 +99,10 @@
+         s.focus({ preventScroll: true });
+         try {
+           const p = s.requestFullscreen ? s.requestFullscreen() : s.webkitRequestFullscreen?.();
+-          if (p && typeof (p as Promise<void>).then === 'function') (p as Promise<void>).then(() => (live.current.wentFull = true)).catch(() => {});
++          if (p && typeof (p as Promise<void>).then === 'function') (p as Promise<void>).then(() => {
++            if (live.current.active) live.current.wentFull = fullscreenElement() === s;
++            else leaveStageFullscreen(s);
++          }).catch(() => {});
+         } catch {
+           /* no full screen here: the dialog already covers the window */
+         }
+@@ -115,7 +123,10 @@
+   // Leaving full screen with Esc (or the browser's own control) stops presenting.
+   useEffect(() => {
+     const onFs = () => {
+-      if (fullscreenElement() === stage.current) live.current.wentFull = true;
++      if (stage.current && fullscreenElement() === stage.current) {
++        if (live.current.active) live.current.wentFull = true;
++        else leaveStageFullscreen(stage.current);
++      }
+       else if (live.current.wentFull && live.current.active) exit();
+     };
+     document.addEventListener('fullscreenchange', onFs);

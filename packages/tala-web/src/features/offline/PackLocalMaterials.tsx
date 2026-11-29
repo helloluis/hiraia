@@ -13,12 +13,13 @@ export function PackLocalMaterials({detail,initial='plan'}:{detail:PackDetail;in
   const {t}=useT(),o=useOfflineT(),{user}=useSession(),{client,status,epoch,accountEpoch,error,setError}=useOfflineClient();
   const [states,setStates]=useState<Record<string,string>>({}),[open,setOpen]=useState<string|null>(null),[busy,setBusy]=useState(false);
   const attempted=useRef('');
+  const [inspection,setInspection]=useState(0);
   const id=(kind:string)=>`pack:${detail.content.packId}:${detail.language}:${kind}`;
   useEffect(()=>{
     if(!client||status?.state==='downloading')return;let alive=true;
     Promise.all((['plan','guide','slides'] as const).map(async k=>[k,(await client.invoke('inspect',{id:id(k)})).state] as const)).then(p=>{if(alive)setStates(Object.fromEntries(p));}).catch(e=>{if(alive)setError(errorCopy(e));});
     return()=>{alive=false;};
-  },[client,detail.content.packId,detail.language,epoch,status?.state]);
+  },[client,detail.content.packId,detail.language,epoch,status?.state,inspection]);
   const activate=async(kind:'plan'|'guide'|'slides',update=false)=>{
     if(!client||busy)return;setBusy(true);setError(null);
     try{
@@ -35,7 +36,12 @@ export function PackLocalMaterials({detail,initial='plan'}:{detail:PackDetail;in
       }
       if(window.talaOffline){await window.talaOffline.openLibrary(id(kind));return;}
       setOpen(id(kind));
-    }catch(e){setError(errorCopy(e));}finally{setBusy(false);}
+    }catch(e){setError(errorCopy(e));}finally{
+      // An already-saved open performs no transfer and emits no completion event.
+      // Recheck the current account's files after activation, rather than keeping
+      // the initial (possibly locked) inspection on the hosted Library cards.
+      setInspection(n=>n+1);setBusy(false);
+    }
   };
   useEffect(()=>{
     if(!client)return;const key=`${detail.content.packId}:${detail.language}:${user?.id??'public'}:${initial}`;

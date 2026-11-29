@@ -432,3 +432,64 @@ redacted. Desktop source tests: 52/52 on Linux; syntax check passes. These are
 harness/regression results, not Windows/Mac offline coverage. The runtime,
 workflow, source gate, root lock, package manifests and security settings are
 unchanged by this follow-up. The next native tag remains with the release owner.
+
+### Offline-4 results and offline-5 corrections — 30 November 2026
+
+Native run [46287250577](https://github.com/helloluis/hiraia/actions/runs/46287250577)
+at c14207a98 failed; its complete set was withheld. The canonical profile proof
+now passes on all three platforms, confirming the Mac `/var` alias explanation.
+Windows DPAPI and both Mac secure-storage checks pass without substituting a
+test protector. All three save/open Science and verify its original synthetic
+PDF/PPTX exports. Apple silicon also saves Mathematics, reconciles encrypted
+files/dedup, restarts with all DNS denied before opening saved content, and
+reads/exports Science plans and guides offline. Its slides are read/presented
+but the subsequent export click fails. Intel and Windows stop at the hosted
+Mathematics cards' saved-state assertion. No native full-parity claim is made.
+
+The owner-provided diagnostics manifest is
+`ee6dc12ff4c38405f4b0dcf9a0a00dd064e0fd26a1d9f983f3fcde970c57461f`;
+the three reports and selected failure screenshots were independently read back
+and verified. The Math export cards are expected to say Online only at this
+point: the assertion concerns the three **viewer** cards before exports start.
+There is no measured rate-limit failure, so no retry loop or timeout increase
+is introduced.
+
+Two actual-component Chromium controls reproduced distinct defects, with IPC
+and delayed fullscreen completion explicitly simulated:
+
+- The initial three inspections return Online only, but activation finds an
+  existing verified local copy. No download occurs and no completion event
+  arrives, leaving stale badges. After activation the component now re-inspects
+  the current account's persisted files. It never assigns Saved unconditionally.
+- Escape closes the presenter before its fullscreen request finishes. The old
+  implementation then leaves a fullscreen stage in a closed dialog. The minimal
+  shared Presenter patch leaves only its own fullscreen stage and handles late
+  entry in both the completion callback and fullscreen-change event. An active
+  new presentation is retained. The release owner authorized exactly
+  `offline-presenter-exit-proposal.patch` (SHA-256
+  `1047ee1e839136ac2bf8b79d8b1c4507b9c62ae6f4529c485a905a1890f0d1cb`)
+  for local candidate testing in bridge `21b8e6d4b1ce4ff28d883c8c37320fed`;
+  final shared integration remains with that owner.
+
+`test/offline-interactions.cjs` runs six deterministic controls against the
+actual React components: stale-to-saved refresh without a transfer; truthful
+update/locked states; ordinary fullscreen exit; Escape before late entry;
+re-entry after that exit; and an active new presentation surviving an older
+request. All six pass. They are browser regression evidence, not native OS
+results. The native walk now records each asset request's status, encoding,
+offset, attempt count and completion, the failed badge inspections, and
+fullscreen/modal/hit-target state. The cold reader walk requires the presenter
+to close and leave fullscreen before exporting; it never forces a click.
+
+Source inspection also corrected an integration assumption: uploaded files at
+`/slides/mine/[uploadId]` use UploadEditor, which has no Presenter or in-app
+presentation action in this source. Their existing upload/edit/export walk
+remains the relevant regression. The shared presenter is used by pack slides,
+DeckEditor, Lightbox and lesson presentations.
+
+The root lock, dependency manifests, workflow, source gate, server routes,
+security settings and reviewed Filipino bytes are unchanged by this correction.
+The Android mini-workspace is already preserved at ced5a037e. Its existing-key
+build is still with the release owner, held by the coordinator's separate
+projection-output provenance correction; no new Luis permission is required
+for that candidate build. Publication remains unapproved.
