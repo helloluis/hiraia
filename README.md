@@ -16,8 +16,9 @@ Every copied file retains its exact original bytes and executable mode;
 original source commit. The projection has a new, independent Git identity.
 
 The later November 27 homepage file-size change belongs to its separate owner and
-is not included here. Current source on Luis's Mac was not inspected; an online
-build runner is not evidence of its working tree or unpushed work.
+is not included here. Mac work in progress is also outside this snapshot. The
+separate cross-project audit has measured that remaining preservation gap; an
+online build runner alone is not evidence that the Mac source is backed up.
 
 ## Published artifacts
 
