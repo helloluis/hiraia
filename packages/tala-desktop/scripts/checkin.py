@@ -18,7 +18,7 @@ import checkin_gate as gate
 BEGIN = 'HIRAIA-CHECKIN-REVIEW-BEGIN'
 END = 'HIRAIA-CHECKIN-REVIEW-END'
 FIXTURE_PATHS = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc',
-                 'tsconfig.base.json', 'patches', 'scripts/fix-qvac-win32.mjs', 'brand',
+                 'tsconfig.base.json', 'patches', 'scripts/fix-qvac-win32.mjs', 'packages/brand',
                  'packages/tala-core', 'packages/tala-server', 'packages/tala-web',
                  'packages/tala-desktop']
 

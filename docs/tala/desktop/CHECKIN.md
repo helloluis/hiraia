@@ -80,7 +80,7 @@ full reviewed checkout.
 
 Only the web/server test fixture is exported to `RUNNER_TEMP/tala-desktop-web` from
 the same Git commit: root package/lock/workspace/npm/TypeScript configuration,
-patches, the existing Windows postinstall script, brand, Tala core/server/web and
+optional patches, the existing Windows postinstall script, `packages/brand`, Tala core/server/web and
 desktop test seeds. It contains no production `.env`, database or teaching-library
 copy. `git archive` supplies original bytes, including LF curriculum packs. Before
 each feature/production driver uses it, the adapter verifies its commit/tree, exact
@@ -136,7 +136,7 @@ still the release owner's final verification.
 
 ## Evidence, limits and recovery
 
-Local Linux verification: 12 common fixtures, 18 Python desktop/publication tests and
+Local Linux verification: 12 common fixtures, 19 Python desktop/publication tests and
 18 Node tests. The publisher's four existing tests include a real loopback TLS
 server, controlled failed read-back, atomic rollback and private-umask permissions.
 Adapter tests use temporary local bare Git remotes and visibly synthetic installer

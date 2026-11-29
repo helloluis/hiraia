@@ -259,5 +259,23 @@ class DesktopGateTests(unittest.TestCase):
         self.assertFalse((args.root / '.promotion-lock').exists())
 
 
+class ActualSourceProjectionTest(unittest.TestCase):
+    def test_current_git_projection_keeps_all_curriculum_bytes_and_lock(self):
+        # This is an integrity test, not a build/operation authorization. Test
+        # the real committed folder layout as well as the small synthetic repos.
+        root = desktop.ROOT
+        proof = gate.identity(root)
+        with tempfile.TemporaryDirectory(prefix='tala-real-projection-test-') as temporary:
+            output = Path(temporary) / 'fixture'
+            result = desktop.create_fixture_workspace(root, output, proof)
+            self.assertEqual(result['sourceCommit'], proof['commit'])
+            packs = list((output / 'packages/tala-server/data/packs').glob('*.json'))
+            self.assertGreater(len(packs), 0)
+            for file in packs:
+                self.assertEqual(json.loads(file.read_bytes())['bytes'], file.stat().st_size)
+            self.assertEqual(gate.digest(root / 'pnpm-lock.yaml'), gate.digest(output / 'pnpm-lock.yaml'))
+            self.assertTrue((output / 'packages/brand').is_dir())
+
+
 if __name__ == '__main__':
     unittest.main()
