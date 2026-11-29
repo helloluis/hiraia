@@ -4,7 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { load } = require('js-yaml');
 for (const eol of ['LF', 'CRLF']) test(`production tag and prior native-local success are required (${eol} checkout)`, () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/tala-desktop.yml'), 'utf8').replace(/\r\n/g, '\n');
   const checkout = eol === 'CRLF' ? source.replace(/\n/g, '\r\n') : source;
@@ -37,18 +36,30 @@ test('both jobs gate full source on explicit annotated owner review; fixture pro
   assert.doesNotMatch(yaml, /git push|scripts\/stage-release.py|continue-on-error/);
 });
 test('runner paths initialize at step execution, never in unavailable job-level context', () => {
-  const source = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/tala-desktop.yml'), 'utf8');
-  const workflow = load(source);
-  for (const [name, job] of Object.entries(workflow.jobs)) {
-    for (const value of Object.values(job.env || {})) assert.doesNotMatch(String(value), /\brunner\s*\./);
-    const first = job.steps[0];
-    assert.equal(first.name, 'Initialize runner-local check-in paths');
-    assert.equal(first['working-directory'], '.');
-    assert.equal(first.shell, 'bash');
+  const source = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/tala-desktop.yml'), 'utf8').replace(/\r\n/g, '\n');
+  // Deliberately bounded extraction of this workflow's two initializer blocks.
+  // This is not a YAML parser: check-workflow.py/actionlint validates the complete
+  // YAML schema and context rules without importing an undeclared JS dependency.
+  const jobs = source.split('\njobs:\n')[1];
+  assert.ok(jobs);
+  const headers = [...jobs.matchAll(/^  ([a-z-]+):$/gm)];
+  assert.deepEqual(headers.map(h => h[1]), ['native', 'complete-set']);
+  for (const [index, header] of headers.entries()) {
+    const name = header[1], job = jobs.slice(header.index, headers[index + 1]?.index);
+    const environment = job.match(/^    env:\n([\s\S]+?)^    steps:\n/m)?.[1];
+    assert.ok(environment);
+    assert.doesNotMatch(environment, /\brunner\s*\./);
+    const first = job.split('    steps:\n')[1].split('\n      - ').slice(0, 1)[0];
+    assert.match(first, /^      - name: Initialize runner-local check-in paths\n/);
+    assert.match(first, /^        working-directory: \.$/m);
+    assert.match(first, /^        shell: bash$/m);
+    const block = first.match(/^        run: \|\n([\s\S]+)$/m)?.[1];
+    assert.ok(block);
+    const run = block.split('\n').map(line => { assert.ok(!line || line.startsWith('          ')); return line.slice(10); }).join('\n');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tala-workflow-env-'));
     const output = path.join(dir, 'environment');
     try {
-      execFileSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', first.run], {
+      execFileSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', run], {
         cwd: dir, env: { ...process.env, BASH_ENV: '', RUNNER_TEMP: '/temporary runner/with spaces', GITHUB_ENV: output },
       });
       const values = Object.fromEntries(fs.readFileSync(output, 'utf8').trim().split(/\r?\n/).map(line => {
@@ -57,7 +68,7 @@ test('runner paths initialize at step execution, never in unavailable job-level 
       assert.equal(values.HIRAIA_CHECKIN_REVIEW, '/temporary runner/with spaces/tala-checkin-review.json');
       assert.equal(values.HIRAIA_CHECKIN_OUTPUT, '/temporary runner/with spaces/tala-checkin-evidence');
       if (name === 'native') assert.equal(values.TALA_DESKTOP_FIXTURE_WORKSPACE, '/temporary runner/with spaces/tala-desktop-web');
-      assert.equal(job.env.HIRAIA_RELEASE_REF, '${{ github.ref }}');
+      assert.match(environment, /^      HIRAIA_RELEASE_REF: \$\{\{ github.ref \}\}$/m);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
 });

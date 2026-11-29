@@ -189,7 +189,7 @@ fails with an expression-context diagnostic. Shellcheck and pyflakes are not par
 of this result. [GitHub's context table](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability)
 documents the distinction between job-level env and step execution.
 
-Node fixtures now parse the job structure and execute each initializer in an empty
+Node fixtures now extract the two bounded job blocks and execute each initializer in an empty
 temporary working directory, checking exact environment-file values including spaces.
 19/19 Node tests passed with the existing locked desktop dependencies installed.
 A missing Playwright dependency in an operator's uninstalled checkout remains a
@@ -197,3 +197,11 @@ prerequisite failure of the old Linux preflight test, not evidence about this fi
 The first manual lint command used the package directory with a root-relative YAML
 path and failed to find it; the recorded validator resolves its path from its own
 file and passes. No native build, product tag or deployment was run for this correction.
+
+The release owner pushed `9843d1429` as an ordinary fast-forward; GitHub produced
+no workflow-file-issue run or native run. Common-gate fresh remote verification of
+that exact source passed here. Owner review also identified the new test's undeclared
+`js-yaml` import. A separate follow-up removes it, with no dependency/lock change.
+The bounded Node extraction is explicitly not a general YAML parser; actionlint
+remains the actual structural/context validation. `workflow.test.cjs` runs in CI's
+`npm test`; actionlint is the separate source-owner pre-push command above.

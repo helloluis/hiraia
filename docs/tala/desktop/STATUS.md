@@ -728,3 +728,9 @@ historical record with a prominent link to the publication report.
 - This bounded follow-up is separate from offline product WIP. The previous bundle
   remains retained; the new ordinary fast-forward must be reviewed/pushed before
   release-lane integration. Native execution of these new hooks remains unverified.
+- Owner pushed `9843d1429` ordinary fast-forward; no GitHub validation failure or
+  native workflow was triggered. Fresh common-gate remote verification passed here.
+  Owner review caught an undeclared `js-yaml` test import. The follow-up removes it
+  without changing package/lock files: bounded initializer-block extraction plus
+  execution, with actual full YAML/context validation still performed by actionlint.
+  The Node workflow test is part of CI `npm test`; actionlint remains pre-push only.
