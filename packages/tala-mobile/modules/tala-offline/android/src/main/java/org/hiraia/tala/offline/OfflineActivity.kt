@@ -55,7 +55,7 @@ class OfflineActivity : Activity() {
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) { handler.cancel() }
         }
         web.setDownloadListener { _, _, _, _, _ -> /* Only the explicit verified copy flow may export. */ }
-        setContentView(web); web.loadUrl("$origin/")
+        setContentView(OfflineInsets.container(this, web)); web.loadUrl("$origin/")
     }
     private fun denied() = WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0)))
     internal fun reply(id: String, result: JSONObject) {
