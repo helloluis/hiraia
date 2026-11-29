@@ -66,3 +66,42 @@ app, disable networking before relaunch, reopen/present/export, pause/cancel/
 resume, inject bounded storage failures, switch accounts, update and remove
 locally; reconcile files/bytes and measure memory. Native results are pending.
 Browser execution of the shared reader is not an Android result.
+
+### Separate-process reader walk (test source; execution pending)
+
+After native source/security review, prepare test-only bytes with the existing
+locked `tsx`:
+
+```
+node_modules/.bin/tsx packages/tala-mobile/scripts/prepare-offline-instrumentation.mts
+```
+
+The generator can read only the authored synthetic fixture in this repository;
+it refuses pack environment overrides. It uses the real server inventory builder,
+checks every asset and writes under `android/src/androidTest/assets/` only. These
+files never enter a release APK. Build the library's disposable test APK with the
+owner's toolchain and install it only on a dedicated emulator. Do not run the
+instrumentation against `com.hiraia.tala.next` or a physical teacher device.
+
+On that emulator, first run the existing boundary instrumentation (no arguments).
+Then use a fresh disposable test install for the material walk:
+
+```
+adb -s <emulator-serial> shell am instrument -w -e walkPhase save org.hiraia.tala.offline.test/org.hiraia.tala.offline.OfflineInstrumentation
+adb -s <emulator-serial> shell am force-stop org.hiraia.tala.offline.test
+adb -s <emulator-serial> shell am instrument -w -e walkPhase cold org.hiraia.tala.offline.test/org.hiraia.tala.offline.OfflineInstrumentation
+```
+
+The cold phase requires a saved success receipt, matching source and a different
+PID. Before establishing the session it installs a process-local transport that
+refuses every HTTP request. It restores the encrypted account binding, reads
+each plan and guide, presents every synthetic slide with decoded local images,
+rehashes the saved PDF/PPTX, and reconciles unique files and logical bytes. The
+save phase checks cross-pack hash deduplication. Each phase reports observed PSS
+samples, not a claim of continuous peak-memory measurement.
+
+This proves the Android reader component when executed. The transport is fake,
+although WebView, Keystore and persisted files are real; it is not evidence for
+Expo navigation, the system document chooser, native interrupted/failed batches,
+physical storage exhaustion or all whole-app acceptance cases. Those remain
+separate native checks. No phase silently clears earlier test data or retries.

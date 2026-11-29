@@ -274,3 +274,26 @@ production synthetic run, account cleanup or owner-AI fixture replay occurred.
 waiting_for_user: none. Next is exact-source security review and native candidate
 verification through 12af; new publication approval comes only with the tested
 candidate.
+
+### Native reader verification preparation after source review handoff
+
+- Candidate source `a95c438e2` was sent to the release owner in bridge
+  `945abcad77744172b546006c3920862a`, with private evidence separately in
+  `fede982a80e2465eb2644af6d30e0a36`. No native tag, APK, deploy or publication
+  was performed here. The owner reviews source/security before native execution.
+- A test-only Android fixture generator now uses the real server inventory
+  builder on the committed authored synthetic cohort. It generated 26 routes,
+  16 unique payloads and 278,307 bytes; every blob passed size/SHA-256 readback.
+  It rejects environment overrides rather than accepting a real/private library.
+  Generated files live only in the ignored androidTest asset directory.
+- Separate save/cold instrumentation phases require a different process ID and
+  matching source receipt. Cold transport refuses before session restore. The
+  test source exercises real Keystore/WebView/retained files, all three reader
+  kinds, original export hashes, logical-byte accounting and hash deduplication.
+  It does not claim Expo navigation, external Save UI or full native fault parity.
+- The first compile identified an Int/Long mismatch in the test's PSS counter;
+  changing it to Long made the six runtime and two instrumentation sources
+  compile. All 51 JVM boundary cases still pass. No Android runtime execution
+  has occurred; these additional tests remain pending the owner's build route.
+- The initial committed local-verification receipt remains evidence for its
+  original product/test hashes, not a native result or proof of these new tests.

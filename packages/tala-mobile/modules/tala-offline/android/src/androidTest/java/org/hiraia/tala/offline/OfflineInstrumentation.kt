@@ -29,7 +29,8 @@ class OfflineInstrumentation : Instrumentation() {
     private var reader: Activity? = null
     private var web: WebView? = null
     private var serial = 0
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private var walkPhase: String? = null
+    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); walkPhase = arguments?.getString("walkPhase"); start() }
     private fun checkCase(name: String, run: () -> Unit) {
         run(); results.put(JSONObject().put("name", name).put("status", "passed"))
     }
@@ -51,6 +52,12 @@ class OfflineInstrumentation : Instrumentation() {
         return JSONObject(JSONTokener(encoded).nextValue() as String)
     }
     override fun onStart() {
+        if (walkPhase != null) {
+            val result = OfflineMaterialWalk(this, walkPhase!!).run()
+            finish(if (result.optBoolean("passed")) Activity.RESULT_OK else Activity.RESULT_CANCELED,
+                Bundle().apply { putString("stream", result.toString(2) + "\n") })
+            return
+        }
         var status = Activity.RESULT_OK
         try {
             // Library instrumentation must never run against a teacher's app.
