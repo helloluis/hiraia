@@ -18,6 +18,7 @@ from pathlib import Path
 import shutil
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -28,6 +29,15 @@ HOOK = 'packages/tala-server/deploy/checkin/tala_checkin.py'
 KIT = ['deploy/checkin_gate.py', 'deploy/checkin-policy.json', 'deploy/test_checkin_gate.py',
        'packages/tala-server/deploy/deploy.sh', HOOK, 'packages/tala-server/deploy/checkin/projection-check.sh']
 CANONICAL = 'https://github.com/helloluis/hiraia'
+OPENED, RECORDING = [], [False]  # every file this test process opens while RECORDING (Python audit events)
+
+
+def _audit(event, args):
+    if RECORDING[0] and event == 'open' and args and isinstance(args[0], (str, bytes, os.PathLike)):
+        OPENED.append(os.fsdecode(args[0]))
+
+
+sys.addaudithook(_audit)
 RECORDS = ['build-manifest.json', 'lock-record.json', 'source-manifest.json']
 FRESH = ['fresh-before-projection.json', 'fresh-before-switch.json']
 
@@ -36,7 +46,11 @@ FAKES = {
 case "${1:-}" in
   --version) echo "${FAKE_PNPM_VERSION:-9.15.9}" ;;
   install) mkdir -p node_modules/.pnpm; echo "lockfileVersion: '9.0'" > node_modules/.pnpm/lock.yaml
-           echo "layoutVersion: 5" > node_modules/.modules.yaml ;;
+           echo "layoutVersion: 5" > node_modules/.modules.yaml
+           [ -z "${FAKE_LOCK_CHANGE:-}" ] || echo '# changed by the install' >> pnpm-lock.yaml
+           [ -z "${FAKE_INSTALL_REMOVE:-}" ] || rm -f "$FAKE_INSTALL_REMOVE"
+           [ -z "${FAKE_INSTALL_ADD:-}" ] || echo stray > "$FAKE_INSTALL_ADD"
+           [ -z "${FAKE_DURING_INSTALL:-}" ] || bash -c "$FAKE_DURING_INSTALL" >&2 ;;
   build) mkdir -p .next/server .next/cache; id="build-$(date +%s%N)"; echo "$id" > .next/BUILD_ID
          echo "page $id" > .next/server/page.js; echo runtime > .next/cache/fetch
          [ -z "${FAKE_DIRTY_BUILD:-}" ] || echo touched >> package.json
@@ -69,12 +83,38 @@ done
 exit $rc
 '''
 
+# Fixture stand-ins for the SDK's apksigner and aapt2: the expected (demo.1) APK reports demo.1's signer and identity,
+# any other APK the candidate's (FAKE_* overrides for the negative cases).
+APKSIGNER = r'''#!/bin/bash
+apk="${@: -1}"; digest="$FAKE_DEMO1_CERT"
+[ "$apk" = "$FAKE_EXPECTED_APK" ] || digest="${FAKE_CANDIDATE_CERT:-$FAKE_DEMO1_CERT}"
+echo "Signer #1 certificate DN: CN=Tala Next Demo"
+echo "Signer #1 certificate SHA-256 digest: $digest"
+echo "Signer #1 certificate SHA-1 digest: 0000000000000000000000000000000000000000"
+'''
+AAPT2 = r'''#!/bin/bash
+apk="${@: -1}"
+if [ "$apk" = "$FAKE_EXPECTED_APK" ]; then
+  echo "package: name='com.hiraia.tala.next' versionCode='1' versionName='1.0.0-demo.1' platformBuildVersionName='16'"
+else
+  echo "package: name='${FAKE_PACKAGE:-com.hiraia.tala.next}' versionCode='${FAKE_VERSION_CODE:-2}' versionName='${FAKE_VERSION_NAME:-1.0.0-demo.2}' platformBuildVersionName='16'"
+fi
+'''
+
 MOBILE_BUILD = r'''#!/usr/bin/env bash
 # Fixture stand-in for the package's build script: writes an APK and its manifest the way the real one does.
 set -euo pipefail
-variant="$1"; echo "$(basename "$0") TALA_QVAC=${TALA_QVAC:-unset}" >> "$FAKE_LOG"
+variant="$1"; package="$(cd "$(dirname "$0")/.." && pwd)"
+echo "$(basename "$0") TALA_QVAC=${TALA_QVAC:-unset} in $(cd "$package/../.." && pwd)" >> "$FAKE_LOG"
 [ -z "${FAKE_MOBILE_FAIL:-}" ] || exit 3
-[ -z "${FAKE_DIRTY_MOBILE:-}" ] || echo stray > "$(dirname "$0")/../stray.txt"
+[ -z "${FAKE_DURING_BUILD:-}" ] || bash -c "$FAKE_DURING_BUILD" >&2
+[ -z "${FAKE_BUILD_TOUCH_SOURCE:-}" ] || echo touched >> "$package/package.json"
+# the recipe's generated outputs, one file in each root
+for out in dist/_expo/static/js/android/index.hbc modules/tala-offline/android/src/main/assets/tala-offline/app.js \
+           .expo/settings.json android/app/build/outputs/apk/release/app-release.apk android/.gradle/8.14/cache.bin \
+           modules/tala-offline/android/build/tmp/compile.bin node_modules/.cache/metro/entry; do
+  mkdir -p "$(dirname "$package/$out")"; echo "generated $out" > "$package/$out"
+done
 mkdir -p "$FAKE_APK_OUT"; touch "$FAKE_APK_OUT/.script-ran"; apk="$FAKE_APK_OUT/$variant.apk"
 head -c 4096 /dev/urandom > "$apk"; printf '%s' "${FAKE_APK_VERSION:-1.0.0-demo.2}" >> "$apk"
 sha="$(sha256sum "$apk" | cut -d' ' -f1)"; [ -z "${FAKE_BAD_MANIFEST:-}" ] || sha=0000
@@ -125,6 +165,18 @@ class Sandbox:
                 'variant="$1"', 'variant=tala' if script == 'build-demo.sh' else
                 'variant=tala-$([ "${TALA_QVAC:-0}" = 1 ] && echo with-qvac || echo standard-check)'), mode=0o755)
         self.write('docs/notes.txt', 'notes\n')
+        # The Android build projection's inputs (and neighbours it must leave out).
+        self.write('tsconfig.base.json', '{"compilerOptions": {"target": "ES2022"}}\n')
+        self.write('packages/tala-mobile/package.json', '{"name": "@hiraia/tala-mobile"}\n')
+        self.write('packages/tala-mobile/modules/tala-offline/package.json', '{"name": "tala-offline"}\n')
+        self.write('packages/tala-mobile/build-workspace/package.json', '{"name": "tala-android-build-workspace"}\n')
+        self.write('packages/tala-mobile/build-workspace/pnpm-workspace.yaml', "packages:\n  - 'packages/tala-mobile'\n")
+        self.write('packages/tala-mobile/build-workspace/pnpm-lock.yaml', "lockfileVersion: '9.0'\n# fixture mini lock\n")
+        self.write('packages/tala-mobile/build-workspace/.npmrc', 'shamefully-hoist=true\n')
+        self.write('packages/tala-desktop/scripts/build-offline.cjs', '// fixture reader builder\n')
+        self.write('packages/tala-desktop/scripts/checkin.cjs', '// fixture fixturePaths\n')
+        self.write('packages/tala-desktop/scripts/other.cjs', '// not needed by the reader build\n')
+        self.write('packages/tala-desktop/src/main.cjs', '// desktop app, not projected\n')
         self.demo1 = self.commit('tala-v1-demo.1', tag='tala-v1-demo.1')
         self.write('packages/tala-web/package.json', '{"name": "@hiraia/tala-web", "version": "2"}\n')
         self.demo2 = self.commit('tala-v1-demo.2', tag='tala-v1-demo.2')
@@ -558,6 +610,23 @@ class Android(unittest.TestCase):
         self.addCleanup(self.https.close)
         self.env = self.s.env('tala-v1-demo.2', self.review, CURL_CA_BUNDLE=self.https.cert)
         self.builds = 0
+        # Stand-ins for the retained demo signing files (never opened) and a build-env.sh that changes no tool.
+        self.keys = Path(self.env['HOME']) / '.config/hiraia'
+        self.keys.mkdir(parents=True)
+        for name in ('tala-next-demo.keystore', 'tala-next-demo-signing.env'):
+            (self.keys / name).write_text('stand-in, never to be read\n')
+            (self.keys / name).chmod(0o600)
+        self.sdk = self.s.t / 'android-sdk'
+        (self.sdk / 'build-tools/36.0.0').mkdir(parents=True)
+        for name, body in (('apksigner', APKSIGNER), ('aapt2', AAPT2)):
+            (self.sdk / 'build-tools/36.0.0' / name).write_text(body)
+            (self.sdk / 'build-tools/36.0.0' / name).chmod(0o755)
+        self.build_env = f'export ANDROID_HOME={self.sdk}\n'
+        (self.keys / 'build-env.sh').write_text(self.build_env)
+        self.demo1 = self.s.t / 'android-archive/files/tala.apk'  # stands in for the published demo.1 tala.apk
+        self.demo1.parent.mkdir(parents=True)
+        self.demo1.write_bytes(os.urandom(2048) + b'demo.1')
+        self.env.update(FAKE_EXPECTED_APK=str(self.demo1), FAKE_DEMO1_CERT='ab' * 32)
 
     def adapter(self):
         """The adapter loaded from the fixture checkout, for in-process runs."""
@@ -566,23 +635,33 @@ class Android(unittest.TestCase):
         spec.loader.exec_module(mod)
         return mod, mod.load_gate(self.s.checkout)
 
-    def build(self, variant='demo', version='1.0.0-demo.2', ref='tala-v1-demo.2', out=None, fixed=None, **extra):
-        """build-apk around the (fixture) package build script, in process. FIXTURE-ONLY SUBSTITUTION, explicit:
-        APK_OUT (the scripts' fixed /tmp/tala-apk) is patched to a temporary folder, so no test touches the real one."""
+    def build(self, variant='demo', version='1.0.0-demo.2', ref='tala-v1-demo.2', out=None, fixed=None,
+              projection=None, expected_signer=None, **extra):
+        """build-apk around the (fixture) package build script, in process. FIXTURE-ONLY SUBSTITUTIONS, explicit:
+        APK_OUT (the scripts' fixed /tmp/tala-apk) is patched to a temporary folder, so no test touches the real one,
+        ANDROID_LOCK_SHA256 to the fixture's mini lock (the real pin is the reviewed b7146d28...), and EXPECTED_SIGNER to
+        the fixture's stand-in demo.1 APK (the real pin is e57b860b..., 22,785,838 bytes)."""
         self.builds += 1
         fixed = fixed or self.s.t / f'apk-{self.builds}'
+        self.projection = projection or self.s.t / f'projection-{self.builds}'
         env = dict(self.env, FAKE_APK_OUT=str(fixed), FAKE_APK_VERSION=version, **{k: str(v) for k, v in extra.items()})
         env['HIRAIA_RELEASE_REF'] = self.s.env(ref)['HIRAIA_RELEASE_REF']
         mod, gate = self.adapter()
         a = argparse.Namespace(variant=variant, out=str(out or fixed), evidence=str(self.s.evidence),
-                               root=self.s.checkout, run_dir=None)
+                               projection=str(self.projection), root=self.s.checkout, run_dir=None,
+                               expected_signer_apk=str(expected_signer or self.demo1))
+        demo1 = {'bytes': self.demo1.stat().st_size, 'sha256': hashlib.sha256(self.demo1.read_bytes()).hexdigest()}
+        self.run_dir = None
         error = None
+        lock = hashlib.sha256((self.s.upstream / 'packages/tala-mobile/build-workspace/pnpm-lock.yaml').read_bytes())
         with patch.dict(os.environ, env, clear=True), patch.object(mod, 'APK_OUT', fixed), \
+                patch.object(mod, 'ANDROID_LOCK_SHA256', lock.hexdigest()), patch.object(mod, 'EXPECTED_SIGNER', demo1), \
                 contextlib.redirect_stdout(io.StringIO()):
             try:
                 mod.build_apk(gate, self.s.checkout, a)
             except Exception as caught:  # Refused, or the gate's own refusal
                 error = caught
+        self.run_dir = a.run_dir
         name = {'demo': 'tala', 'with-qvac': 'tala-with-qvac', 'standard-check': 'tala-standard-check'}[variant]
         result = argparse.Namespace(returncode=1 if error else 0, stderr=str(error or ''))
         built = a.run_dir / 'build-receipt.json' if a.run_dir else Path('/nonexistent')
@@ -609,23 +688,196 @@ class Android(unittest.TestCase):
     def sha(path):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
-    def test_build_apk_guards_the_existing_routes(self):
+    def expected_android_paths(self):
+        trees = ('packages/tala-mobile/', 'packages/tala-core/', 'packages/tala-web/', 'packages/tala-server/',
+                 'packages/brand/')
+        files = ('packages/tala-desktop/scripts/build-offline.cjs', 'packages/tala-desktop/scripts/checkin.cjs',
+                 'tsconfig.base.json')
+        listing = self.s.git(self.s.upstream, 'ls-tree', '-r', '--name-only', '--full-tree', self.s.demo2).splitlines()
+        own = sorted(p for p in listing if p.startswith(trees) or p in files)
+        return own, {n: f'packages/tala-mobile/build-workspace/{n}'
+                     for n in ('package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.npmrc')}
+
+    def test_build_apk_builds_the_demo_from_the_android_projection(self):
         r, apk, manifest, built = self.build()
         self.assertEqual(r.returncode, 0, r.stderr)
+        record = json.loads((self.run_dir / 'android-projection.json').read_text())
+        own, root_metadata = self.expected_android_paths()
+        mapping = {f['path']: f['source'] for f in record['files']}
+        self.assertEqual(sorted(p for p in mapping if p not in root_metadata), own, 'exactly the selected trees and files')
+        self.assertEqual({p: mapping[p] for p in root_metadata}, root_metadata, 'root install metadata from build-workspace')
+        self.assertEqual(sorted(p for p in mapping if '/' not in p), sorted([*root_metadata, 'tsconfig.base.json']))
+        for name, source in root_metadata.items():
+            self.assertEqual((self.projection / name).read_bytes(), (self.s.upstream / source).read_bytes())
+        for absent in ('README.txt', 'deploy', 'docs', 'patches', 'scripts', 'packages/tala-desktop/src',
+                       'packages/tala-desktop/scripts/other.cjs'):
+            self.assertFalse((self.projection / absent).exists(), f'{absent} is not in the Android projection')
+        self.assertTrue(all(f['sha256'] and f['oid'] for f in record['files']), 'every mapping carries its hashes')
+        self.assertIn(f'build-demo.sh TALA_QVAC=unset in {self.projection}', self.s.calls(), 'ran inside the projection')
+        self.assertIn('pnpm install --frozen-lockfile', self.s.calls())
         receipt = json.loads(built.read_text())
+        lock = hashlib.sha256((self.s.upstream / root_metadata['pnpm-lock.yaml']).read_bytes()).hexdigest()
         self.assertTrue(receipt['operation'].startswith(f'tala-android-build demo version=1.0.0-demo.2 sha256={self.sha(apk)}'))
-        self.assertEqual(sorted(x['name'] for x in receipt['artifacts']), ['tala-apk.json', 'tala.apk'])
-        self.assertIn('build-demo.sh TALA_QVAC=unset', self.s.calls())
-        r, apk, _, built = self.build('with-qvac')
+        for fact in (f"projection tree {record['tree']}", f'build-workspace lock {lock}', self.sha(apk), self.sha(manifest)):
+            self.assertIn(fact, receipt['verification'])
+        self.assertEqual(sorted(x['name'] for x in receipt['artifacts']),
+                         sorted(['tala.apk', 'tala-apk.json', 'android-projection.json', 'android-lock-record.json',
+                                 'android-generated-outputs.json', 'android-signing-preflight.json',
+                                 'android-signer-check.json', 'fresh-before-build.json', 'fresh-before-receipt.json']))
+        self.assertIn('existing-file preflight (metadata only; not cryptographic signer proof)', receipt['verification'])
+        signer = json.loads((self.run_dir / 'android-signer-check.json').read_text())
+        self.assertEqual((signer['demo1']['certificateSha256'], signer['candidate']['certificateSha256']), (['ab' * 32],) * 2)
+        self.assertEqual({k: signer['candidate'][k] for k in ('package', 'versionCode', 'versionName')},
+                         {'package': 'com.hiraia.tala.next', 'versionCode': '2', 'versionName': '1.0.0-demo.2'})
+        self.assertEqual((signer['demo1']['versionCode'], signer['demo1']['versionName']), ('1', '1.0.0-demo.1'))
+        locks = json.loads((self.run_dir / 'android-lock-record.json').read_text())
+        self.assertEqual(locks['buildWorkspaceLock']['sha256'], lock)
+        self.assertEqual(locks['rootLockNotUsed']['sha256'],
+                         hashlib.sha256((self.s.upstream / 'pnpm-lock.yaml').read_bytes()).hexdigest())
+        for variant in ('with-qvac', 'standard-check'):
+            self.assertIn('out of scope', self.build(variant)[0].stderr)
+
+    def assert_build_refused(self, r, says, *, built):
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(says, r.stderr)
+        ran = bool([c for c in self.s.calls() if c.startswith('build-demo.sh')])
+        self.assertEqual(ran, built, 'whether build-demo.sh ran')
+        self.assertFalse(self.run_dir and (self.run_dir / 'build-receipt.json').exists(), 'no receipt')
+        self.s.log.write_text('')
+
+    def test_build_apk_refuses_a_changed_mini_lock_after_install(self):
+        self.assert_build_refused(self.build(FAKE_LOCK_CHANGE=1)[0], 'must stay byte-identical', built=False)
+
+    def test_build_apk_refuses_missing_or_extra_projected_files(self):
+        self.assert_build_refused(self.build(FAKE_INSTALL_REMOVE='packages/tala-core/index.ts')[0],
+                                  'packages/tala-core/index.ts is missing', built=False)
+        self.assert_build_refused(self.build(FAKE_INSTALL_ADD='packages/tala-mobile/stray.js')[0],
+                                  'Files outside the commit', built=False)
+
+    def test_build_apk_refuses_a_dirty_or_moved_source_between_preflight_and_build(self):
+        moved = f"git -C {self.s.upstream} push -q --force {CANONICAL} {self.s.demo1}:refs/tags/tala-v1-demo.2"
+        dirty = f"echo 'edited' >> {self.s.checkout}/README.txt"
+        self.assert_build_refused(self.build(FAKE_DURING_INSTALL=moved)[0], 'mismatch', built=False)
+        self.assertFalse((self.run_dir / 'fresh-before-build.json').exists())
+        self.s.push('main', '--tags')  # put the tag back
+        self.assert_build_refused(self.build(FAKE_DURING_INSTALL=dirty)[0], 'Dirty', built=False)
+        self.s.git(self.s.checkout, 'checkout', '-q', '--', '.')
+        self.assert_build_refused(self.build(FAKE_DURING_BUILD=dirty)[0], 'Dirty', built=True)  # before the receipt
+        self.assertFalse((self.run_dir / 'fresh-before-receipt.json').exists())
+
+    def test_build_apk_never_reads_a_key_path(self):
+        keys = self.keys
+        before = {n: (keys / n).stat() for n in ('tala-next-demo.keystore', 'tala-next-demo-signing.env')}
+        OPENED.clear()
+        RECORDING[0] = True
+        try:
+            r = self.build()[0]
+        finally:
+            RECORDING[0] = False
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(json.loads(built.read_text())['operation'].startswith('tala-android-build with-qvac '))
-        self.assertIn('build-variant.sh TALA_QVAC=1', self.s.calls())
-        self.assertEqual(self.build('standard-check')[0].returncode, 0)
-        self.assertIn('build-variant.sh TALA_QVAC=0', self.s.calls())
+        self.assertTrue(OPENED, 'the audit hook saw the wrapper open files')
+        self.assertEqual([p for p in OPENED if str(keys) in os.path.abspath(p)], [], 'no key path was opened')
+        for name, info in before.items():
+            now = (keys / name).stat()
+            self.assertEqual((now.st_mode, now.st_size, now.st_mtime_ns), (info.st_mode, info.st_size, info.st_mtime_ns))
+        record = json.loads((self.run_dir / 'android-signing-preflight.json').read_text())
+        self.assertEqual(sorted(record['signingFiles']['tala-next-demo.keystore']), ['bytes', 'exists', 'mode', 'mtime', 'path'],
+                         'metadata only, no hash')
+
+    def test_build_apk_permits_exactly_the_recipe_output_roots(self):
+        r, *_ = self.build()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        outputs = json.loads((self.run_dir / 'android-generated-outputs.json').read_text())
+        for root in ('packages/tala-mobile/dist/', 'packages/tala-mobile/.expo/', 'packages/tala-mobile/android/',
+                     'packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/',
+                     'packages/tala-mobile/modules/tala-offline/android/build/'):
+            entries = outputs['roots'][root]['entries']
+            self.assertTrue(entries and all(e['sha256'] and e['bytes'] for e in entries), root)
+        self.assertIn('packages/tala-mobile/node_modules', outputs['nodeModules']['folders'])
+        self.assertIn('node_modules', outputs['nodeModules']['folders'])
+
+    def test_build_apk_refuses_source_or_config_added_outside_the_output_roots(self):
+        for added in ('packages/tala-mobile/unreviewed-source.ts', 'packages/tala-web/next.config.extra.mjs',
+                      'packages/tala-mobile/modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/New.kt',
+                      'packages/tala-mobile/distx/a.js', 'packages/tala-mobile/android.json', 'unreviewed.config.js'):
+            with self.subTest(added):
+                change = f"mkdir -p $(dirname {added}) && printf 'export const unreviewed = true;\\n' > {added}"
+                self.assert_build_refused(self.build(FAKE_DURING_BUILD=change)[0], 'outside the generated outputs',
+                                          built=True)
+
+    def test_build_apk_refuses_missing_or_unsafe_signing_files_before_the_build(self):
+        for name in ('tala-next-demo.keystore', 'tala-next-demo-signing.env'):
+            for fault, says in (('missing', 'would create a NEW signing key'), ('mode 0644', 'mode 0600'),
+                                ('a link', 'regular file of this user')):
+                with self.subTest(name=name, fault=fault):
+                    key = self.keys / name
+                    kept = self.keys / f'{name}.kept'
+                    key.rename(kept)
+                    if fault == 'mode 0644':
+                        shutil.copy(kept, key)
+                        key.chmod(0o644)
+                    elif fault == 'a link':
+                        key.symlink_to(kept)
+                    r, apk, _, _ = self.build()
+                    self.assert_build_refused(r, says, built=False)
+                    self.assertFalse((apk.parent / '.script-ran').exists(), 'build-demo.sh was never invoked')
+                    key.unlink(missing_ok=True)
+                    kept.rename(key)
+
+    def test_build_apk_refuses_a_build_env_that_changes_the_tools(self):
+        other = self.s.t / 'other-tools'
+        other.mkdir()
+        (other / 'node').write_text('#!/bin/bash\necho v24.21.0\n')
+        (other / 'pnpm').write_text('#!/bin/bash\necho 9.15.4\n')
+        for tool in ('node', 'pnpm'):
+            (other / tool).chmod(0o755)
+        for env_line, says in ((f'export PATH={other}:$PATH', 'After sourcing build-env.sh the tools are'),
+                               ('export NODE_PATH=/elsewhere/node_modules', 'sets NODE_PATH'),
+                               ('export TALA_DESKTOP_FIXTURE_WORKSPACE=/elsewhere', 'TALA_DESKTOP_FIXTURE_WORKSPACE'),
+                               ('return 3', 'Sourcing ~/.config/hiraia/build-env.sh failed')):
+            with self.subTest(env_line):
+                (self.keys / 'build-env.sh').write_text(self.build_env + env_line + '\n')
+                r, apk, _, _ = self.build()
+                self.assert_build_refused(r, says, built=False)
+                self.assertFalse((apk.parent / '.script-ran').exists())
+        for tool, line in (('pnpm only', f'mkdir -p {self.s.t}/pnpm-only && cp {other}/pnpm {self.s.t}/pnpm-only/ && '
+                                          f'export PATH={self.s.t}/pnpm-only:$PATH'),):
+            (self.keys / 'build-env.sh').write_text(self.build_env + line + '\n')
+            self.assert_build_refused(self.build()[0], 'After sourcing build-env.sh the tools are', built=False)
+
+    def test_build_apk_requires_demo1_signer_and_identity(self):
+        for extra, says in (({'FAKE_CANDIDATE_CERT': 'cd' * 32}, "not demo.1's"),
+                            ({'FAKE_PACKAGE': 'com.example.other'}, 'The candidate package'),
+                            ({'FAKE_VERSION_CODE': '3'}, 'The candidate versionCode'),
+                            ({'FAKE_VERSION_NAME': '1.0.0-demo.9'}, 'The candidate versionName')):
+            with self.subTest(extra):
+                self.assert_build_refused(self.build(**extra)[0], says, built=True)
+        r, apk, _, _ = self.build(expected_signer=self.s.t / 'missing.apk')
+        self.assert_build_refused(r, 'is not the published demo.1 APK', built=False)
+        self.assertFalse((apk.parent / '.script-ran').exists(), 'refused before the build')
+        wrong = self.s.t / 'wrong.apk'
+        wrong.write_bytes(b'not demo.1')
+        r, apk, _, _ = self.build(expected_signer=wrong)
+        self.assert_build_refused(r, 'is not the published demo.1 APK', built=False)
+        self.assertFalse((apk.parent / '.script-ran').exists(), 'refused before the build')
+        (self.sdk / 'build-tools/36.0.0/apksigner').unlink()
+        self.assert_build_refused(self.build()[0], 'No executable apksigner', built=False)
+
+    def test_build_apk_refuses_module_leaks_and_other_tools(self):
+        for extra, says in (({'NODE_PATH': '/somewhere'}, 'NODE_PATH is set'),
+                            ({'TALA_DESKTOP_FIXTURE_WORKSPACE': '/x'}, 'TALA_DESKTOP_FIXTURE_WORKSPACE is set'),
+                            ({'FAKE_NODE_VERSION': 'v24.21.0'}, 'node on PATH is v24.21.0'),
+                            ({'FAKE_PNPM_VERSION': '9.15.4'}, 'pnpm on PATH is 9.15.4')):
+            self.assert_build_refused(self.build(**extra)[0], says, built=False)
+        leaky = self.s.t / 'leaky'
+        (leaky / 'node_modules').mkdir(parents=True)
+        self.assert_build_refused(self.build(projection=leaky / 'projection')[0], 'would be visible to the build',
+                                  built=False)
 
     def test_build_apk_refuses_another_output_folder_before_the_script_runs(self):
         r = self.s.hook('build-apk', '--variant', 'demo', '--out', str(self.s.t / 'custom'), '--evidence',
-                        str(self.s.evidence), env=dict(self.env, FAKE_APK_OUT=str(self.s.t / 'custom')))
+                        str(self.s.evidence), '--expected-signer-apk', str(self.demo1),
+                        env=dict(self.env, FAKE_APK_OUT=str(self.s.t / 'custom')))
         self.assertIn('only /tmp/tala-apk is accepted', r.stderr, 'the real constant, before /tmp/tala-apk is touched')
         fixed = self.s.t / 'fixed'  # stands in for /tmp/tala-apk holding a retained pair
         fixed.mkdir()
@@ -643,11 +895,10 @@ class Android(unittest.TestCase):
 
     def test_build_apk_refusals(self):
         for extra, says in (({'FAKE_MOBILE_FAIL': 1}, 'exited with 3'), ({'FAKE_BAD_MANIFEST': 1}, 'does not describe'),
-                            ({'FAKE_DIRTY_MOBILE': 1}, 'Dirty')):
+                            ({'FAKE_BUILD_TOUCH_SOURCE': 1}, 'differs from the commit')):
             r = self.build(**extra)[0]
             self.assertEqual(r.returncode, 1)
             self.assertIn(says, r.stderr)
-            (self.s.checkout / 'packages/tala-mobile/stray.txt').unlink(missing_ok=True)
         self.env.pop('HIRAIA_CHECKIN_REVIEW')
         r, *_ = self.build()
         self.assertIn('HIRAIA_CHECKIN_REVIEW', r.stderr)
@@ -664,7 +915,7 @@ class Android(unittest.TestCase):
                          (f'{self.https.base}/tala.apk', f'{self.https.base}/tala.apk?sha256={self.sha(a_apk)}'))
         self.assertTrue(proof['stableAlias']['tlsVerified'] and 'curl' in proof['stableAlias']['client'])
         self.assertEqual(done['preflight']['tala']['beforeSwap']['source']['commit'], self.s.demo2)
-        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        _, b_apk, b_manifest, b_built = self.build()
         self.assertIn('not the expected absent', self.publish(b_apk, b_manifest, b_built).stderr, 'compare-and-swap')
         self.assertEqual(self.publish(b_apk, b_manifest, b_built, expected=self.sha(a_apk)).returncode, 0)
         receipt_b = self.latest('publish')
@@ -691,8 +942,12 @@ class Android(unittest.TestCase):
         env = dict(self.env)
         del env['HIRAIA_CHECKIN_REVIEW']
         self.assertIn('HIRAIA_CHECKIN_REVIEW', self.publish(apk, manifest, built, env=env).stderr)
-        _, q_apk, q_manifest, q_built = self.build('with-qvac')
-        self.assertIn('Not a build receipt of the Tala Android demo build', self.publish(apk, manifest, q_built).stderr)
+        qvac = self.s.t / 'as-qvac'  # the demo build offered under the QVAC names: its receipt is for another variant
+        qvac.mkdir()
+        shutil.copy(apk, qvac / 'tala-with-qvac.apk')
+        shutil.copy(manifest, qvac / 'tala-with-qvac-apk.json')
+        self.assertIn('Not a build receipt of the Tala Android with-qvac build',
+                      self.publish(qvac / 'tala-with-qvac.apk', qvac / 'tala-with-qvac-apk.json', built).stderr)
         (self.s.upstream / 'later.txt').write_text('later\n')
         self.s.commit('later')
         self.s.push('main')  # the APK's source ref moved on: a historic build no longer matches it
@@ -707,7 +962,7 @@ class Android(unittest.TestCase):
         stale = self.s.t / 'stale'
         shutil.copytree(self.dest, stale)
         self.https.stable = stale  # a cache still serving the old files at /download/tala.apk; the cache-bust is fresh
-        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        _, b_apk, b_manifest, b_built = self.build()
         r = self.publish(b_apk, b_manifest, b_built, expected=self.sha(a_apk))
         self.assertEqual(r.returncode, 1)
         self.assertIn('does not serve the recorded tala.apk', r.stderr)
@@ -727,7 +982,7 @@ class Android(unittest.TestCase):
     def test_a_failed_second_write_puts_back_the_previous_pair(self):
         _, a_apk, a_manifest, a_built = self.build()
         self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
-        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        _, b_apk, b_manifest, b_built = self.build()
         mod, gate, a = self.in_process(b_apk, b_manifest, b_built, self.sha(a_apk))
         real, writes = mod.put, []
 
@@ -747,7 +1002,7 @@ class Android(unittest.TestCase):
     def test_a_pair_changed_after_preflight_is_not_replaced(self):
         _, a_apk, a_manifest, a_built = self.build()
         self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
-        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        _, b_apk, b_manifest, b_built = self.build()
         mod, gate, a = self.in_process(b_apk, b_manifest, b_built, self.sha(a_apk))
         real = mod.retain
 
@@ -787,7 +1042,7 @@ class Android(unittest.TestCase):
     def test_publish_refuses_a_retained_file_changed_after_retention(self):
         _, a_apk, a_manifest, a_built = self.build()
         self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
-        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        _, b_apk, b_manifest, b_built = self.build()
         mod, gate, a = self.in_process(b_apk, b_manifest, b_built, self.sha(a_apk))
         real_retain, real_put, writes = mod.retain, mod.put, []
 
@@ -820,7 +1075,7 @@ class Android(unittest.TestCase):
         _, a_apk, a_manifest, a_built = self.build()
         self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
         receipt_a = self.latest('publish')
-        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        _, b_apk, b_manifest, b_built = self.build()
         return (a_apk, a_manifest, a_built, receipt_a), (b_apk, b_manifest, b_built)
 
     def rollback_in_process(self, receipt, expected):
