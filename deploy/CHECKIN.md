@@ -97,6 +97,14 @@ backup/restore/key-rotation utilities and data pipelines are not source deploy g
 new deployment entrypoints must use the common contract before any mutation. Inventory
 them with owners rather than silently assuming `deploy/update.sh` is the whole system.
 
+The one-time `tools/cdn/upload-pilot-assets.py` migration is retired and refuses execution
+before loading credentials: its hard-coded historical APK/weight aliases must not be
+republished. `tools/reference-archive/archive.py` and CRM offsite backups preserve private
+data/artifacts under their existing archive/restore rules; they are not product deployment
+entrypoints. The two dated Dev Diary `stage.sh` files only prepare isolated historical
+previews and do not activate a deployment. `packages/web/scripts/build-deployment-map.py`
+and `check-deployment-map-touch.cjs` generate/check documentation, not production changes.
+
 ## Recovery and legacy artifacts
 
 Do not relabel an older artifact with the current tool SHA. A publisher for retained

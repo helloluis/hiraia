@@ -1,3 +1,5 @@
+raise SystemExit('Retired one-time pilot migration. Use the reviewed source and artifact gates in deploy/publish-release-assets.py; do not overwrite legacy aliases with this snapshot.')
+
 from pathlib import Path
 import json,hashlib,boto3
 from boto3.s3.transfer import TransferConfig

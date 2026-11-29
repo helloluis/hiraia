@@ -48,6 +48,13 @@ class EntrypointTests(unittest.TestCase):
             with self.subTest(path=path):
                 compile((ROOT / path).read_bytes(), path, 'exec')
 
+    def test_retired_pilot_uploader_refuses_before_loading_credentials(self):
+        import sys
+        result = subprocess.run([sys.executable, str(ROOT / 'tools/cdn/upload-pilot-assets.py')],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Retired one-time pilot migration', result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()
