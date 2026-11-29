@@ -710,7 +710,7 @@ class Android(unittest.TestCase):
         _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
         r = self.publish(b_apk, b_manifest, b_built, expected=self.sha(a_apk))
         self.assertEqual(r.returncode, 1)
-        self.assertIn('does not serve the published tala.apk', r.stderr)
+        self.assertIn('does not serve the recorded tala.apk', r.stderr)
         self.assertIn('the files that were live before are back', r.stderr)
         self.assertEqual(self.live(), [a_apk.read_bytes(), a_manifest.read_bytes()])
         self.assertTrue(json.loads(self.latest('publish', 'recovery.json').read_text())['restored'])
@@ -731,11 +731,11 @@ class Android(unittest.TestCase):
         mod, gate, a = self.in_process(b_apk, b_manifest, b_built, self.sha(a_apk))
         real, writes = mod.put, []
 
-        def flaky(src, dst):
+        def flaky(src, dst, expected):
             writes.append(dst.name)
             if len(writes) == 2:
                 raise OSError('disk full (injected on the second write)')
-            real(src, dst)
+            real(src, dst, expected)
 
         with patch.dict(os.environ, self.env, clear=True), patch.object(mod, 'put', flaky):
             with self.assertRaises(mod.Refused) as caught:
@@ -798,9 +798,9 @@ class Android(unittest.TestCase):
                 (kept / 'tala.apk').write_bytes(b'changed after retention')
             return kept
 
-        def counted(src, dst):
+        def counted(src, dst, expected):
             writes.append(dst.name)
-            real_put(src, dst)
+            real_put(src, dst, expected)
 
         with patch.dict(os.environ, self.env, clear=True), patch.object(mod, 'retain', retain_then_change), \
                 patch.object(mod, 'put', counted):
@@ -809,6 +809,90 @@ class Android(unittest.TestCase):
         self.assertIn('not the recorded file any more', str(caught.exception))
         self.assertEqual(writes, [], 'refused before any live write')
         self.assertEqual(self.live(), [a_apk.read_bytes(), a_manifest.read_bytes()], 'the live pair is unchanged')
+
+    # --- the published bytes must be the receipt's: never re-baselined to what landed -------------------------------
+
+    CORRUPTIONS = {'different bytes': lambda data: data + b' and more',
+                   'same length': lambda data: data[:-1] + bytes([data[-1] ^ 0xFF])}
+
+    def two_publications(self):
+        """A then B published for real; returns both, with the receipts of their publications."""
+        _, a_apk, a_manifest, a_built = self.build()
+        self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
+        receipt_a = self.latest('publish')
+        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        return (a_apk, a_manifest, a_built, receipt_a), (b_apk, b_manifest, b_built)
+
+    def rollback_in_process(self, receipt, expected):
+        mod, gate = self.adapter()
+        a = argparse.Namespace(recovery_receipt=str(receipt), dest=str(self.dest), retained=str(self.s.t / 'evidence/apk'),
+                               evidence=str(self.s.evidence), base_url=self.https.base, expected_live_sha256=expected,
+                               root=self.s.checkout, run_dir=None)
+        return mod, gate, a, mod.rollback_apk
+
+    def publish_in_process(self, apk, manifest, built, expected):
+        mod, gate, a = self.in_process(apk, manifest, built, expected)
+        return mod, gate, a, mod.publish_apk
+
+    def assert_refused_and_previous_live(self, run, *, previous, says):
+        mod, gate, a, operation, corrupt_where = run
+        with patch.dict(os.environ, self.env, clear=True), corrupt_where(mod):
+            with self.assertRaises(mod.Refused) as caught:
+                operation(gate, self.s.checkout, a)
+        self.assertIn(says, str(caught.exception))
+        self.assertFalse((a.run_dir / 'receipt.json').exists(), 'no successful receipt')
+        self.assertEqual(self.live(), [p.read_bytes() for p in previous], 'the prior live pair is back, exactly')
+
+    def corrupt_after_rename(self, corruption):
+        """Bytes in the destination change after put() has renamed its checked copy into place."""
+        def where(mod):
+            real = mod.put
+
+            def put_then_corrupt(src, dst, expected):
+                real(src, dst, expected)
+                if dst.name == 'tala.apk' and not getattr(put_then_corrupt, 'done', False):
+                    put_then_corrupt.done = True
+                    dst.write_bytes(corruption(dst.read_bytes()))
+            return patch.object(mod, 'put', put_then_corrupt)
+        return where
+
+    def corrupt_staging_copy(self, corruption):
+        """Bytes change in the staged temporary copy, before put() renames it."""
+        def where(mod):
+            real = mod.shutil.copyfile
+
+            def copy_then_corrupt(src, dst, *args, **kwargs):
+                result = real(src, dst, *args, **kwargs)
+                if Path(dst).name == '.tala.apk.tala-new' and not getattr(copy_then_corrupt, 'done', False):
+                    copy_then_corrupt.done = True
+                    Path(dst).write_bytes(corruption(Path(dst).read_bytes()))
+                return result
+            return patch.object(mod.shutil, 'copyfile', copy_then_corrupt)
+        return where
+
+    def test_publish_never_accepts_corrupted_published_bytes(self):
+        for kind, corruption in self.CORRUPTIONS.items():
+            for where, says in ((self.corrupt_after_rename, 'not the recorded'),
+                                (self.corrupt_staging_copy, 'staged copy of tala.apk is not the expected file')):
+                with self.subTest(kind=kind, where=where.__name__):
+                    self.setUp()
+                    (a_apk, a_manifest, _, _), (b_apk, b_manifest, b_built) = self.two_publications()
+                    run = self.publish_in_process(b_apk, b_manifest, b_built, self.sha(a_apk)) + (where(corruption),)
+                    self.assert_refused_and_previous_live(run, previous=(a_apk, a_manifest), says=says)
+
+    def test_rollback_never_accepts_corrupted_published_bytes(self):
+        for kind, corruption in self.CORRUPTIONS.items():
+            for where, says in ((self.corrupt_after_rename, 'not the recorded'),
+                                (self.corrupt_staging_copy, 'staged copy of tala.apk is not the expected file')):
+                with self.subTest(kind=kind, where=where.__name__):
+                    self.setUp()
+                    (_, _, _, receipt_a), (b_apk, b_manifest, b_built) = self.two_publications()
+                    self.assertEqual(self.publish(b_apk, b_manifest, b_built, expected=self.sha(self.live_apk())).returncode, 0)
+                    run = self.rollback_in_process(receipt_a, self.sha(b_apk)) + (where(corruption),)
+                    self.assert_refused_and_previous_live(run, previous=(b_apk, b_manifest), says=says)
+
+    def live_apk(self):
+        return self.dest / 'tala.apk'
 
 
 if __name__ == '__main__':

@@ -550,13 +550,16 @@ def apk_names(apk, manifest):
     return (apk.name, manifest.name), pair[1]
 
 
-def put(src, dst):
-    """Atomic replace; the file is already readable when it lands."""
+def put(src, dst, expected):
+    """Atomic replace; the staged copy must be exactly the expected file BEFORE it is renamed into place, and it is
+    already readable when it lands."""
     tmp = dst.with_name(f'.{dst.name}.tala-new')
     try:
         shutil.copyfile(src, tmp)
         with open(tmp, 'rb') as stream:
             os.fsync(stream.fileno())
+        if digest(tmp) != expected:
+            raise Refused(f'The staged copy of {dst.name} is not the expected file; it was not put in place')
         os.chmod(tmp, 0o644)
         os.replace(tmp, dst)
     finally:
@@ -648,23 +651,25 @@ def curl_get(url, workdir):
         os.unlink(tmp)
 
 
-def read_back(dest, names, base_url, token, workdir):
-    """Each published file read back at its stable address (what /download links to) AND with a cache-bust; both
-    must be the published bytes. The proof is bound into the receipt."""
+def read_back(dest, names, base_url, token, workdir, expected):
+    """Each published file must be the EXPECTED file (the receipt's, fixed before the swap) on disk, at its stable
+    address (what /download links to) and with a cache-bust. Never re-baselined to whatever landed."""
     artifacts = []
     for name in names:
         local = digest(Path(dest) / name)
+        if local != expected[name]:
+            raise Refused(f"The published {name} is {local['sha256']}, not the recorded {expected[name]['sha256']}")
         stable = curl_get(f'{base_url}/{name}', workdir)
         busted = curl_get(f'{base_url}/{name}?sha256={token}', workdir)
         for proof in (stable, busted):
-            if {k: proof[k] for k in ('bytes', 'sha256')} != local:
-                raise Refused(f"{proof['url']} does not serve the published {name}")
-        artifacts.append({'name': name, **local, 'url': stable['url'], 'verification': 'curl-full-tls-read-back',
-                          'readBack': {'stableAlias': stable, 'cacheBust': busted}})
+            if {k: proof[k] for k in ('bytes', 'sha256')} != expected[name]:
+                raise Refused(f"{proof['url']} does not serve the recorded {name}")
+        artifacts.append({'name': name, **expected[name], 'url': stable['url'],
+                          'verification': 'curl-full-tls-read-back', 'readBack': {'stableAlias': stable, 'cacheBust': busted}})
     return artifacts
 
 
-def swap(gate, a, pair, before, names, proof, operation, verification, expected):
+def swap(gate, a, pair, before, names, proof, operation, verification, expected, before_expected):
     """APK first (the page reads the manifest), then the read-back, then the receipt. ANY failure on the way, the
     second write included, puts back exactly the pair that was live before (or removes the new one)."""
     dest = Path(a.dest).resolve()
@@ -674,14 +679,14 @@ def swap(gate, a, pair, before, names, proof, operation, verification, expected)
             raise Refused(f'The retained {name} is not the recorded file any more; nothing was replaced')
     try:
         for name in names:
-            put(pair / name, dest / name)
-        artifacts = read_back(dest, names, a.base_url, pair.name.split('.')[0], a.run_dir)
+            put(pair / name, dest / name, expected[name])
+        artifacts = read_back(dest, names, a.base_url, pair.name.split('.')[0], a.run_dir, expected)
         gate.receipt(a.root, proof, a.run_dir / 'receipt.json', artifacts, operation=operation, verification=verification)
     except BaseException as error:
         try:
             for name in names:
                 if before:
-                    put(before / name, dest / name)
+                    put(before / name, dest / name, before_expected[name])
                 else:
                     (dest / name).unlink(missing_ok=True)
             restored = str(before) if before else 'nothing was live; the new files were removed'
@@ -737,7 +742,8 @@ def publish_apk(gate, root, a):
              f"tala-android-publish {names[0]} version={fields.get('version')} sha256={apk_digest['sha256']}",
              f"build receipt sha256 {proof['tala']['buildReceipt']['sha256']} (source {commit} on {ref}, re-checked "
              f"before the swap); replaced {live[names[0]]['sha256'] if live[names[0]] else 'nothing'}; "
-             "read back over HTTPS at the stable address and with a cache-bust", expected)
+             "read back over HTTPS at the stable address and with a cache-bust", expected,
+             {n: live[n] for n in names} if before else None)
 
 
 def rollback_apk(gate, root, a):
@@ -776,7 +782,8 @@ def rollback_apk(gate, root, a):
         proof['tala']['beforeSwap'] = fresh
         swap(gate, a, pair, before, names, proof, f"tala-android-rollback {names[0]} sha256={artifacts[0]['sha256']}",
              f"recovery receipt sha256 {proof['tala']['recoveryReceipt']['sha256']}; retained pair re-checked before "
-             "the swap; read back over HTTPS at the stable address and with a cache-bust", expected)
+             "the swap; read back over HTTPS at the stable address and with a cache-bust", expected,
+             {n: live[n] for n in names} if before else None)
 
 
 def build_apk(gate, root, a):

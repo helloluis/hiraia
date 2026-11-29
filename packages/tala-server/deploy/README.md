@@ -132,8 +132,10 @@ The publication:
 - re-checks the source ref, the tooling and the live pair right before the swap, then, immediately before the live
   writes, both retained files against the build receipt's hashes;
 - inside one guarded step: replaces both files (APK first), reads each back with `curl` over full TLS at its stable
-  address (`/download/tala.apk`) and with a `?sha256=` cache-bust, and writes the receipt with that proof. Any
-  failure, the second write included, puts back exactly the pair that was live before.
+  address (`/download/tala.apk`) and with a `?sha256=` cache-bust, and writes the receipt with that proof. Every
+  staged copy (before its rename), the file on disk, the stable address and the cache-bust must all equal the
+  receipt's recorded hashes (the build receipt, or for a rollback the recovery receipt); nothing is ever re-baselined
+  to what landed. Any failure, the second write included, puts back exactly the pair that was live before.
 
 A cached stable address therefore fails safely; purge the cache, then retry. Roll back with
 `… tala_checkin.py rollback-apk --recovery-receipt <an earlier publication receipt> --expected-live-sha256 <live>`.
