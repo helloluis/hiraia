@@ -23,9 +23,12 @@ import {
 } from '@/components/ui';
 import { LanguageSwitch } from '@/features/auth/LanguageSwitch';
 import { GoogleAccountSheets, type AccountSheet } from './GoogleAccountSheets';
+import { useOfflineT } from '@/features/offline/copy';
+import { registerOfflineRuntime } from '@/features/offline/runtime-worker';
 
 export function SettingsScreen() {
   const { t, lang } = useT();
+  const offline = useOfflineT();
   const router = useRouter();
   const { user, engine, signOut, network, setDataSaver, config } = useSession();
   const [accountSheet, setAccountSheet] = useState<AccountSheet>('none');
@@ -57,6 +60,15 @@ export function SettingsScreen() {
   return (
     <div className="flex flex-col gap-3 max-w-[40rem]">
       <PageHeader title={t('settings.title')} />
+
+      <section className="flex flex-col gap-2 rounded border border-hairline bg-white p-3">
+        <h2 className="text-title">{offline('offline.title')}</h2>
+        <p className="text-small">{offline('offline.includes')}</p>
+        <button className="min-h-touch self-start rounded border px-4" onClick={async()=>{
+          if(window.talaOffline){await window.talaOffline.openLibrary();return;}
+          try{await registerOfflineRuntime();window.location.assign('/offline/');}catch{setToast(offline('offline.networkFailed'));}
+        }}>{offline('offline.savedLibrary')}</button>
+      </section>
 
       {/* 1. Language */}
       <section className="rounded border border-hairline bg-white p-3 flex flex-wrap items-center justify-between gap-3">

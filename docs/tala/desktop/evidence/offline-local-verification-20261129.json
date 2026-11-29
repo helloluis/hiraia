@@ -1,0 +1,946 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "sourceBase": "58de59934bda13f22c22b20a8e38b1778acbaa0f",
+  "sourceState": "Offline working tree before candidate commit; per-file hashes below bind the actual tested implementation.",
+  "browserWalks": [
+    {
+      "receipt": "offline-browser-run-8",
+      "sha256": "5181a71387291277f415c787381ec1f1d1236ba8980541830ca7677d26a59301",
+      "bytes": 62765,
+      "kind": "actual Chromium browser; local server; published sample copies",
+      "results": [
+        {
+          "name": "fail-closed local health, zero-user database and production-host negative control",
+          "status": "passed"
+        },
+        {
+          "name": "actual local synthetic registration",
+          "status": "passed"
+        },
+        {
+          "name": "science: first activation saves and opens actual published material",
+          "status": "passed"
+        },
+        {
+          "name": "science: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: first activation saves and opens actual published material",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "public runtime cache contains no API, account response or material file",
+          "status": "passed"
+        },
+        {
+          "name": "Settings totals reconcile with independently decrypted, hash-verified files; shared files fetched once",
+          "status": "passed"
+        },
+        {
+          "name": "English/Filipino offline Settings fit phone, foldable and desktop viewports with labelled touch controls",
+          "status": "passed"
+        },
+        {
+          "name": "cold browser restart with networking disabled BEFORE offline entry",
+          "status": "passed"
+        },
+        {
+          "name": "science plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "logout and account switch hide every old plan, guide, slide and export",
+          "status": "passed"
+        },
+        {
+          "name": "interrupted shared material dependency remains partial and survives restart",
+          "status": "passed"
+        },
+        {
+          "name": "Grade and Term intersection selects exact editions; a failed batch keeps successful materials",
+          "status": "passed"
+        },
+        {
+          "name": "returning to the original account restores its retained copies without downloading them",
+          "status": "passed"
+        },
+        {
+          "name": "explicit per-material removal changes only this device and preserves separately saved exports",
+          "status": "passed"
+        },
+        {
+          "name": "simulated storage-full estimate and IndexedDB quota error preserve old copies in the real browser UI",
+          "status": "passed"
+        },
+        {
+          "name": "unavailable browser storage is labelled without a blank reader page",
+          "status": "passed"
+        },
+        {
+          "name": "all actual Chromium TCP connections are loopback only",
+          "status": "passed"
+        }
+      ],
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403,
+        "tcpAttempts": 33,
+        "nonLoopbackConnections": 0,
+        "fixtureRequests": 497
+      },
+      "teardown": "completed",
+      "storageAudit": {
+        "materials": 12,
+        "files": 60,
+        "logicalBytes": 8314958,
+        "complete": 2
+      },
+      "readerCoverage": null,
+      "sourceUpdate": {},
+      "storageFailure": {
+        "method": "simulated storage estimate and IndexedDB QuotaExceededError in actual Chromium",
+        "nativeDiskFull": false,
+        "oldCopiesRetained": true
+      },
+      "workerLifecycle": {}
+    },
+    {
+      "receipt": "offline-browser-synthetic-7",
+      "sha256": "2a880d3b0d8296f8e0bcb8170bcd836f1d57e4390e56955e5c4c5662cc37039d",
+      "bytes": 34089,
+      "kind": "actual Chromium browser; local server; SYNTHETIC test fixtures only",
+      "results": [
+        {
+          "name": "fail-closed local health, zero-user database and production-host negative control",
+          "status": "passed"
+        },
+        {
+          "name": "actual local synthetic registration",
+          "status": "passed"
+        },
+        {
+          "name": "science: cover labels this edition online-only before its first save",
+          "status": "passed"
+        },
+        {
+          "name": "science: first activation saves and opens synthetic fixture material",
+          "status": "passed"
+        },
+        {
+          "name": "science: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: cover labels this edition online-only before its first save",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: first activation saves and opens synthetic fixture material",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "public runtime cache contains no API, account response or material file",
+          "status": "passed"
+        },
+        {
+          "name": "Settings totals reconcile with independently decrypted, hash-verified files; shared files fetched once",
+          "status": "passed"
+        },
+        {
+          "name": "English/Filipino offline Settings fit phone, foldable and desktop viewports with labelled touch controls",
+          "status": "passed"
+        },
+        {
+          "name": "cold browser restart with networking disabled BEFORE offline entry",
+          "status": "passed"
+        },
+        {
+          "name": "science plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "logout and account switch hide every old plan, guide, slide and export",
+          "status": "passed"
+        },
+        {
+          "name": "interrupted shared material dependency remains partial and survives restart",
+          "status": "passed"
+        },
+        {
+          "name": "Grade and Term intersection selects exact editions; a failed batch keeps successful materials",
+          "status": "passed"
+        },
+        {
+          "name": "returning to the original account restores its retained copies without downloading them",
+          "status": "passed"
+        },
+        {
+          "name": "synthetic source update keeps all three old readers until a checked replacement succeeds",
+          "status": "passed"
+        },
+        {
+          "name": "explicit per-material removal changes only this device and preserves separately saved exports",
+          "status": "passed"
+        },
+        {
+          "name": "simulated storage-full estimate and IndexedDB quota error preserve old copies in the real browser UI",
+          "status": "passed"
+        },
+        {
+          "name": "actual worker upgrade failure preserves last good runtime; kill switch clears runtime only",
+          "status": "passed"
+        },
+        {
+          "name": "unavailable browser storage is labelled without a blank reader page",
+          "status": "passed"
+        },
+        {
+          "name": "all actual Chromium TCP connections are loopback only",
+          "status": "passed"
+        }
+      ],
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403,
+        "tcpAttempts": 29,
+        "nonLoopbackConnections": 0,
+        "fixtureRequests": 514
+      },
+      "teardown": "completed",
+      "storageAudit": {
+        "materials": 12,
+        "files": 12,
+        "logicalBytes": 261354,
+        "complete": 2
+      },
+      "readerCoverage": null,
+      "sourceUpdate": {
+        "oldSource": "88d866d11188c8248cda093fe24992ed273a0d87641f2809dc765b8870ea8e0e",
+        "newSource": "152f7df7a02a79ee507c073ef342c3c622aba426f8edd95e585d7c766e46148c",
+        "failedReplacementKeptOldReaders": 3,
+        "checkedReplacementReaders": 3,
+        "originalExportsUnchanged": true
+      },
+      "storageFailure": {
+        "method": "simulated storage estimate and IndexedDB QuotaExceededError in actual Chromium",
+        "nativeDiskFull": false,
+        "oldCopiesRetained": true
+      },
+      "workerLifecycle": {
+        "failedUpdatePreservedPointer": true,
+        "successfulUpdateOfflineReload": true,
+        "killUnregistered": true,
+        "materialFilesUnchanged": true
+      }
+    },
+    {
+      "receipt": "offline-browser-synthetic-8",
+      "sha256": "cbfe561782166f496f0484560b23c60068f8effefcc5ac555063a93826bfa0b8",
+      "bytes": 35247,
+      "kind": "actual Chromium browser; local server; SYNTHETIC test fixtures only",
+      "results": [
+        {
+          "name": "fail-closed local health, zero-user database and production-host negative control",
+          "status": "passed"
+        },
+        {
+          "name": "actual local synthetic registration",
+          "status": "passed"
+        },
+        {
+          "name": "science: cover labels this edition online-only before its first save",
+          "status": "passed"
+        },
+        {
+          "name": "science: first activation saves and opens synthetic fixture material",
+          "status": "passed"
+        },
+        {
+          "name": "science: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: cover labels this edition online-only before its first save",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: first activation saves and opens synthetic fixture material",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "public runtime cache contains no API, account response or material file",
+          "status": "passed"
+        },
+        {
+          "name": "Settings totals reconcile with independently decrypted, hash-verified files; shared files fetched once",
+          "status": "passed"
+        },
+        {
+          "name": "English/Filipino offline Settings fit phone, foldable and desktop viewports with labelled touch controls",
+          "status": "passed"
+        },
+        {
+          "name": "cold browser restart with networking disabled BEFORE offline entry",
+          "status": "passed"
+        },
+        {
+          "name": "science plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "logout and account switch hide every old plan, guide, slide and export",
+          "status": "passed"
+        },
+        {
+          "name": "interrupted shared material dependency remains partial and survives restart",
+          "status": "passed"
+        },
+        {
+          "name": "Grade and Term intersection selects exact editions; a failed batch keeps successful materials",
+          "status": "passed"
+        },
+        {
+          "name": "returning to the original account restores its retained copies without downloading them",
+          "status": "passed"
+        },
+        {
+          "name": "synthetic source update keeps all three old readers until a checked replacement succeeds",
+          "status": "failed",
+          "error": "AssertionError: Expected values to be strictly equal:"
+        }
+      ],
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403
+      },
+      "teardown": "completed",
+      "storageAudit": {
+        "materials": 12,
+        "files": 12,
+        "logicalBytes": 261354,
+        "complete": 2
+      },
+      "readerCoverage": null,
+      "sourceUpdate": {},
+      "storageFailure": null,
+      "workerLifecycle": {}
+    },
+    {
+      "receipt": "offline-browser-synthetic-9",
+      "sha256": "9d73c51b5d03a9b79b1a664fa7923c286cbae43ac4fe6a1faeecf849551b846c",
+      "bytes": 34205,
+      "kind": "actual Chromium browser; local server; SYNTHETIC test fixtures only",
+      "results": [
+        {
+          "name": "fail-closed local health, zero-user database and production-host negative control",
+          "status": "passed"
+        },
+        {
+          "name": "actual local synthetic registration",
+          "status": "passed"
+        },
+        {
+          "name": "science: cover labels this edition online-only before its first save",
+          "status": "passed"
+        },
+        {
+          "name": "science: first activation saves and opens synthetic fixture material",
+          "status": "passed"
+        },
+        {
+          "name": "science: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: cover labels this edition online-only before its first save",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: first activation saves and opens synthetic fixture material",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "public runtime cache contains no API, account response or material file",
+          "status": "passed"
+        },
+        {
+          "name": "Settings totals reconcile with independently decrypted, hash-verified files; shared files fetched once",
+          "status": "passed"
+        },
+        {
+          "name": "English/Filipino offline Settings fit phone, foldable and desktop viewports with labelled touch controls",
+          "status": "passed"
+        },
+        {
+          "name": "cold browser restart with networking disabled BEFORE offline entry",
+          "status": "passed"
+        },
+        {
+          "name": "science plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "logout and account switch hide every old plan, guide, slide and export",
+          "status": "passed"
+        },
+        {
+          "name": "interrupted shared material dependency remains partial and survives restart",
+          "status": "passed"
+        },
+        {
+          "name": "Grade and Term intersection selects exact editions; a failed batch keeps successful materials",
+          "status": "passed"
+        },
+        {
+          "name": "returning to the original account restores its retained copies without downloading them",
+          "status": "passed"
+        },
+        {
+          "name": "synthetic source update keeps all three old readers until a checked replacement succeeds",
+          "status": "passed"
+        },
+        {
+          "name": "explicit per-material removal changes only this device and preserves separately saved exports",
+          "status": "passed"
+        },
+        {
+          "name": "simulated storage-full estimate and IndexedDB quota error preserve old copies in the real browser UI",
+          "status": "passed"
+        },
+        {
+          "name": "actual worker upgrade failure preserves last good runtime; kill switch clears runtime only",
+          "status": "passed"
+        },
+        {
+          "name": "unavailable browser storage is labelled without a blank reader page",
+          "status": "passed"
+        },
+        {
+          "name": "all actual Chromium TCP connections are loopback only",
+          "status": "passed"
+        }
+      ],
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403,
+        "tcpAttempts": 24,
+        "nonLoopbackConnections": 0,
+        "fixtureRequests": 494
+      },
+      "teardown": "completed",
+      "storageAudit": {
+        "materials": 12,
+        "files": 12,
+        "logicalBytes": 261354,
+        "complete": 2
+      },
+      "readerCoverage": null,
+      "sourceUpdate": {
+        "oldSource": "88d866d11188c8248cda093fe24992ed273a0d87641f2809dc765b8870ea8e0e",
+        "newSource": "152f7df7a02a79ee507c073ef342c3c622aba426f8edd95e585d7c766e46148c",
+        "failedReplacementKeptOldReaders": 3,
+        "checkedReplacementReaders": 3,
+        "originalExportsUnchanged": true
+      },
+      "storageFailure": {
+        "method": "simulated storage estimate and IndexedDB QuotaExceededError in actual Chromium",
+        "nativeDiskFull": false,
+        "oldCopiesRetained": true
+      },
+      "workerLifecycle": {
+        "failedUpdatePreservedPointer": true,
+        "successfulUpdateOfflineReload": true,
+        "killUnregistered": true,
+        "materialFilesUnchanged": true
+      }
+    },
+    {
+      "receipt": "offline-browser-real-9",
+      "sha256": "c2e711c3eee19613f2035d6d1e6d241988a24ef026c0e54b2014999860285877",
+      "bytes": 65973,
+      "kind": "actual Chromium browser; local server; published sample copies",
+      "results": [
+        {
+          "name": "fail-closed local health, zero-user database and production-host negative control",
+          "status": "passed"
+        },
+        {
+          "name": "actual local synthetic registration",
+          "status": "passed"
+        },
+        {
+          "name": "science: cover labels this edition online-only before its first save",
+          "status": "passed"
+        },
+        {
+          "name": "science: first activation saves and opens published sample material",
+          "status": "passed"
+        },
+        {
+          "name": "science: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: cover labels this edition online-only before its first save",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: first activation saves and opens published sample material",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics: separate original PDF and PPTX saves and exports",
+          "status": "passed"
+        },
+        {
+          "name": "public runtime cache contains no API, account response or material file",
+          "status": "passed"
+        },
+        {
+          "name": "Settings totals reconcile with independently decrypted, hash-verified files; shared files fetched once",
+          "status": "passed"
+        },
+        {
+          "name": "English/Filipino offline Settings fit phone, foldable and desktop viewports with labelled touch controls",
+          "status": "passed"
+        },
+        {
+          "name": "cold browser restart with networking disabled BEFORE offline entry",
+          "status": "passed"
+        },
+        {
+          "name": "science plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "science slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics plan: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics guide: cold offline read",
+          "status": "passed"
+        },
+        {
+          "name": "mathematics slides: cold offline read and presentation",
+          "status": "passed"
+        },
+        {
+          "name": "logout and account switch hide every old plan, guide, slide and export",
+          "status": "passed"
+        },
+        {
+          "name": "interrupted shared material dependency remains partial and survives restart",
+          "status": "passed"
+        },
+        {
+          "name": "Grade and Term intersection selects exact editions; a failed batch keeps successful materials",
+          "status": "passed"
+        },
+        {
+          "name": "returning to the original account restores its retained copies without downloading them",
+          "status": "passed"
+        },
+        {
+          "name": "explicit per-material removal changes only this device and preserves separately saved exports",
+          "status": "passed"
+        },
+        {
+          "name": "simulated storage-full estimate and IndexedDB quota error preserve old copies in the real browser UI",
+          "status": "passed"
+        },
+        {
+          "name": "actual worker upgrade failure preserves last good runtime; kill switch clears runtime only",
+          "status": "passed"
+        },
+        {
+          "name": "unavailable browser storage is labelled without a blank reader page",
+          "status": "passed"
+        },
+        {
+          "name": "all actual Chromium TCP connections are loopback only",
+          "status": "passed"
+        }
+      ],
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403,
+        "tcpAttempts": 29,
+        "nonLoopbackConnections": 0,
+        "fixtureRequests": 590
+      },
+      "teardown": "completed",
+      "storageAudit": {
+        "materials": 12,
+        "files": 60,
+        "logicalBytes": 8314958,
+        "complete": 2
+      },
+      "readerCoverage": [
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "plan",
+          "days": 5,
+          "paragraphs": 0,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "guide",
+          "days": 0,
+          "paragraphs": 12,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "sci26-g5-t2-w10",
+          "kind": "slides",
+          "days": 0,
+          "paragraphs": 0,
+          "slides": 56,
+          "notes": 1,
+          "decodedImages": 11
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "plan",
+          "days": 5,
+          "paragraphs": 0,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "guide",
+          "days": 0,
+          "paragraphs": 4,
+          "slides": 0,
+          "notes": 0,
+          "decodedImages": 0
+        },
+        {
+          "pack": "math26-g5-t2-w10",
+          "kind": "slides",
+          "days": 0,
+          "paragraphs": 0,
+          "slides": 42,
+          "notes": 1,
+          "decodedImages": 42
+        }
+      ],
+      "sourceUpdate": {},
+      "storageFailure": {
+        "method": "simulated storage estimate and IndexedDB QuotaExceededError in actual Chromium",
+        "nativeDiskFull": false,
+        "oldCopiesRetained": true
+      },
+      "workerLifecycle": {
+        "failedUpdatePreservedPointer": true,
+        "successfulUpdateOfflineReload": true,
+        "killUnregistered": true,
+        "materialFilesUnchanged": true
+      }
+    }
+  ],
+  "nativeDesktop": {
+    "Windows": "pending",
+    "macOSAppleSilicon": "pending",
+    "macOSIntel": "pending",
+    "Linux": "OS secure-store preflight refused basic_text before registration; not a passing offline walk"
+  },
+  "android": {
+    "kind": "Kotlin compile and JVM controls; no Android execution",
+    "kotlin": "2.1.20",
+    "compiled": [
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/EncryptedFiles.kt",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineActivity.kt",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineBridge.kt",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflinePolicy.kt",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineSession.kt",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/TalaOfflineModule.kt",
+      "modules/tala-offline/android/src/androidTest/java/org/hiraia/tala/offline/OfflineInstrumentation.kt"
+    ],
+    "sourceHashes": {
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/EncryptedFiles.kt": "e1103207d4485ebaf877d5eb814aea8c7e02edf4b04249d48fde377777ce12d2",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineActivity.kt": "e5c61128f960f1b016ace8627c2763d2ea564a05a998f7ba03c10b46b5ffcf42",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineBridge.kt": "20f6cc5f3884170a22edf851f2300bf991fb56be7569d4b8ceaef75c6bd9f573",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflinePolicy.kt": "5dab6b59ecb8612629373e7ad52964b0aecc3f8470c7f7c4de2514c33102302b",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineSession.kt": "073cf1d7ba9fd6970a29610c9fb0766973a9fb8883fd927d8b5f1a38edf10122",
+      "modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/TalaOfflineModule.kt": "ac8a308234f927d0e998f95d50466cbb5ac50a07db11c7d47b4ccf2b8055b0d1",
+      "modules/tala-offline/android/src/androidTest/java/org/hiraia/tala/offline/OfflineInstrumentation.kt": "5e308a8484e0d73b88e838956e875ace3aa9d4a8a0ceeb4a71ba4907f44561ca",
+      "modules/tala-offline/test/PolicyChecks.kt": "98677ead05a32ea022147e8eec987a0f1a1d2bfe376d5532348fc5b98f23c165"
+    },
+    "androidJarSha256": "d9eb9da824d9e247a352f570f01e1169e725b2954bca9e283a71786c59b59f9a",
+    "policyResult": "PASS 51 Android bridge boundary cases (JVM only)",
+    "limitations": [
+      "No APK",
+      "No Gradle dependency resolution",
+      "No Keystore or WebView execution",
+      "Existing read-only Expo/React compile classes; candidate must use its own locked build"
+    ]
+  },
+  "compression": {
+    "browser": "159.0.8154.6",
+    "platform": "linux",
+    "scope": "Selected per-file JSON gzip, two original published samples",
+    "rows": [
+      {
+        "path": "/sci26-g5-t2-w10-document.gzip",
+        "encodedBytes": 31129,
+        "decodedBytes": 110409,
+        "sha256": "40ab14609365f5e0dbb5b9009fb7f012c9498da231c615a95c94f88465328111",
+        "iterations": 5,
+        "decodeMs": [
+          3.3000000715255737,
+          2.8000000715255737,
+          2.899999976158142,
+          3.200000047683716,
+          3
+        ],
+        "medianDecodeMs": 3,
+        "integrity": true
+      },
+      {
+        "path": "/math26-g5-t2-w10-document.gzip",
+        "encodedBytes": 7326,
+        "decodedBytes": 46644,
+        "sha256": "91ac57744a6cc1f6449e46c35405c2151971e9ac6dfb09e829b1e24e322b3cd5",
+        "iterations": 5,
+        "decodeMs": [
+          1.100000023841858,
+          0.8999999761581421,
+          0.7999999523162842,
+          0.7999999523162842,
+          0.9000000953674316
+        ],
+        "medianDecodeMs": 0.8999999761581421,
+        "integrity": true
+      }
+    ],
+    "rejected": [
+      {
+        "name": "overflow",
+        "error": "integrity_failed",
+        "yieldedBytes": 0,
+        "declaredBytes": 1024
+      },
+      {
+        "name": "truncated",
+        "error": "integrity_failed",
+        "yieldedBytes": 8000,
+        "declaredBytes": 8000
+      },
+      {
+        "name": "crc",
+        "error": "integrity_failed",
+        "yieldedBytes": 0,
+        "declaredBytes": 8000
+      },
+      {
+        "name": "trailing",
+        "error": "integrity_failed",
+        "yieldedBytes": 8000,
+        "declaredBytes": 8000
+      },
+      {
+        "name": "extra-member",
+        "error": "integrity_failed",
+        "yieldedBytes": 8000,
+        "declaredBytes": 8000
+      },
+      {
+        "name": "empty-member",
+        "error": "integrity_failed",
+        "yieldedBytes": 8000,
+        "declaredBytes": 8000
+      }
+    ],
+    "peakJsHeapBytes": 3906817,
+    "baselineRssKiB": 309472,
+    "peakRssKiB": 331620,
+    "memoryMethod": "10 ms sampling of aggregate RSS for this Chromium process tree; shared pages may be counted more than once. JS heap is a separate browser-reported metric.",
+    "limits": "Browser benchmark only; not Android or native desktop evidence. Whole-pack comparison frames are measurement inputs; selected product transport is per-file JSON gzip.",
+    "loopbackOnly": true
+  },
+  "tests": {
+    "desktopNode": 42,
+    "serverPass": 382,
+    "serverSkip": 1,
+    "webPass": 210,
+    "webTypecheck": "passed",
+    "androidReaderTypecheck": "passed",
+    "nextBuild": "passed"
+  },
+  "limits": [
+    "No native Windows/macOS offline result yet",
+    "Android source/instrumentation compiled but no APK or emulator result",
+    "Browser storage-full/unavailable faults are deliberate simulations",
+    "OS Save dialogs, Office/Preview and assistive technology remain unverified",
+    "Only published curriculum pack copies; private owned lessons/decks/uploads are outside this candidate"
+  ],
+  "rootLockSha256": "561eb926163ec08bcd719ec14cd98c01d6be5caaa890d3293022fd1dcb92ff45",
+  "filipinoSha256": "f3f4178873de2289b475bb1837c9fe998cf1f6d802072e9a449dce25c156d676",
+  "sourceHashes": {
+    "packages/tala-desktop/src/offline/downloads.cjs": "bfef4cf54316aad53f7dacc73283346cd4ee46d8f7aaa7c9f3a585edc9aaacb1",
+    "packages/tala-desktop/src/offline/entry.tsx": "355709ef4b6ed9d1a2c83739be58a639d199834cc96a83fc8cd0f7c34b001014",
+    "packages/tala-desktop/src/offline/errors.cjs": "0fcc5cfa24b09714c7a804947f5a103598dab4b7948137ae6fe1a21662e46c05",
+    "packages/tala-desktop/src/offline/preload.cjs": "b4990cd1596b82dfd2ffdc5d7ef311d934e32ed95e2785e07d90223683d37b2b",
+    "packages/tala-desktop/src/offline/runtime.cjs": "f2a9978b909b387bf1f73c77a50eb34460f18e00c8d7c84258adb9b822803f99",
+    "packages/tala-desktop/src/offline/store.cjs": "e717c17c6454fb18658412d4934d0898332559979a4618d3e7b8c45129b38096",
+    "packages/tala-desktop/src/offline/transfer.cjs": "fc2f03a10afc946424fe1dfa3dd89e5c112e6344a0a7eea33dff0365fc3b605b",
+    "packages/tala-desktop/src/offline/vault.cjs": "7717e8e9cab800b0dd6e65fab56bb3782e296fef4ddd04954aa8fbfcdf41459c",
+    "packages/tala-mobile/modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/EncryptedFiles.kt": "e1103207d4485ebaf877d5eb814aea8c7e02edf4b04249d48fde377777ce12d2",
+    "packages/tala-mobile/modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineActivity.kt": "e5c61128f960f1b016ace8627c2763d2ea564a05a998f7ba03c10b46b5ffcf42",
+    "packages/tala-mobile/modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineBridge.kt": "20f6cc5f3884170a22edf851f2300bf991fb56be7569d4b8ceaef75c6bd9f573",
+    "packages/tala-mobile/modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflinePolicy.kt": "5dab6b59ecb8612629373e7ad52964b0aecc3f8470c7f7c4de2514c33102302b",
+    "packages/tala-mobile/modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/OfflineSession.kt": "073cf1d7ba9fd6970a29610c9fb0766973a9fb8883fd927d8b5f1a38edf10122",
+    "packages/tala-mobile/modules/tala-offline/android/src/main/java/org/hiraia/tala/offline/TalaOfflineModule.kt": "ac8a308234f927d0e998f95d50466cbb5ac50a07db11c7d47b4ccf2b8055b0d1",
+    "packages/tala-mobile/src/features/offline/bridge-client.ts": "8cffbce87da442d91639971ff05b7918189b737809edcdfd46f3adedfec71f55",
+    "packages/tala-mobile/src/features/offline/entry.tsx": "d8fcc0419e88b907f66046be89eb503f1bca5816547f45d5515c0a7bb532596a",
+    "packages/tala-server/src/modules/packs/index.ts": "3d9ad01f107e55c105bf518d534b8ea00ae188f17adddca734d3313568e5738e",
+    "packages/tala-server/src/modules/packs/library.ts": "4a347f137d36e89e3730c9a22cdda8529b25584edc26706cc657789b6c6ed441",
+    "packages/tala-server/src/modules/packs/math.test.ts": "5b77a09ed7d4a3d5931299a5d82384ba75280523e31c753310f20aef213045cc",
+    "packages/tala-server/src/modules/packs/offline-routes.test.ts": "04eb0f5dd041dcc4061de5491d2953161d70a83e6fa018d50ab9b8d4a800a784",
+    "packages/tala-server/src/modules/packs/offline.test.ts": "74a7d78f323566b2bbc64d6729293eda78ca5587a5f58eca9f1542f1a8df694b",
+    "packages/tala-server/src/modules/packs/offline.ts": "1c0d30624d121fc73c22f944d02f32bb080ea3da83feb463278cd9c2e3384672",
+    "packages/tala-server/src/modules/packs/packs.test.ts": "85b4a722fdb09c195e58a90d9115bad9c6743cf2bd6d886b2df8a83740831ce5",
+    "packages/tala-web/src/features/offline/ExportFile.tsx": "eac902ab459652471352d249528f66aa2d8b4fc67c2b4e785d055473d5adf49c",
+    "packages/tala-web/src/features/offline/LibrarySavedState.tsx": "c032980f17ac773f1f119c410e8cc8dcb5811e3a4d19d99ca43c09d01c7fa299",
+    "packages/tala-web/src/features/offline/OfflineMaterials.tsx": "839c5aa6e9042dcb3cbd89262419298e9875a81c76d1eab6cb8c140765387554",
+    "packages/tala-web/src/features/offline/OpenSaved.tsx": "de15b522a1aa3cd0a9b65be4951e505c35ef1cc67cfd56766bc4dfaf4d8eb8e1",
+    "packages/tala-web/src/features/offline/PackLocalMaterials.tsx": "e3f635b39b7e8eb3b1426793b7a4bbd258e942e0efc202c5e4abc109e185bbb7",
+    "packages/tala-web/src/features/offline/PackReader.tsx": "46860a350085e3dd9c07b2c0e0f724fa7b2cb796cc1c3c29a5df6ac0df256365",
+    "packages/tala-web/src/features/offline/RuntimeFonts.tsx": "01e2d0897956b93d8dcb30f0a1fd6ae8e71df3f5f2e2c3c1516f6efa41f9ca23",
+    "packages/tala-web/src/features/offline/api.ts": "0b947df752d5753abca9fca3d14b25720e593c06e514c8d904d045fae2b72a2c",
+    "packages/tala-web/src/features/offline/browser-client.ts": "0fed0fb508a43777f764ff7abd15fa6397d7d3b28f0130d94516fb5e641388ae",
+    "packages/tala-web/src/features/offline/browser-store.test.ts": "fff88fe956a2f2f47ca8d6769538e85cbd9c972e3cceae2d56e1aa65ab617450",
+    "packages/tala-web/src/features/offline/browser-store.ts": "0745c62e0205c6528d7d2c9469e64698230e480dcee17295ca5fdc9f54e4d2d6",
+    "packages/tala-web/src/features/offline/client.ts": "a6ba3566878177a761b4d7d1465252d3df66646fcf711b7a91208b6eb7048da6",
+    "packages/tala-web/src/features/offline/copy.ts": "99c20b53290f4de8ebd2127a707b6a5abba68058d79cfaaeb77bd6e2a0beedf6",
+    "packages/tala-web/src/features/offline/runtime-worker.test.ts": "b7aa172356fbc3595658cc282eb6cee586392863a1a29df3568beca2edfaece1",
+    "packages/tala-web/src/features/offline/runtime-worker.ts": "f1d9c91ebc800eb497a08a70fd79f8805fb465b800dee2ba40b66dbd6e15a916",
+    "packages/tala-web/src/features/offline/session-boundary.test.ts": "cb1d06b93d8f8341b9b54506b73c2f757b28a51c4e34366065baf9b53c97a1ef",
+    "packages/tala-web/src/features/offline/session-boundary.ts": "20294f776a7a90b4d41ca59cf40e7cd506e2a840b2f658bebb60cd2f8e0008a4",
+    "packages/tala-web/src/features/offline/session-state.ts": "fd475a027ab435b5877fa58dc8076b0dd9138bbb42689fc6057c4f04df910f78",
+    "packages/tala-web/src/features/offline/session.ts": "c998402658bba5b26193ee422c63e623910c7cfe9558e6fd2361a8c3bd62ff23",
+    "packages/tala-web/src/features/offline/shared/downloads.cjs": "42842a2bfdb2b6445b8e0d8ff51ac2d88153ad546fc03bd12ed75f587d68ea3f",
+    "packages/tala-web/src/features/offline/shared/errors.cjs": "fd93285422c9d22ae7693a5ae1e22a1245f1cb1b761a896d84206eeb17c12594",
+    "packages/tala-web/src/features/offline/shared/transfer.cjs": "5f607d46fd8963927e93e1277f637ddbc6b2f3502b440c34aad3256eb03a5614",
+    "packages/tala-web/src/features/offline/stored-client.ts": "84ade3d021af632c8260ba13b3bf74eabdaa9bda314f81c662914f1782e20195",
+    "packages/tala-web/src/features/offline/ui.tsx": "91e1c1e196b733699e2e26426b7382bf5e39ed7344b506a483943651bc058114"
+  }
+}

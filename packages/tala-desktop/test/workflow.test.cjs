@@ -14,7 +14,7 @@ for (const eol of ['LF', 'CRLF']) test(`production tag and prior native-local su
   assert.doesNotMatch(step, /always\(\)|continue-on-error/);
   assert.equal((yaml.match(/node test\/production-ai\.cjs/g) || []).length, 1);
   const index = yaml.indexOf('- name: Intentional bounded production synthetic verification');
-  for (const local of ['node test/electron.cjs', 'node test/local-walk.cjs']) {
+  for (const local of ['node test/electron.cjs', 'node test/local-walk.cjs', 'node test/offline-native.cjs']) {
     assert.ok(yaml.indexOf(local) < index);
     assert.ok(yaml.lastIndexOf(local) < index);
   }

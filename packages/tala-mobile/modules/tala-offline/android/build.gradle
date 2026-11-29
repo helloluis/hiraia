@@ -1,0 +1,11 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+android {
+  namespace 'org.hiraia.tala.offline'
+  defaultConfig {
+    versionCode 1; versionName '0.1.0'
+    testInstrumentationRunner 'org.hiraia.tala.offline.OfflineInstrumentation'
+  }
+}

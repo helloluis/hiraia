@@ -5,8 +5,10 @@ import { uiEn } from './parts/ui.en';
 import { weekEn } from './parts/week.en';
 import { combineEn } from './parts/combine.en';
 import { downloadEn } from './parts/download.en';
+import { offlineEn } from './parts/offline.en';
 
 export const en = {
+  ...offlineEn,
   'app.name': 'Tala',
   'app.byHiraia': 'by Hiraia',
   'app.tagline':

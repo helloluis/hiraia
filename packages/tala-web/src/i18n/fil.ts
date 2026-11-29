@@ -5,12 +5,14 @@ import { uiFil } from './parts/ui.fil';
 import { weekFil } from './parts/week.fil';
 import { combineFil } from './parts/combine.fil';
 import { downloadFil } from './parts/download.fil';
+import { offlineFil } from './parts/offline.fil';
 
 /**
  * Filipino interface strings — the default language. Plain teacher-facing Filipino; DepEd terms teachers
  * already use (DLL, kompetensi, quarter) are kept. Strings flagged for human review are listed in README.md.
  */
 export const fil = {
+  ...offlineFil,
   'app.name': 'Tala',
   'app.byHiraia': 'mula sa Hiraia',
   'app.tagline':

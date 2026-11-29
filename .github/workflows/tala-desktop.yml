@@ -113,6 +113,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Packaged shell tests failed' }
           node test/local-walk.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Packaged local-server feature tests failed' }
+          node test/offline-native.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged offline material tests failed' }
       - name: macOS install, verify ad-hoc signature and isolated packaged checks
         if: runner.os == 'macOS'
         shell: bash
@@ -132,6 +134,7 @@ jobs:
           lipo -archs "$install/Tala.app/Contents/MacOS/Tala" | grep -w "$native_arch"
           TALA_DESKTOP_EXECUTABLE="$install/Tala.app/Contents/MacOS/Tala" node test/electron.cjs
           TALA_DESKTOP_EXECUTABLE="$install/Tala.app/Contents/MacOS/Tala" node test/local-walk.cjs
+          TALA_DESKTOP_EXECUTABLE="$install/Tala.app/Contents/MacOS/Tala" node test/offline-native.cjs
       - name: Intentional bounded production synthetic verification
         if: startsWith(github.ref_name, 'tala-desktop-preview-production-')
         shell: bash
@@ -185,6 +188,7 @@ jobs:
             packages/tala-desktop/dist/manifest-*.json
             packages/tala-desktop/test-output/shell-*.json
             packages/tala-desktop/test-output/features-*.json
+            packages/tala-desktop/test-output/offline-*.json
             packages/tala-desktop/test-output/production-*.json
             ${{ runner.temp }}/tala-checkin-evidence/checkin-build-*.json
           if-no-files-found: error

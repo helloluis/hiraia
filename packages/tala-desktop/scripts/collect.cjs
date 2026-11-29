@@ -37,6 +37,16 @@ function collect(input, output, proof = null) {
         features.isolation.fixtureRequests < 30 || features.isolation.nonLoopbackConnections !== 0) {
       throw new Error(`Missing native local-server feature checks: ${key}`);
     }
+    const offline = JSON.parse(fs.readFileSync(path.join(input, `offline-${key}.json`)));
+    if (!offline.packaged || offline.sourceCommit !== m.sourceCommit || offline.platform !== m.platform || offline.arch !== m.arch ||
+        offline.teardown !== 'completed' || offline.results.length < 22 || offline.results.some(r => r.status !== 'passed') ||
+        !offline.osProtection?.available || offline.osProtection.backend === 'basic_text' ||
+        !offline.cold?.networkDisabledBeforeNavigate || offline.cold.newFixtureRequests !== 0 ||
+        !offline.isolation?.healthNonce || offline.isolation.nonLoopbackConnections !== 0 || offline.saved?.complete !== 2 ||
+        offline.resumes?.length !== 3 || offline.resumes.some(r=>r.offset!==65536||!r.coldOldCopyPreserved) ||
+        offline.storageFailures?.length !== 3 || offline.pauseCancel?.join(',')!=='paused,cancelled') {
+      throw new Error(`Missing native offline-material checks: ${key}`);
+    }
     if (m.release.startsWith('tala-desktop-preview-production-')) {
       const production = JSON.parse(fs.readFileSync(path.join(input, `production-${key}.json`)));
       if (production.mode !== 'ephemeral' || production.sourceCommit !== m.sourceCommit || production.release !== m.release ||
@@ -56,7 +66,7 @@ function collect(input, output, proof = null) {
   const shared = ['version', 'release', 'sourceCommit', 'electron', 'hostedOrigin'];
   for (const key of shared) if (!artifacts.every(m => m[key] === artifacts[0][key])) throw new Error(`Mixed ${key}`);
   const result = { schemaVersion: 1, ...Object.fromEntries(shared.map(key => [key, artifacts[0][key]])),
-    status: 'preview-not-for-distribution', verification: 'native packaged shell and local-server feature checks; see parity matrix for remaining checks', artifacts };
+    status: 'preview-not-for-distribution', verification: 'native packaged shell, local-server and synthetic offline-material checks; see parity matrix for remaining checks', artifacts };
   // Nothing is written until the complete set and every digest/evidence file passes.
   fs.mkdirSync(output, { recursive: true });
   for (const m of artifacts) fs.copyFileSync(path.join(input, m.file), path.join(output, m.file), fs.constants.COPYFILE_EXCL);

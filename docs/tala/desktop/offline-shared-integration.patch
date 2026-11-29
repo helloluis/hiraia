@@ -1,0 +1,120 @@
+--- a/packages/tala-core/src/contracts/index.ts
++++ b/packages/tala-core/src/contracts/index.ts
+@@ -8,5 +8,6 @@
+ export * from './api';
+ export * from './client';
+ export * from './packs';
++export * from './offline';
+ export * from './decks';
+ export * from './deck-uploads';
+--- a/packages/tala-core/src/contracts/api.ts
++++ b/packages/tala-core/src/contracts/api.ts
+@@ -11,6 +11,7 @@
+ import { Id, IsoDateTime, Lang, Ok, Page, QueryBool } from './common';
+ import { CalendarPreset, CheckSummary, CurriculumIndex, CurriculumPack } from './curriculum';
+ import { PackDetail, PackIndex, PackLang, PackSubject } from './packs';
++import { OfflinePack, OFFLINE_MAX_ASSET_BYTES } from './offline';
+ import {
+   DeckCreateRequest,
+   DeckDetail,
+@@ -558,6 +559,17 @@
+   }),
+ 
+   /* teaching packs — Hiraia's prebuilt weekly packs (read-only reference content; docs/tala/teaching-packs) */
++  /** Offline copies use the same entryFor/canView checks as the online library. No writes or export prefetch. */
++  'packs.offline': route({
++    method: 'GET', path: '/packs/offline/:packId', auth: 'none', owner: 'packs',
++    query: z.object({ lang: PackLang.default('en') }), response: OfflinePack,
++  }),
++  'packs.offlineAsset': route({
++    method: 'GET', path: '/packs/offline/:packId/assets/:sha256', auth: 'none', owner: 'packs',
++    query: z.object({ lang: PackLang.default('en'), offset: z.coerce.number().int().min(0).max(OFFLINE_MAX_ASSET_BYTES - 1).default(0) }),
++    response: z.unknown(), binary: true,
++  }),
++
+   'packs.index': route({
+     method: 'GET',
+     path: '/packs/index',
+--- a/packages/tala-web/src/i18n/en.ts
++++ b/packages/tala-web/src/i18n/en.ts
+@@ -5,8 +5,10 @@
+ import { weekEn } from './parts/week.en';
+ import { combineEn } from './parts/combine.en';
+ import { downloadEn } from './parts/download.en';
++import { offlineEn } from './parts/offline.en';
+ 
+ export const en = {
++  ...offlineEn,
+   'app.name': 'Tala',
+   'app.byHiraia': 'by Hiraia',
+   'app.tagline':
+--- a/packages/tala-web/src/i18n/fil.ts
++++ b/packages/tala-web/src/i18n/fil.ts
+@@ -5,12 +5,14 @@
+ import { weekFil } from './parts/week.fil';
+ import { combineFil } from './parts/combine.fil';
+ import { downloadFil } from './parts/download.fil';
++import { offlineFil } from './parts/offline.fil';
+ 
+ /**
+  * Filipino interface strings — the default language. Plain teacher-facing Filipino; DepEd terms teachers
+  * already use (DLL, kompetensi, quarter) are kept. Strings flagged for human review are listed in README.md.
+  */
+ export const fil = {
++  ...offlineFil,
+   'app.name': 'Tala',
+   'app.byHiraia': 'mula sa Hiraia',
+   'app.tagline':
+--- a/packages/tala-web/src/data/session.tsx
++++ b/packages/tala-web/src/data/session.tsx
+@@ -27,6 +27,7 @@
+ import { createIdbStore, deleteDatabase } from './idb-store';
+ import { newId } from './ids';
+ import { networkMonitor, type NetworkState } from './network';
++import { offlineSessionEvent } from '@/features/offline/session';
+ 
+ export type SessionStatus = 'loading' | 'signedIn' | 'signedOut';
+ 
+@@ -203,11 +204,13 @@
+           .then((r) => {
+             if (cancelled) return;
+             setUser(r.user);
++            void offlineSessionEvent('verified', r.user.id);
+             void cache.set(USER_KEY, r.user);
+           })
+           .catch((err: unknown) => {
+             if (cancelled) return;
+             if (err instanceof TalaApiError && err.code === 'unauthenticated') {
++              void offlineSessionEvent('lock');
+               setSessionLapsed(true);
+               if ((err.details as { reason?: string } | undefined)?.reason === 'account_merged')
+                 setMergedAway(true);
+@@ -245,6 +248,7 @@
+       const previous = await cache.get<User>(USER_KEY);
+       if (previous && previous.id !== u.id)
+         await deleteDatabase(dbName(previous.id)).catch(() => {});
++      await offlineSessionEvent('verified', u.id);
+       await cache.set(USER_KEY, u);
+       setSessionLapsed(false);
+       setMergedAway(false);
+@@ -293,6 +297,7 @@
+   );
+ 
+   const signOut = useCallback(async () => {
++    await offlineSessionEvent('lock');
+     const eng = engineRef.current;
+     if (eng && networkMonitor.state().online) {
+       try {
+@@ -322,10 +327,12 @@
+     try {
+       const r = await client.call('auth.me');
+       setUser(r.user);
++      await offlineSessionEvent('verified', r.user.id);
+       await cache.set(USER_KEY, r.user);
+       return r.user;
+     } catch (err) {
+       if (err instanceof TalaApiError && err.code === 'unauthenticated') {
++              void offlineSessionEvent('lock');
+         setSessionLapsed(true);
+         if ((err.details as { reason?: string } | undefined)?.reason === 'account_merged')
+           setMergedAway(true);

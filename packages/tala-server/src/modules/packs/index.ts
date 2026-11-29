@@ -14,9 +14,11 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import type { PackDetail, PackFileKind, PackIndexEntry, PackVariant } from '@hiraia/tala-core/contracts';
 import { HttpError, type ServerModule } from '../../kernel/types';
 import { packLibrary, type PacksOptions } from './library';
+import { offlinePack } from './offline';
 
 export type { PacksOptions } from './library';
 
@@ -42,6 +44,7 @@ const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 export function createPacksModule(options: PacksOptions = {}): ServerModule {
   const lib = packLibrary(options);
   const { artifactsDirFor, isReviewer, loadIndex, manifestFor, canView, entryFor, verifiedBytes } = lib;
+  let offlineTransfers = 0, offlineBytes = 0;
 
   const projectVariant = (v: PackVariant, reviewer: boolean): PackVariant => {
     const can = canView(v, reviewer);
@@ -57,6 +60,26 @@ export function createPacksModule(options: PacksOptions = {}): ServerModule {
     name: 'packs',
     migrations: [],
     handlers: {
+      'packs.offline': (ctx, input) => offlinePack(lib, ctx, input.params.packId, input.query.lang).inventory,
+      'packs.offlineAsset': (ctx, input) => {
+        if (offlineTransfers >= 4) throw new HttpError('rate_limited', 'Please retry this download in a moment.');
+        const pack = offlinePack(lib, ctx, input.params.packId, input.query.lang);
+        const asset = pack.inventory.assets.find(a => a.sha256 === input.params.sha256);
+        if (!asset) throw new HttpError('not_found', 'This file is not in this pack.');
+        if (offlineBytes + asset.bytes > 128 * 1024 * 1024) throw new HttpError('rate_limited', 'Please retry this download in a moment.');
+        const answer:{binary:Uint8Array;contentType:string} = pack.readAsset(asset.sha256, input.query.offset);
+        if(input.query.encoding==='gzip'){
+          if(input.query.offset!==0||asset.type!=='application/json'||asset.bytes<1024||asset.bytes>4*1024*1024)throw new HttpError('invalid_input','This file uses an identity transfer.');
+          // readAsset above verified the original bytes against this exact variant.
+          // application/gzip is explicit: no Content-Encoding/transparent decoding.
+          answer.binary=gzipSync(answer.binary,{level:9});answer.contentType='application/gzip';
+        }
+        offlineTransfers++; offlineBytes += asset.bytes;
+        let released = false;
+        return { ...answer, cacheControl: 'private, max-age=0', held: { withinMs: 5 * 60_000,
+          release: () => { if (!released) { released = true; offlineTransfers--; offlineBytes -= asset.bytes; } },
+        } };
+      },
       'packs.index': (ctx, input) => {
         const index = loadIndex(input.query.subject);
         const reviewer = isReviewer(ctx);

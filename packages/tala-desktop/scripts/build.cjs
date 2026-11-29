@@ -16,6 +16,8 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const sourceCommit = git('rev-parse', 'HEAD');
 // Full-tree review + fresh remote SHA before metadata writes or builder loading.
 const proof = checkin.beginBuild(`build-${platform}-${arch}`, sourceCommit);
+// Bundle the local reader only after the full-source gate. No installer contains teaching PDFs/PPTX.
+execFileSync(process.execPath, [path.join(__dirname, 'build-offline.cjs')], {stdio:'inherit'});
 const dirty = false; // common verify rejects any tracked/untracked/hidden source
 const { build, Platform, Arch } = require('electron-builder');
 const config = require('../electron-builder.cjs');
@@ -24,7 +26,7 @@ if (!/^(tala-v1-demo\.\d+|tala-desktop-preview-[a-zA-Z0-9.-]+|preview-[a-zA-Z0-9
 if (process.env.CI && proof.remote.ref !== `refs/tags/${release}`) throw new Error('CI release metadata must match the verified tag');
 // Each production release gets a monotonically increasing native version without
 // a separate version bump in source; all matrix jobs use the same release tag.
-const version = release.startsWith('tala-v1-demo.') ? `0.1.${release.split('.').pop()}` : pkg.version;
+const version = release.startsWith('tala-v1-demo.') ? `${pkg.version.split('.').slice(0,2).join('.')}.${release.split('.').pop()}` : pkg.version;
 const meta = { schemaVersion: 1, version, release, sourceCommit, sourceDirty: dirty,
   buildTime: new Date().toISOString(), electron: pkg.devDependencies.electron,
   hostedOrigin: 'https://tala.hiraia.org', platform, arch,

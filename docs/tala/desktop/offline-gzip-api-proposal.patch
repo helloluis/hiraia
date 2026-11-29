@@ -1,0 +1,11 @@
+--- a/packages/tala-core/src/contracts/api.ts
++++ b/packages/tala-core/src/contracts/api.ts
+@@ -566,7 +566,7 @@
+   }),
+   'packs.offlineAsset': route({
+     method: 'GET', path: '/packs/offline/:packId/assets/:sha256', auth: 'none', owner: 'packs',
+-    query: z.object({ lang: PackLang.default('en'), offset: z.coerce.number().int().min(0).max(OFFLINE_MAX_ASSET_BYTES - 1).default(0) }),
++    query: z.object({ lang: PackLang.default('en'), offset: z.coerce.number().int().min(0).max(OFFLINE_MAX_ASSET_BYTES - 1).default(0), encoding: z.enum(['identity', 'gzip']).default('identity') }).refine(q => q.encoding !== 'gzip' || q.offset === 0, 'Gzip transfers start at zero; resume uses decoded identity bytes.'),
+     response: z.unknown(), binary: true,
+   }),
+ 

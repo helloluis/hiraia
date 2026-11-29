@@ -1,9 +1,9 @@
 {
   "name": "@hiraia/tala-desktop",
   "productName": "Tala",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Tala lesson planning for Windows and macOS (internet required)",
+  "description": "Tala lesson planning with saved offline curriculum materials",
   "author": "Hiraia",
   "license": "UNLICENSED",
   "main": "src/main.cjs",
@@ -11,7 +11,8 @@
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
     "test:electron": "node test/electron.cjs",
-    "build": "node scripts/build.cjs"
+    "build": "node scripts/build.cjs",
+    "pretest": "node scripts/prepare-shared.cjs"
   },
   "devDependencies": {
     "@electron/fuses": "2.1.3",

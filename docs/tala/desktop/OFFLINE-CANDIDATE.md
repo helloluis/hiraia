@@ -1,0 +1,157 @@
+# Offline curriculum candidate — source review checkpoint, 29 November 2026
+
+This candidate saves published curriculum pack plans, teacher guides and slides
+on demand. It is **not released**. The live demo.21 website, desktop 0.1.0
+installers and Android demo.1 are unchanged. Candidate identities are desktop
+0.2.0 and standard Android 1.0.0-demo.2 / code 2 / `com.hiraia.tala.next`.
+The Android experimental QVAC identity/version is unchanged.
+
+The full source base is guarded `58de59934bda13f22c22b20a8e38b1778acbaa0f`.
+Release/integration owner 12af retains publication, native preview tags and the
+existing Android signing key. This checkpoint requests source/security review,
+then synthetic native verification, not production publication. No new signing
+identity, dependency, root lockfile entry, service or credential is introduced.
+
+## Scope
+
+First activation saves the actual pack representation and its required drawings,
+checked slide pictures and fonts before opening. The original plan/guide/slides
+renderers and presenter are reused. PDF and PowerPoint exports have separate,
+prominent download controls, measured bytes and explicit file-copy controls.
+They are not embedded in installers or counted as saved in-app slides.
+
+The local catalogue also exposes individual plan/guide/slides activation, so the
+Android reader does not depend on the hosted website to browse and open packs.
+Settings offers Grade, Term, their intersection, subject and language edition;
+it previews the exact editions and upper-bound remaining transfer before a batch.
+Two transfers run at a time. Shared hashes are fetched once per account, valid
+files are reused, and pause/cancel/failure retain completed files and partial
+authenticated chunks. Retry is explicit. A changed source keeps the last good
+material until its replacement verifies and commits atomically.
+
+Counts describe available published weekly-pack **language editions**, including
+labelled drafts, not target curriculum weeks. Saved and partial counts derive
+from verified local payloads. App runtime storage is separate. Browser quota is
+labelled as browser quota, and browser persistence/site-data-clearing limits are
+explicit. Local removal changes no cloud record. No expiry or LRU removes saves.
+
+Per the release owner's scope ruling (bridge e4a6a8dc), teacher-owned lessons,
+owned decks and private uploads are outside this candidate. Existing owned
+lessons already use their account's local sync store and say “Saved on this
+device”; this work does not relabel them online-only or copy them into pack
+storage. The release owner will raise the distinct owned-deck follow-up with
+Luis. No offline AI, destructive merge or full offline account-sync work is added.
+
+## Evidence and limits
+
+| Area | Executed evidence | Still required |
+|---|---|---|
+| Published plans | Real local cohort, 5 days in each of two packs, cold browser restart with networking disabled before entry | Windows/macOS and Android runtime |
+| Published guides | Original guide data; all 16 background paragraphs opened and compared; original PDF download/export hashes | Native reader/Save UI and device reopening |
+| Published slides | All 98 slides presented offline; 53 local image uses decoded; teacher notes checked; original PPTX hashes | Native Android, Windows/macOS; external Office opening |
+| Account isolation | Browser logout/switch/return; native-store/vault unit controls; retained copies lock rather than disappear | Real OS secure-store and Android Keystore execution |
+| Batches/updates | Browser interruption at 65,536 bytes, identity resume, selection intersections, dedup, partial success; synthetic failed replacement and cold old-copy reopen | Native pause/cancel/resume and device memory/storage |
+| Storage failure | Real browser UI with explicitly injected quota/unavailable-storage faults; file-store failure fixtures | Physical disk-full behavior; Android runtime |
+| Worker | Actual browser failed update, atomic successful update, cold runtime reload, kill switch; four lifecycle fixtures | Other browser engines |
+| Layout/copy | EN/FIL, 1366/390/344/717 widths, measured 44px controls, private screenshots | Assistive-technology and physical-device interaction |
+| Desktop | 42 Node tests; Linux secure-storage preflight correctly refused `basic_text` before registration | Packaged Windows x64 and both Mac architectures |
+| Android | Six Kotlin runtime classes + instrumentation source compile; 51 JVM boundary cases; reader TypeScript passes | Gradle app build, emulator instrumentation and signed APK |
+
+The current real-cohort browser walk passes **27/27**. The synthetic walk passes
+**28/28**, including the synthetic source-update scenario. Both record zero
+non-loopback Chromium TCP connections, a verified local health nonce and a
+zero-user temporary database before local synthetic registration. The real walk
+reconciles 12 saved materials, 60 unique files and 8,314,958 logical bytes.
+Its draft source and generated demonstration video stay private, outside Git.
+
+Server tests: 382 passed, one existing skip. Web tests: 210 passed. Web/server
+type checks and the Next production build pass. These are local source checks,
+not native parity evidence. The server tests carry their own small synthetic
+fixture; production host builds need no desktop directory.
+
+The [sanitized local receipt](evidence/offline-local-verification-20261129.json)
+contains report hashes, result counts, source-file hashes and explicit limits.
+Full private receipts/screens/video remain in the task handoff directory on
+b11-002. No signed-in-only teaching text/PDF/PPTX has been committed to the public
+repository or made accessible to a GitHub runner.
+
+## Security and platform design
+
+- Desktop: app-managed encrypted files, 64 KiB authenticated resumable records,
+  OS-protected account keys and secure-cookie binding. A key is never stored with
+  Linux's plaintext fallback. Logout/account switching revoke an active read.
+  Sandboxing, context isolation and web security remain on; Node remains off.
+  IPC validates the owning main frame, origin, action and input. The custom scheme
+  serves only an explicit reader/font allowlist, never arbitrary files or URLs.
+- Browser: encrypted account-scoped IndexedDB copies, nonextractable keys,
+  generation-bound session hooks and cross-tab locking. The `/offline/` worker
+  caches only the public entry and same-origin immutable runtime assets. It never
+  caches an API/account response. Material data is separate from runtime caches.
+- Android: fixed local HTTPS-origin WebView, remote navigation/windows/network
+  loads/file access denied, restrictive CSP and a bounded native bridge. Auth
+  tokens stay in native/RN code, never the WebView renderer. Keystore-encrypted
+  files live in app-managed no-backup storage. SHA-256 and export transport use
+  64 KiB chunks; native export verifies size/hash before the system save chooser.
+  Saved files survive an ordinary app restart; uninstall/removing app data is
+  not promised to preserve them. See the module's security/test README.
+
+The shared portable download controller lives under `tala-web/features/offline`.
+Desktop packaging copies its exact bytes into the app bundle before tests/build;
+no runtime import escapes the packaged archive. Android consumes the same source.
+This placement preserves the production host's supported sparse folder set.
+
+## Compression decision
+
+Use standard per-file gzip only for initial JSON transfers of 1 KiB–4 MiB.
+The dedicated response is `application/gzip`, without `Content-Encoding`.
+Decoded size and SHA-256 are authoritative. Resume is an identity suffix at the
+decoded persisted offset. Images, WOFF2, PDF and PPTX remain original transfers.
+Unknown encodings, gzip with a nonzero offset, decoded overflow, CRC errors,
+truncation, trailing data and extra members are rejected.
+
+The two measured JSON documents shrink **157,053 → 38,455 bytes**. Chromium median
+decode times are **3.0 / 0.9 ms** over five iterations. Its aggregate process-tree
+RSS peaked at 331,620 KiB from a 309,472 KiB baseline; precise reported JS heap
+peaked at 3,906,817 bytes. This includes negative controls and is not an Android
+memory measurement. The two sample viewers also deduplicate 91,888 font bytes.
+
+Eight lossless PDF copies shrink **18,516,216 → 16,720,830 bytes (9.70%)**, with
+extracted Unicode text, decoded content and 172 page-render comparisons unchanged.
+No optimized derivative replaces the published originals in this candidate.
+See [compression measurements](COMPRESSION-20261129.md) and
+[the transport contract](OFFLINE-TRANSPORT.md). The owner's whole-library sizing
+and original-guide contents/sample-link answers remain separate delivery items.
+
+## Build, test and review route
+
+1. Review the exact source, shared append-only patches, synthetic fixture rights
+   and tag triggers. The common gate source stays byte-identical to the guarded
+   base. No CI job creates its own rights/trigger approval.
+2. Preserve the reviewed branch on GitHub. The release owner attaches the external
+   review JSON to an annotated `tala-desktop-preview-*` tag using the existing
+   check-in markers. The normal preview runs no production verification steps.
+3. Hosted Windows/macOS jobs build/install, run existing shell and feature walks,
+   then `test/offline-native.cjs` against the committed synthetic fixture. The
+   collector requires all native offline checks, source binding, real OS key
+   protection, cold zero-network evidence and completed teardown for all three.
+   A missing platform withholds the complete set; nothing changes `latest`.
+4. Android source/security review comes first. The owner builds/signs the standard
+   demo.2 candidate on b11-dev with the existing demo key and full guarded source.
+   `build-demo.sh` verifies the common gate before generation/build and records
+   exact APK/descriptor hashes afterwards. No native key crosses the bridge.
+5. Only a concrete tested complete candidate returns for Luis's specific new
+   publication approval. Demo.21 approval does not authorize this offline release.
+
+Local source commands: `npm test` in tala-desktop; `pnpm test` and type-check in
+tala-web/server with their existing pinned dependencies; `next build` before
+`node test/offline-browser.cjs`. The browser walk defaults to a <1 MB synthetic
+fixture. Real samples require explicit reviewed private directory variables.
+`scripts/check-offline-android.py --help` describes the compile-only prerequisites.
+The native harness requires a real OS secure store; it must not be made to pass
+by weakening encryption or using a mock keychain.
+
+Attempt history is retained in OFFLINE-MATERIALS.md and the private raw reports.
+There is no pending synthetic-account permission or cleanup decision. The old
+five accounts remain by Luis's retention decision; this work used only isolated
+temporary local accounts. `waiting_for_user`: none. Native review/verification
+is the next technical step; production approval is a later concrete decision.

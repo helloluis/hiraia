@@ -20,6 +20,7 @@ import { PackGuide } from './PackGuide';
 import { PackLessons } from './PackLessons';
 import { UseSheet } from './UseSheet';
 import { leadSentence } from './prose-text';
+import { PackLocalMaterials } from '@/features/offline/PackLocalMaterials';
 
 type Tab = 'lessons' | 'slides' | 'guide';
 const TABS: Tab[] = ['lessons', 'slides', 'guide'];
@@ -294,6 +295,9 @@ export function PackScreen({ packId }: { packId: string }) {
 
       {/* ---------- Reading sections ---------- */}
       <div id="pack-sections" className="scroll-mt-16">
+        <PackLocalMaterials detail={detail} initial={tab==='lessons'?'plan':tab}/>
+        <details className="mt-6">
+        <summary className="min-h-touch cursor-pointer font-medium">{t('lib.pack.tabs')} · {t('offline.onlineOnly')}</summary>
         <div className="sticky top-[var(--header-h,0px)] z-20 -mx-4 bg-cream px-4 pt-1 wide:mx-0 wide:px-0">
           <TabBar
             label={t('lib.pack.tabs')}
@@ -319,6 +323,7 @@ export function PackScreen({ packId }: { packId: string }) {
           {tab === 'slides' && <PackSlidesTab detail={detail} initialSlideId={params.get('slide')} />}
           {tab === 'guide' && <PackGuide detail={detail} />}
         </div>
+        </details>
       </div>
 
       {/* ---------- How it was checked ---------- */}

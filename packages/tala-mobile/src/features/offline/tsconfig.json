@@ -1,0 +1,17 @@
+{
+  "extends": "../../../../tala-web/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": [
+        "../../../../tala-web/src/*"
+      ]
+    },
+    "baseUrl": ".",
+    "incremental": false
+  },
+  "include": [
+    "./entry.tsx",
+    "./bridge-client.ts"
+  ],
+  "exclude": []
+}

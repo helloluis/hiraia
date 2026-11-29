@@ -1,3 +1,6 @@
+import {openOfflineMaterials,lockOfflineMaterials} from '../modules/tala-offline/src';
+import {offlineEn} from '../../tala-web/src/i18n/parts/offline.en';
+import {offlineFil} from '../../tala-web/src/i18n/parts/offline.fil';
 import { OnDeviceScreen } from './features/local-ai/OnDeviceScreen';
 import { localAiBuild } from './features/local-ai/runtime';
 import { AboutScreen } from './features/AboutScreen';
@@ -451,6 +454,7 @@ export default function App() {
       const owner = await rt!.store.getMeta('owner');
       if (owner && owner !== result.user.id) throw new Error('Different account');
       await rt!.store.commit({ meta: { owner: result.user.id } });
+      lockOfflineMaterials();
       await SecureStore.setItemAsync('tala.session', result.token);
       const until = new Date(
         Math.max(new Date(result.expiresAt).getTime(), Date.now() + 30 * 86400000)
@@ -1158,6 +1162,13 @@ export default function App() {
             <Title>{t('settings')}</Title>
             {localAiBuild && <Button label={t('onDeviceAi')} onPress={() => setPage('local-ai')} />}
             <Button label={t('aboutDiagnostics')} onPress={() => setPage('about')} />
+            <Button label={(language==='fil'?offlineFil:offlineEn)['offline.title']} onPress={()=>void act(async()=>{
+              try { await openOfflineMaterials(await SecureStore.getItemAsync('tala.session'),language); }
+              catch (error) {
+                const copy=language==='fil'?offlineFil:offlineEn,code=(error as {code?:string})?.code;
+                Alert.alert(copy['offline.title'],copy[code==='access_denied'?'offline.accountLocked':code==='storage_full'?'offline.storageFull':code==='network_failed'?'offline.networkFailed':'offline.storageUnavailable']);
+              }
+            })} />
             <Button
               label={`${t('language')}: ${language === 'fil' ? 'Filipino' : 'English'}`}
               onPress={() => {
@@ -1226,6 +1237,7 @@ export default function App() {
                     await rt.features.start();
                     throw error;
                   }
+                  lockOfflineMaterials();
                   await SecureStore.deleteItemAsync('tala.session');
                   await SecureStore.deleteItemAsync('tala.offline-until');
                   scheduler.current?.stop();

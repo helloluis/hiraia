@@ -4,7 +4,16 @@
     "strict": true,
     "moduleResolution": "bundler",
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["**/*.ts", "**/*.tsx"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": [
+    "src/features/offline/entry.tsx",
+    "src/features/offline/bridge-client.ts"
+  ]
 }

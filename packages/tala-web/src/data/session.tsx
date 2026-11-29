@@ -27,6 +27,7 @@ import { getClient } from './client';
 import { createIdbStore, deleteDatabase } from './idb-store';
 import { newId } from './ids';
 import { networkMonitor, type NetworkState } from './network';
+import { offlineSessionEvent } from '@/features/offline/session';
 
 export type SessionStatus = 'loading' | 'signedIn' | 'signedOut';
 
@@ -203,11 +204,13 @@ export function SessionProvider({
           .then((r) => {
             if (cancelled) return;
             setUser(r.user);
+            void offlineSessionEvent('verified', r.user.id);
             void cache.set(USER_KEY, r.user);
           })
           .catch((err: unknown) => {
             if (cancelled) return;
             if (err instanceof TalaApiError && err.code === 'unauthenticated') {
+              void offlineSessionEvent('lock');
               setSessionLapsed(true);
               if ((err.details as { reason?: string } | undefined)?.reason === 'account_merged')
                 setMergedAway(true);
@@ -245,6 +248,7 @@ export function SessionProvider({
       const previous = await cache.get<User>(USER_KEY);
       if (previous && previous.id !== u.id)
         await deleteDatabase(dbName(previous.id)).catch(() => {});
+      await offlineSessionEvent('verified', u.id);
       await cache.set(USER_KEY, u);
       setSessionLapsed(false);
       setMergedAway(false);
@@ -293,6 +297,7 @@ export function SessionProvider({
   );
 
   const signOut = useCallback(async () => {
+    await offlineSessionEvent('lock');
     const eng = engineRef.current;
     if (eng && networkMonitor.state().online) {
       try {
@@ -322,10 +327,12 @@ export function SessionProvider({
     try {
       const r = await client.call('auth.me');
       setUser(r.user);
+      await offlineSessionEvent('verified', r.user.id);
       await cache.set(USER_KEY, r.user);
       return r.user;
     } catch (err) {
       if (err instanceof TalaApiError && err.code === 'unauthenticated') {
+        void offlineSessionEvent('lock');
         setSessionLapsed(true);
         if ((err.details as { reason?: string } | undefined)?.reason === 'account_merged')
           setMergedAway(true);

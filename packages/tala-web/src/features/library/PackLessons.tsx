@@ -12,6 +12,7 @@ import { Disclosure, IconBadge, Kicker } from '@/components/editorial';
 import { Icon, type IconName } from '@/components/icons';
 import { cx } from '@/components/ui';
 import { SlideStrip } from '@/features/slides/PackSlidesTab';
+import type { ReactNode } from 'react';
 import { Prose, Script } from './Prose';
 
 const PHASE_ICON: Record<string, IconName> = {
@@ -27,12 +28,15 @@ export function PackLessons({
   day,
   onDay,
   onSlides,
+  renderSlideStrip,
 }: {
   detail: PackDetail;
   day: number;
   onDay: (day: number) => void;
   /** Open the deck at a slide (the pack page switches to its Slides section). */
   onSlides?: (slideId: string) => void;
+  /** Offline readers resolve only verified local images, without reaching the network. */
+  renderSlideStrip?: (slideIds: string[], label: string) => ReactNode;
 }) {
   const { t } = useT();
   const p = detail.content;
@@ -59,7 +63,7 @@ export function PackLessons({
           );
         })}
       </nav>
-      <DayArticle key={current.day} detail={detail} day={current} onSlides={onSlides} />
+      <DayArticle key={current.day} detail={detail} day={current} onSlides={onSlides} renderSlideStrip={renderSlideStrip} />
       <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
         {current.day > 1 ? (
           <button type="button" onClick={() => onDay(current.day - 1)} className="inline-flex min-h-touch items-center gap-2 font-medium text-talaTeal">
@@ -80,7 +84,7 @@ export function PackLessons({
   );
 }
 
-function DayArticle({ detail, day, onSlides }: { detail: PackDetail; day: DayPlan; onSlides?: (slideId: string) => void }) {
+function DayArticle({ detail, day, onSlides, renderSlideStrip }: { detail: PackDetail; day: DayPlan; onSlides?: (slideId: string) => void; renderSlideStrip?: (slideIds: string[], label: string) => ReactNode }) {
   const { t } = useT();
   const p = detail.content;
   const daySlides = p.slides.filter((s) => s.day === day.day);
@@ -155,7 +159,7 @@ function DayArticle({ detail, day, onSlides }: { detail: PackDetail; day: DayPla
                   </div>
                   {f.slideIds.length > 0 && (
                     <div className="mt-3">
-                      <SlideStrip detail={detail} slideIds={f.slideIds} label={t('pk.slidesForStep')} />
+                      {renderSlideStrip ? renderSlideStrip(f.slideIds, t('pk.slidesForStep')) : <SlideStrip detail={detail} slideIds={f.slideIds} label={t('pk.slidesForStep')} />}
                     </div>
                   )}
                 </div>

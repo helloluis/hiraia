@@ -25,7 +25,7 @@ export const mediaUrl = (packId: string, slug: string, lang: PackLang) => `${API
  * where it is not installed the request fails and `failed` is set, so callers simply do not offer it.
  */
 export function usePackIndex(subject: PackSubject = 'science') {
-  const { cache, status } = useSession();
+  const { cache, status, user } = useSession();
   const [index, setIndex] = useState<PackIndex | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -33,7 +33,8 @@ export function usePackIndex(subject: PackSubject = 'science') {
     setIndex(null);
     setFailed(false);
     (async () => {
-      const key = subject === 'science' ? INDEX_KEY : `${INDEX_KEY}.${subject}`;
+      // Draft reference content must not leak from a previous signed-in account.
+      const key = `${INDEX_KEY}.${user?.id ?? 'public'}.${subject}`;
       const cached = await cache.get<PackIndex>(key).catch(() => null);
       if (cached && alive) setIndex(cached);
       try {
@@ -48,12 +49,12 @@ export function usePackIndex(subject: PackSubject = 'science') {
     return () => {
       alive = false;
     };
-  }, [cache, status, subject]);
+  }, [cache, status, subject, user?.id]);
   return { index, failed };
 }
 
 export function usePackDetail(packId: string, lang: PackLang) {
-  const { cache, status } = useSession();
+  const { cache, status, user } = useSession();
   const [detail, setDetail] = useState<PackDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -61,7 +62,7 @@ export function usePackDetail(packId: string, lang: PackLang) {
     setDetail(null);
     setError(null);
     (async () => {
-      const key = `${DETAIL_PREFIX}${packId}.${lang}`;
+      const key = `${DETAIL_PREFIX}${user?.id ?? 'public'}.${packId}.${lang}`;
       const cached = await cache.get<PackDetail>(key).catch(() => null);
       if (cached && alive) setDetail(cached);
       try {
@@ -76,7 +77,7 @@ export function usePackDetail(packId: string, lang: PackLang) {
     return () => {
       alive = false;
     };
-  }, [cache, packId, lang, status]);
+  }, [cache, packId, lang, status, user?.id]);
   return { detail, error };
 }
 

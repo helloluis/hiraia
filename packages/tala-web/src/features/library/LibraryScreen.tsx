@@ -18,6 +18,7 @@ import { useSession } from '@/data/session';
 import { ArrowLink, Disclosure, Kicker, Segmented } from '@/components/editorial';
 import { Icon } from '@/components/icons';
 import { Banner, Placeholder, cx, type Tone } from '@/components/ui';
+import {LibrarySavedState,PackSavedBadge} from '@/features/offline/LibrarySavedState';
 import { MyCopies } from './MyCopies';
 import { MyUploadsCard } from '@/features/slides/UploadsScreen';
 
@@ -42,7 +43,8 @@ function weekOfTerm(termStart: string, date: string): number {
   return Math.floor((b - a) / (7 * 86400_000)) + 1;
 }
 
-export function LibraryScreen() {
+export function LibraryScreen(){return <LibrarySavedState><LibraryContent/></LibrarySavedState>;}
+function LibraryContent() {
   const { t, lang } = useT();
   const router = useRouter();
   const params = useSearchParams();
@@ -358,10 +360,11 @@ function WeekCard({ entry, uiLang, badge, showGrade, kicker }: { entry: PackInde
             const st = statusLabel(v);
             const tone = st.tone === 'sage' ? 'text-forest' : st.tone === 'brick' ? 'text-brick' : 'text-forestMuted';
             return (
-              <span key={l} className={cx('flex items-center gap-1.5 text-small', tone)}>
+              <span key={l} className={cx('flex flex-wrap items-center gap-1.5 text-small', tone)}>
                 <Icon name={v.status === 'approved' ? 'checkCircle' : v.status === 'needs_work' && v.viewable ? 'alert' : v.status === 'not_built' || v.status === 'failed' ? 'clock' : 'info'} size={14} strokeWidth={2.1} />
                 <span className="font-medium text-forest">{t(l === 'fil' ? 'lib2.inFilipino' : 'lib2.inEnglish')}</span>
                 <span>· {t(st.key)}</span>
+                {v.viewable&&<span className="basis-full pl-5"><PackSavedBadge packId={entry.packId} language={l}/></span>}
               </span>
             );
           })}

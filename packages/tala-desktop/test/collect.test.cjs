@@ -23,6 +23,19 @@ test('complete-set gate rejects missing/tampered/mixed builds before writing a r
         isolation: { allPeersLoopback: true, fixtureRequests: 60, nonLoopbackConnections: 0, healthBuildNonceVerified: true },
         results: Array.from({ length: 14 }, () => ({ status: 'passed' })) }));
     }
+    for (const key of required) {
+      const [platform,arch]=key.split('-');
+      fs.writeFileSync(path.join(dir,`offline-${key}.json`),JSON.stringify({platform,arch,packaged:true,sourceCommit:'a'.repeat(40),teardown:'completed',
+        osProtection:{available:true,backend:platform},cold:{networkDisabledBeforeNavigate:true,newFixtureRequests:0},
+        isolation:{healthNonce:true,nonLoopbackConnections:0},saved:{complete:2},results:Array.from({length:22},()=>({status:'passed'})),
+        resumes:['plan','guide','slides'].map(kind=>({kind,offset:65536,coldOldCopyPreserved:true})),
+        storageFailures:['plan','guide','slides'].map(kind=>({kind})),pauseCancel:['paused','cancelled']}));
+    }
+    const offlinePath=path.join(dir,'offline-darwin-x64.json'),offline=JSON.parse(fs.readFileSync(offlinePath));
+    for(const change of [{osProtection:{available:false}},{cold:{networkDisabledBeforeNavigate:false,newFixtureRequests:1}},{teardown:'pending'},{results:[]},{resumes:[]},{storageFailures:[]},{pauseCancel:[]}]){
+      fs.writeFileSync(offlinePath,JSON.stringify({...offline,...change}));assert.throws(()=>collect(dir,output),/Missing native offline-material/);assert.equal(fs.existsSync(output),false);
+    }
+    fs.writeFileSync(offlinePath,JSON.stringify(offline));
     const badFile = path.join(dir, 'Tala-0.1.0-win32-x64.exe');
     const original = fs.readFileSync(badFile);
     fs.appendFileSync(badFile, 'corrupted');
@@ -36,7 +49,9 @@ test('complete-set gate rejects missing/tampered/mixed builds before writing a r
     const featurePath = path.join(dir, 'features-darwin-x64.json');
     const features = JSON.parse(fs.readFileSync(featurePath));
     fs.writeFileSync(featurePath, JSON.stringify({ ...features, sourceCommit: 'b'.repeat(40) }));
+    fs.writeFileSync(offlinePath,JSON.stringify({...offline,sourceCommit:'b'.repeat(40)}));
     assert.throws(() => collect(dir, output), /Mixed sourceCommit/);
+    fs.writeFileSync(offlinePath,JSON.stringify(offline));
     fs.writeFileSync(metaPath, JSON.stringify(meta));
     fs.writeFileSync(featurePath, JSON.stringify({ ...features, results: [{ status: 'failed' }] }));
     assert.throws(() => collect(dir, output), /Missing native local-server feature/);
