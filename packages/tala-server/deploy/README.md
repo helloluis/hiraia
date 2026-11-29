@@ -36,11 +36,11 @@ Building is automatic; publishing is not.
   `packages/tala-desktop/scripts/stage-release.py` from the release commit (not in the host checkout; copy it in):
   1. copy the complete set (three installers + `desktop-release.json`) to the host and check it against its manifest;
   2. `python3 stage-release.py stage <set-dir> /var/www/tala-download/desktop` writes the immutable
-     `<release>/<commit>/` directory (an identical retry is accepted; different bytes at an existing identity are
-     refused). The tool creates it private: `chmod 755` the new directories and `chmod 644` the files;
+     `<release>/<commit>/` directory, readable before it appears (an identical retry is accepted; different bytes at
+     an existing identity are refused). Check the modes: directories 755, files 644, whatever the operator's umask;
   3. `python3 stage-release.py promote /var/www/tala-download/desktop/<release>/<commit> /var/www/tala-download/desktop
      --base-url https://tala.hiraia.org/download/desktop --expected-latest-sha256 <sha256 of the current pointer, or absent>`
-     reads every file back over public HTTPS, then atomically replaces the pointer; `chmod 644` the pointer afterwards.
+     reads every file back over public HTTPS, then atomically replaces the pointer (already 644 when it lands).
 - A failed platform produces no complete set, so the published set stays as it is. Roll back by promoting the previous
   immutable directory (same command, the current pointer's digest). Withdraw entirely by moving the pointer away: the
   section disappears and the files stay.
