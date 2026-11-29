@@ -120,6 +120,9 @@ afterward, and one public manifest GET with the corrected tool passed. See the
 [User-Agent evidence](evidence/publisher-user-agent-20261129.json). This fix is for the
 next release; it changes no installed app or current host configuration.
 
-The earlier five-account incident, withdrawn local-only claims and separate unanswered
-cleanup question remain recorded in [STATUS.md](STATUS.md). Those accounts were not
-deleted by this publication. No new general permission question is pending.
+The earlier five-account incident and withdrawn local-only claims remain recorded in
+[STATUS.md](STATUS.md). Luis closed the separate cleanup question by retention on
+29 November at 16:32 Asia/Manila (`rq_df5s6vtq`): keep the existing synthetic accounts
+and test records, and do not ask the deletion question again. The three production-check-1
+accounts already self-deleted and are not recreated. This decision caused no production
+mutation, deployment or retention-policy change. No cleanup permission question remains.

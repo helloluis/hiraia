@@ -4,6 +4,11 @@ Owner: b11-002:648960f2-bdb0-446e-b241-210032e302ff (original Codex account,
 Astra 6.0). Release/integration: b11-dev:12af59a8-bcb2-4b40-af9b-da62a716244d.
 Delivery thread: ddb4d22d-ceed-4509-a864-0d4dfd12f047.
 
+Current cleanup status: **closed by retention**, Luis `rq_df5s6vtq`, 29 November
+2026 16:32 Asia/Manila. Keep the existing synthetic accounts and test records;
+do not delete them or ask the deletion question again. The earlier incident and
+withdrawn local-only claims remain in the dated history below.
+
 ## Takeover and authorization, 28 November 2026
 
 Luis requested online Windows/Mac parity and automated installer builds at 16:45 Manila,
@@ -95,8 +100,8 @@ These limitations prevent a claim of exhaustive feature parity.
 - Google sign-in is disabled in the live configuration; enabling it later requires a
   system-browser OAuth flow. Current email/password auth is covered.
 - Native menus/recovery use English; website EN/FIL remains the existing UI.
-- The old five-account cleanup question is still open and separate from synthetic-test
-  authorization. The owner real-AI fixture is consumed; do not replay it.
+- The old five-account cleanup question is closed by Luis's retention decision
+  `rq_df5s6vtq`. The owner real-AI fixture is consumed; do not replay it.
 
 At the initial checkpoint no waiting_for_user decision was pending. Native CI dispatch is owned by the
 release owner after source review; this is coordination, not a request to repeat Luis's
@@ -146,9 +151,10 @@ were created on production between 09:18 and 09:24 UTC. Footprint: five users, f
 initial profile records and one open session; no plans, AI jobs/calls, uploads, slides
 or changes to real teachers. The predecessor and native CI did not create them.
 The local walk was stopped, its evidence withdrawn, and Luis informed in the task thread.
-Production cleanup is owned solely by release owner 12af59a8 and awaiting their single
-specific approval request (backup + delete exactly those five synthetic accounts, or
-leave them). No cleanup has been performed by this implementation lane.
+At this checkpoint, production cleanup belonged solely to release owner 12af59a8 and
+awaited the single specific decision (backup + delete exactly those five synthetic
+accounts, or leave them). Luis later chose retention in `rq_df5s6vtq`; no deletion
+has been performed by this implementation lane.
 
 The first preview-2 bundle at `58138574a` was **held, never tagged**, pending a safe fixture.
 The replacement test does not use `app.context().route` at all:
@@ -197,18 +203,27 @@ settings and live Next environment files. Synthetic upload bytes stay in its tem
 SQLite database. Nothing adds a backend to the downloadable app. Native execution of
 these feature checks remains unverified until the release owner's next reviewed tag.
 
-### waiting_for_user — cleanup only
+### Cleanup decision — closed by retention, 29 November 2026
 
 Decision owner: Luis. Operation owner: release agent
 `b11-dev:12af59a8-bcb2-4b40-af9b-da62a716244d`. The release owner asked once in thread
-`ddb4d22d-ceed-4509-a864-0d4dfd12f047`; there is no Luis response/request id yet.
+`ddb4d22d-ceed-4509-a864-0d4dfd12f047`.
 Exact question: **“Delete the 5 synthetic desktop-test accounts from production (5
 accounts, 5 records, 1 open session; a scoped delete after a verified backup), or leave
-them in place?”** Blocked operation: only that cleanup. Default: leave them unchanged.
+them in place?”** The original question is preserved in the release ledger commit
+`fcd02f14f`, entry “incident — the desktop task's local test wrote to production”.
+
+Luis answered on 29 November 2026 at 16:32 Asia/Manila, `rq_df5s6vtq`, verbatim:
+
+> You can just keep the test accounts there, we don't need to delete them.
+
+The question is closed: retain the five accidental registrations and their existing
+test records, together with the earlier synthetic test accounts. Do not delete them
+or ask the question again. The three production-check-1 accounts already self-deleted
+as designed and must not be recreated. This records a decision only: no production
+mutation, deployment or retention-policy change, and no real teacher account change.
 Authoritative ledger: `docs/tala/teacher-portal/STATUS.md` on `tala-v1-filipino`,
-commit `fcd02f14f`, entry “incident — the desktop task's local test wrote to production”.
-No duplicate question from this lane. Publication is separately unrequested until the
-release owner has a concrete verified candidate and its remaining limitations.
+commit `b8e54f9e4`; owner bridge `6235e007fc6144e6ba970acdb898fa45`.
 
 ## Mac preview-2 wait; preview-3 held
 
@@ -270,8 +285,8 @@ bounded intentional production testing where needed. No general synthetic-data p
 gate remains and this permission must not be asked again. Prefer existing identified
 synthetics where accessible; never use/edit real teacher accounts, lessons or files, and
 never copy their production records into fixtures. Exact IDs/files must be inventoried
-before cleanup. This is not blanket deletion authority: the separate five-account cleanup
-question above remains with the release owner until Luis resolves it.
+before cleanup. This was not blanket deletion authority: the five-account cleanup was
+a separate decision. Luis later resolved it by retention in `rq_df5s6vtq`, as recorded above.
 
 The accidental five production registrations/profiles and one session remain an incident;
 their withdrawn local-only results stay withdrawn. Isolated CI continues fail-closed.
@@ -598,7 +613,8 @@ tala.hiraia.org. let's rework the homepage to have a Download section similar to
 main Hiraia homepage with different available OS builds.” Owner bridge `031022d2`,
 ledger `0146014bf`, confirms the exact production-check-1 0.1.0 set, permanent hosting,
 homepage OS downloads and scoped pipeline integration are approved. The publication
-waiting-for-user gate is cleared. The old five-account cleanup remains separate/open.
+waiting-for-user gate is cleared. At this checkpoint the old five-account cleanup was
+still separate/pending; Luis later closed it by retention in `rq_df5s6vtq`.
 The release owner remains the sole host/deploy operator; demo.21's new CI installers
 are not covered for promotion and will leave the approved production-1 pointer intact.
 
@@ -647,7 +663,8 @@ Automatic release-tag run `46237956731` is successful on Windows, Mac arm64, Mac
 and complete-set, independently confirmed through the public GitHub API. Those new
 demo.21 artifacts remain CI-only. Published downloads still point to the exact c8d99c048
 production-check-1 set. Remaining interactive/Materials/generated-multigrade gaps are
-unchanged, and the old five-account cleanup remains separately unanswered.
+unchanged. The old five-account cleanup decision was pending at publication and was
+later closed by retention in `rq_df5s6vtq`.
 
 Publication exposed one publisher request-header defect: the host's default Python
 User-Agent received Cloudflare 403. The first attempt left no pointer/lock/temp files;

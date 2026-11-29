@@ -137,5 +137,9 @@ approved deploy window, HTTPS production read-back and pointer backup/rollback. 
 document does not grant publication approval. Interactive checks and any resulting fixes
 remain outstanding; a new binary would require its own matching native evidence.
 
-The separate earlier five-account cleanup question stays open. Its incident and withdrawn
-local-only claims are preserved in STATUS.md; synthetic authorization did not rewrite them.
+The separate earlier five-account cleanup question was closed by retention on
+29 November 2026, 16:32 Asia/Manila (`rq_df5s6vtq`): “You can just keep the test accounts
+there, we don't need to delete them.” Keep the existing synthetic accounts and test records;
+do not ask the deletion question again. The three production-check-1 accounts already
+self-deleted and must not be recreated. The incident and withdrawn local-only claims
+remain preserved in STATUS.md; retention does not rewrite them.
