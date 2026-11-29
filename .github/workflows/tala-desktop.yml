@@ -38,10 +38,15 @@ jobs:
       TALA_RELEASE_TAG: ${{ github.ref_name }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       HIRAIA_RELEASE_REF: ${{ github.ref }}
-      HIRAIA_CHECKIN_REVIEW: ${{ runner.temp }}/tala-checkin-review.json
-      HIRAIA_CHECKIN_OUTPUT: ${{ runner.temp }}/tala-checkin-evidence
-      TALA_DESKTOP_FIXTURE_WORKSPACE: ${{ runner.temp }}/tala-desktop-web
     steps:
+      - name: Initialize runner-local check-in paths
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "HIRAIA_CHECKIN_REVIEW=$RUNNER_TEMP/tala-checkin-review.json" >> "$GITHUB_ENV"
+          echo "HIRAIA_CHECKIN_OUTPUT=$RUNNER_TEMP/tala-checkin-evidence" >> "$GITHUB_ENV"
+          echo "TALA_DESKTOP_FIXTURE_WORKSPACE=$RUNNER_TEMP/tala-desktop-web" >> "$GITHUB_ENV"
       - name: Preserve repository bytes on the temporary Windows runner
         if: runner.os == 'Windows'
         working-directory: .
@@ -191,9 +196,14 @@ jobs:
     timeout-minutes: 10
     env:
       HIRAIA_RELEASE_REF: ${{ github.ref }}
-      HIRAIA_CHECKIN_REVIEW: ${{ runner.temp }}/tala-checkin-review.json
-      HIRAIA_CHECKIN_OUTPUT: ${{ runner.temp }}/tala-checkin-evidence
     steps:
+      - name: Initialize runner-local check-in paths
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "HIRAIA_CHECKIN_REVIEW=$RUNNER_TEMP/tala-checkin-review.json" >> "$GITHUB_ENV"
+          echo "HIRAIA_CHECKIN_OUTPUT=$RUNNER_TEMP/tala-checkin-evidence" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false

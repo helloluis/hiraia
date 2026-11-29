@@ -710,3 +710,21 @@ historical record with a prominent link to the publication report.
 - The confirmed offline-materials brief (`rq_mak6xtbp`, `rq_48hghuan`) is a separate
   implementation lane. It changes the future product scope but is not mixed into this
   preservation patch and does not authorize a new production release.
+
+# 29 November 2026 — preservation workflow context correction
+
+- Coordinator reported GitHub validation run `46263148719`: zero jobs/runners for
+  pushed `5fc9f50`; `runner.temp` is unavailable in job-level env. This is a real
+  defect in the preservation workflow, before any native or product execution.
+- Both jobs now initialize external paths in their first step via `RUNNER_TEMP`
+  and `GITHUB_ENV`, before checkout. No source guard, native gate or trigger changed.
+- Official actionlint 1.7.12 (release checksum verified) accepts the corrected full
+  workflow. Two injected copies, each restoring the invalid context in one job,
+  are both rejected. Node suite 19/19 passes, including parsed job structure and
+  actual initializer execution. The validator's JSON is retained beside the bundle.
+- An initial manual lint invocation used the wrong working directory and found no
+  file; no validation claim was made from it. The committed checker resolves the
+  root independently. No new product build/tag/deploy or common-runtime change.
+- This bounded follow-up is separate from offline product WIP. The previous bundle
+  remains retained; the new ordinary fast-forward must be reviewed/pushed before
+  release-lane integration. Native execution of these new hooks remains unverified.

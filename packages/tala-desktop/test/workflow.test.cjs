@@ -2,6 +2,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
+const { execFileSync } = require('node:child_process');
+const { load } = require('js-yaml');
 for (const eol of ['LF', 'CRLF']) test(`production tag and prior native-local success are required (${eol} checkout)`, () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/tala-desktop.yml'), 'utf8').replace(/\r\n/g, '\n');
   const checkout = eol === 'CRLF' ? source.replace(/\n/g, '\r\n') : source;
@@ -32,4 +35,29 @@ test('both jobs gate full source on explicit annotated owner review; fixture pro
   assert.match(yaml, /checkin-build-\*\.json/);
   assert.match(yaml, /scripts\/collect.cjs "\$RUNNER_TEMP\/tala-flat" "\$RUNNER_TEMP\/tala-complete"/);
   assert.doesNotMatch(yaml, /git push|scripts\/stage-release.py|continue-on-error/);
+});
+test('runner paths initialize at step execution, never in unavailable job-level context', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/tala-desktop.yml'), 'utf8');
+  const workflow = load(source);
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    for (const value of Object.values(job.env || {})) assert.doesNotMatch(String(value), /\brunner\s*\./);
+    const first = job.steps[0];
+    assert.equal(first.name, 'Initialize runner-local check-in paths');
+    assert.equal(first['working-directory'], '.');
+    assert.equal(first.shell, 'bash');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tala-workflow-env-'));
+    const output = path.join(dir, 'environment');
+    try {
+      execFileSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', first.run], {
+        cwd: dir, env: { ...process.env, BASH_ENV: '', RUNNER_TEMP: '/temporary runner/with spaces', GITHUB_ENV: output },
+      });
+      const values = Object.fromEntries(fs.readFileSync(output, 'utf8').trim().split(/\r?\n/).map(line => {
+        const index = line.indexOf('='); return [line.slice(0, index), line.slice(index + 1)];
+      }));
+      assert.equal(values.HIRAIA_CHECKIN_REVIEW, '/temporary runner/with spaces/tala-checkin-review.json');
+      assert.equal(values.HIRAIA_CHECKIN_OUTPUT, '/temporary runner/with spaces/tala-checkin-evidence');
+      if (name === 'native') assert.equal(values.TALA_DESKTOP_FIXTURE_WORKSPACE, '/temporary runner/with spaces/tala-desktop-web');
+      assert.equal(job.env.HIRAIA_RELEASE_REF, '${{ github.ref }}');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
 });

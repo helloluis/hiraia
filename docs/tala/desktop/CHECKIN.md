@@ -160,3 +160,40 @@ demo.21 artifacts and four run logs is pending with that owner.
 If this gate rejects a future release, preserve its source/receipts and diagnose the
 specific failure. Do not disable the hook, rewrite the tag, swap accounts or deploy
 from a sparse copy. Existing published installers and their latest pointer are unaffected.
+
+## Workflow context correction (29 November 2026)
+
+GitHub rejected the pushed `5fc9f50` workflow before scheduling a runner: run
+`46263148719` has zero jobs. `runner.temp` was used in both jobs' `env` blocks,
+where GitHub does not expose the runner context. The earlier parsed-YAML/string
+tests did not validate context availability and were insufficient.
+
+Each job now sets its external review/receipt paths in its first Bash step using
+`RUNNER_TEMP` and `GITHUB_ENV`; native also sets the temporary web-fixture path.
+The step works before checkout (`working-directory: .`). The full checkout,
+explicit owner review, historical source checks, tag triggers and all native gates
+are unchanged. Job-level `HIRAIA_RELEASE_REF` still uses the allowed GitHub context.
+
+Verify the workflow with the actual context-aware validator, not only text checks:
+
+```sh
+python3 packages/tala-desktop/test/check-workflow.py --actionlint /verified/actionlint
+```
+
+The measured tool is official [actionlint v1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12),
+Linux amd64 archive SHA-256 `8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8`,
+checked against that release's checksum file. Binary SHA-256:
+`c872d6db8c6bf83a8eaa704fc93999f027d55dffbc63b8a6abdccb47df5f4cd4`.
+The valid workflow passes, and injecting `runner.temp` back into either job's env
+fails with an expression-context diagnostic. Shellcheck and pyflakes are not part
+of this result. [GitHub's context table](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability)
+documents the distinction between job-level env and step execution.
+
+Node fixtures now parse the job structure and execute each initializer in an empty
+temporary working directory, checking exact environment-file values including spaces.
+19/19 Node tests passed with the existing locked desktop dependencies installed.
+A missing Playwright dependency in an operator's uninstalled checkout remains a
+prerequisite failure of the old Linux preflight test, not evidence about this fix.
+The first manual lint command used the package directory with a root-relative YAML
+path and failed to find it; the recorded validator resolves its path from its own
+file and passes. No native build, product tag or deployment was run for this correction.
