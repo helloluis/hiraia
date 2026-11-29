@@ -696,8 +696,9 @@ The narrow follow-on extends both existing permission handlers with the same
 denial: only `fullscreen`, only darwin, only a trusted online/local window,
 and only native fullscreen true with simple fullscreen false. It neither grants
 permissions nor changes a teacher's window mode. All prior origin checks and
-permission allowlists remain intact. Shared Presenter is byte-identical: its
-existing rejected-request path keeps a usable full-window modal presentation.
+permission allowlists remain intact. Shared Presenter was byte-identical. The
+expectation that denial would reach its rejected-request fallback was disproved
+by offline-10 below; the simulated rejection control was not native evidence.
 
 The shell now requires rejection of that redundant HTML entry and preservation
 of teacher-native mode. The feature walk separately exercises the **real
@@ -715,3 +716,53 @@ The actual React component and new native-walk helper also run with explicitly
 simulated window/permission boundaries in Chromium. Those controls and the
 Linux shell are source verification only. Both Mac native shell/feature/offline
 walks and a fresh Windows pass remain required; no publication is authorized.
+
+### Offline-10 results and cached presentation mode
+
+Run `46310102874` at `156963eb0` again passed Windows offline 22/22.
+Both Macs passed ordinary DOM plus simple fullscreen with full display coverage
+and restoration. In teacher-owned native fullscreen, denial left the HTML entry
+promise pending for 14,264 ms on arm64 and 14,173 ms on Intel. Neither Mac reached
+the feature or offline walk. These failed attempts and the original source are
+retained.
+
+A separate real Electron 45.5 Linux investigation used the unchanged Presenter
+and real clicks/keys. The pending presentation stayed visible and navigable,
+but Escape closed it only after its 3,000 ms recovery timer. Later requests in
+that document remained pending without another permission callback, even after
+permission was restored. A fresh document with the same allowed handler entered
+and exited real DOM fullscreen. This is Linux mechanism evidence, not proof of
+macOS native-Space behavior; recovery after denial is not the accepted solution.
+
+The reviewed follow-on avoids the request. Main publishes a read-only cached
+choice to the trusted main-frame preload. Presenter reads it synchronously in
+`start()`; true uses the existing no-API dialog branch and immediately settles
+entry. There is no IPC wait during activation, no later fullscreen request when
+the window mode changes, and no new window-control capability. The browser path
+is unchanged when the API is absent. Before the initial Mac snapshot arrives,
+the cache conservatively chooses a visible dialog. Revision checks prevent an
+older snapshot from replacing a newer event.
+
+Teacher-native mode is tracked separately from HTML-initiated fullscreen and
+simple fullscreen. A teacher-native leave keeps the cached dialog choice until
+the completed native leave event, rather than unlocking HTML entry on an early
+resize. The permission denial remains a defensive boundary; the legitimate
+Presenter does not intentionally call that denied path. No permission, origin,
+sandbox, Node or context-isolation setting was relaxed.
+
+The exact shared patch `c8e8ef63` was accepted for source integration by the
+coordinator (`b8422def` decision) alongside the desktop v2 proposal. Local checks
+cover the cache, sender boundary, ownership and stale delivery. The actual
+Presenter controls also exercise the native-test helper with explicitly modeled
+window state and pending denial. A real Linux Electron probe supplies a modeled
+Mac cache value through the actual preload: it records zero fullscreen requests,
+working navigation, immediate Escape/Stop, and genuine DOM fullscreen on the
+next ordinary activation in the same document. That modeled value does not prove
+Mac event delivery or native transitions.
+
+The next native walk must verify the actual cache and teacher-native display
+coverage on both Macs, zero request calls, modal viewport coverage, real keyboard
+and button input, immediate exits, preserved teacher mode and subsequent genuine
+DOM plus simple fullscreen. It then runs the feature and complete offline walks;
+Windows must remain green. Source tests and Linux evidence do not close those
+native gates. No new publication is authorized.

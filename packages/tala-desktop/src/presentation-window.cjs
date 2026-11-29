@@ -8,8 +8,9 @@ function presentationPreferences(platform = process.platform) {
 }
 
 // Electron can strand HTML entry inside an existing native macOS Space. Refuse
-// only that redundant entry: Presenter already supports a full-window dialog
-// after a rejected request. This never grants permission or changes window mode.
+// only that redundant entry as a defensive boundary. Presenter must avoid the
+// request using its cached window state: Electron leaves a denial pending.
+// This never grants permission or changes window mode.
 function denyRedundantHtmlFullscreen(win, { trusted, platform = process.platform }) {
   return platform === 'darwin' && !!win && !win.isDestroyed() &&
     trusted(win.webContents.getURL()) && win.isFullScreen() && !win.isSimpleFullScreen();

@@ -22,10 +22,10 @@ test('sandbox preload denies remote file actions before IPC, but local preload r
   for(const local of [false,true]){
     let api;const sent=[];
     const electron={
-      contextBridge:{exposeInMainWorld:(_name,value)=>{api=value;}},
-      ipcRenderer:{invoke:async(...args)=>{sent.push(args);return{ok:true,value:null};}},
+      contextBridge:{exposeInMainWorld:(name,value)=>{if(name==='talaOffline')api=value;}},
+      ipcRenderer:{on(){},invoke:async(...args)=>{if(args[0]==='tala-presentation:state')return{revision:0,preferDialog:false};sent.push(args);return{ok:true,value:null};}},
     };
-    vm.runInNewContext(source,{location:local?{protocol:'tala-offline:',hostname:'app'}:{protocol:'https:',hostname:'tala.hiraia.org'},require:()=>electron});
+    vm.runInNewContext(source,{process:{isMainFrame:true,platform:'linux'},location:local?{protocol:'tala-offline:',hostname:'app',origin:'null'}:{protocol:'https:',hostname:'tala.hiraia.org',origin:'https://tala.hiraia.org'},require:()=>electron});
     for(const action of ['read','open','remove','persist']){
       if(local)await api.invoke(action,{});else await assert.rejects(api.invoke(action,{}),/invalid_operation/);
     }

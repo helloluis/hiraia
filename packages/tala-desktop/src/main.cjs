@@ -6,6 +6,7 @@ const { pathToFileURL } = require('node:url');
 const policy = require('./policy.cjs');
 const {createOfflineRuntime, localUrl, LOCAL}=require('./offline/runtime.cjs');
 const {presentationPreferences,attachPresentationWindow,denyRedundantHtmlFullscreen}=require('./presentation-window.cjs');
+const {createPresentationState}=require('./presentation-state.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'tala-offline',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 
 // Packaged apps have no origin override or test IPC. Their narrow preload exposes
@@ -24,6 +25,7 @@ let externalPrompt = false;
 let mainWindow;
 let offlineWindow;
 let offline;
+let presentationState;
 
 async function openExternal(url, owner) {
   if (!policy.external(url, origin) || externalPrompt) return;
@@ -43,6 +45,7 @@ function attach(win) {
   win.on('closed', () => windows.delete(win));
   const wc = win.webContents;
   attachPresentationWindow(win,{trusted:url=>policy.internal(url,origin)||localUrl(url)});
+  presentationState.attach(win);
   // about:blank is needed by Tala's same-origin print iframe, never top-level.
   wc.on('will-frame-navigate', (event) => {
     if (policy.internal(event.url, origin)) return;
@@ -177,6 +180,7 @@ else {
   app.whenReady().then(() => {
     const ses=session.fromPartition(partition);
     configureSession(ses);
+    presentationState=createPresentationState({ipcMain:electron.ipcMain,windows,trusted:url=>policy.internal(url,origin)||localUrl(url)});
     offline=createOfflineRuntime({electron,origin,session:ses,windows,openLibrary:openOffline,openOnline});
     menu(); createWindow();
     app.on('activate', () => { if (windows.size === 0) createWindow(); });

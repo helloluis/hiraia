@@ -158,7 +158,12 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
           closing.current?.progress();
         };
         try {
-          const request = s.requestFullscreen ?? s.webkitRequestFullscreen;
+          // Electron/macOS already fills the screen in the teacher's native
+          // mode. Read only the preload's cached state; no IPC wait or delayed
+          // fullscreen request, including if the mode changes while presenting.
+          const desktop = window as Window & { talaPresentation?: { preferDialog(): boolean } };
+          const dialogOnly = desktop.talaPresentation?.preferDialog() === true;
+          const request = dialogOnly ? undefined : (s.requestFullscreen ?? s.webkitRequestFullscreen);
           if (!request) settled(); // Supported full-window dialog fallback.
           else {
             const p = request.call(s);

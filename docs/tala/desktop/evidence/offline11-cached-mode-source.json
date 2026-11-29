@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "baseCommit": "156963eb07614c1fe7111d1b05c7a67b2c807a57",
+  "scope": "Cached teacher-native presentation mode, source verification; no native Mac acceptance",
+  "sharedPresenterSha256": "9cd482f0ad774527cc5e1f5afcb494c46b4829a5a53a7896cef9dd64afcf30e8",
+  "sourceAuthorizationSha256": "b8422def2d9527310ad7bf43dc96f2aa5b389267ac814e44ab103b003581da7e",
+  "checks": {
+    "desktopNode": 88,
+    "web": 210,
+    "webTypecheckExitCode": 0,
+    "actualComponentControls": 15,
+    "LinuxShell": 10,
+    "realLinuxProposalControls": 3
+  },
+  "LinuxProposal": {
+    "electron": "45.5.0",
+    "modeBoundary": "Mac cached boolean supplied through actual preload IPC; native Mac mode not simulated as acceptance",
+    "checks": [
+      {
+        "name": "cached native branch is a usable dialog with zero HTML requests and immediate Escape",
+        "passed": true,
+        "exitLatencyMs": 8.591497000000004,
+        "requestFullscreenCalls": 0,
+        "navigationChanged": true
+      },
+      {
+        "name": "mode change while modal never schedules HTML entry; actual Stop remains immediate",
+        "passed": true,
+        "exitLatencyMs": 57.34591099999989,
+        "requestFullscreenCalls": 0
+      },
+      {
+        "name": "next ordinary activation in same document uses actual permitted DOM fullscreen",
+        "passed": true,
+        "exitLatencyMs": 46.4087619999998,
+        "requestFullscreenCalls": 1,
+        "pendingAfterExit": 0
+      }
+    ],
+    "pageErrors": []
+  },
+  "historicalOffline10": {
+    "run": 46310102874,
+    "WindowsOffline": 22,
+    "Macs": "Ordinary DOM/simple full-display entry and exit pass; teacher-native redundant request pending, no feature or offline walk"
+  },
+  "limits": [
+    "Linux and modeled-boundary checks do not prove macOS cache/event/Space delivery",
+    "Both Macs require native shell, actual Presenter feature and full offline walks; Windows must remain green",
+    "No new artifact publication, Android source/binary change or device action"
+  ]
+}

@@ -204,9 +204,10 @@ async function check(name, fn) {
     await page.goto(origin + '/?fallback');
     await page.evaluate(() => {
       let full = null; window.__exitNotifications = 0; window.__teacherNative = false;
+      window.talaPresentation={preferDialog:()=>window.__teacherNative};
       Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
       Element.prototype.requestFullscreen = function () {
-        if (window.__teacherNative) return Promise.reject(new DOMException('Synthetic native-Space permission refusal', 'NotAllowedError'));
+        if (window.__teacherNative) return new Promise(()=>{}); // Actual Electron denial stays pending: calling it is a failing control.
         full = this; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve();
       };
       document.exitFullscreen = () => { full = null; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); };

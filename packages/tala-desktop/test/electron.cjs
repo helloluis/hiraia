@@ -34,7 +34,7 @@ function serve(req, res) {
   if (req.url === '/check-session') return res.end((req.headers.cookie || '').includes('__Host-tala_shell_test=synthetic') ? 'present' : 'absent');
   if (req.url.startsWith('/api/')) { res.writeHead(403); return res.end('No production API in this fixture'); }
   res.setHeader('content-type', 'text/html');
-  res.end('<!doctype html><html lang="en"><title>LOCAL Tala shell fixture</title><body><h1>Local fixture</h1><input aria-label="Lesson"><a href="/lessons/fixture" target="_blank">Presentation window</a><button onclick="this.dataset.result=\'pending\';document.documentElement.requestFullscreen().then(()=>this.dataset.result=\'resolved\',()=>this.dataset.result=\'rejected\')">Present</button></body></html>');
+  res.end('<!doctype html><html lang="en"><title>LOCAL Tala shell fixture</title><body><h1>Local fixture</h1><input aria-label="Lesson"><a href="/lessons/fixture" target="_blank">Presentation window</a><button onclick="if(window.talaPresentation?.preferDialog()){this.dataset.result=\'dialog\';return;}this.dataset.result=\'pending\';document.documentElement.requestFullscreen().then(()=>this.dataset.result=\'resolved\',()=>this.dataset.result=\'rejected\')">Present</button></body></html>');
 }
 async function launch() {
   const log = path.join(profile, `net-${netlogs.length}.json`); netlogs.push(log);
@@ -161,15 +161,17 @@ async function windowStep(name, fn) {
         return { simple: win.isSimpleFullScreen(), native: win.isFullScreen() };
       }), { simple: false, native: false });
     });
-    if (process.platform === 'darwin') await windowStep('teacher native fullscreen rejects redundant HTML entry; real Presenter covered in feature walk', async () => {
+    if (process.platform === 'darwin') await windowStep('teacher native cached mode avoids redundant HTML entry; real Presenter covered in feature walk', async () => {
       const before = await teacherMode(app, page, true);
+      const since=await page.evaluate(()=>window.__talaFullscreenTrace.length);
       await page.getByRole('button', { name: 'Present' }).click();
-      await page.waitForFunction(() => document.querySelector('button').dataset.result === 'rejected');
+      await page.waitForFunction(() => document.querySelector('button').dataset.result === 'dialog');
+      assert.equal(await page.evaluate(since=>window.__talaFullscreenTrace.slice(since).filter(e=>e.event==='requestFullscreen:call').length,since),0);
       assert.equal(await page.evaluate(() => !!document.fullscreenElement), false);
       assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isSimpleFullScreen()), false);
       assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), true);
       const restored = await teacherMode(app, page, false);
-      return { mode: 'native window preserved; redundant HTML request rejected', before, restored };
+      return { mode: 'native window preserved; redundant HTML request not made', before, restored };
     });
     await windowStep('resize after fullscreen exit and verify resulting bounds', async () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 600));
