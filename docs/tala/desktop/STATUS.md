@@ -693,11 +693,13 @@ historical record with a prominent link to the publication report.
 - CI consumes explicit owner review JSON from the annotated tag. It never grants rights
   or trigger approval itself. A byte-verified temporary Git snapshot supplies only the
   isolated web fixture because the unrelated full-workspace mobile lock mismatch remains.
-- Fixture results: common 12/12; Python desktop/publication 17/17; Node 18/18, on Linux.
+- Fixture results: common 12/12; Python desktop/publication 18/18; Node 18/18, on Linux.
   Real loopback HTTPS rollback remains covered. No native evidence for the NEW hooks.
   The first Node run failed before the Linux dependency negative control because this
   new worktree had no package dependencies; reusing dependencies with the identical npm
   lock made that fixture pass. No production access or unchanged retry occurred.
+  A real Git-projection check then found this release has no optional `patches/`
+  directory; the exporter now omits that absent path, with a regression fixture.
 - [CHECKIN.md](CHECKIN.md) describes adoption, exact scope, review/tag format, full-tool
   host prerequisite, append-only receipts, failure reconciliation and retention limits.
 - Raw CI preservation remains pending with the release owner; permanent published

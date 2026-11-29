@@ -190,6 +190,14 @@ class DesktopGateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.GateError, 'differs from Git'):
             desktop.verify_fixture_workspace(self.root, output)
 
+    def test_projection_handles_releases_without_optional_patches_folder(self):
+        self.git('rm', 'patches/fixture.txt')
+        self.git('commit', '-m', 'fixture tree without optional patches')
+        output = self.base / 'no-patches'
+        result = desktop.create_fixture_workspace(self.root, output, gate.identity(self.root))
+        self.assertEqual(result['sourceCommit'], self.git('rev-parse', 'HEAD'))
+        self.assertFalse((output / 'patches').exists())
+
     def test_stage_binds_new_tool_to_independent_historical_artifact(self):
         source = self.candidate()
         args = self.args('stage', source)

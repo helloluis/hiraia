@@ -89,10 +89,14 @@ def create_fixture_workspace(root, destination, preflight):
     """
     destination = unused_external(root, destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
+    # Some released Tala trees have no patches directory. Git archive rejects a
+    # pathspec that matches nothing; omit only this optional host-folder input.
+    paths = [name for name in FIXTURE_PATHS if name != 'patches' or
+             gate.git(root, 'ls-tree', '--name-only', preflight['commit'], '--', name)]
     with tempfile.TemporaryDirectory(prefix='tala-fixture-export-', dir=destination.parent) as temporary:
         archive = Path(temporary) / 'source.zip'
         subprocess.run(['git', '-C', str(root), 'archive', '--format=zip',
-                        '--output=' + str(archive), preflight['commit'], '--', *FIXTURE_PATHS], check=True)
+                        '--output=' + str(archive), preflight['commit'], '--', *paths], check=True)
         content = Path(temporary) / 'content'
         content.mkdir()
         files = []

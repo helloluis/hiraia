@@ -136,7 +136,7 @@ still the release owner's final verification.
 
 ## Evidence, limits and recovery
 
-Local Linux verification: 12 common fixtures, 17 Python desktop/publication tests and
+Local Linux verification: 12 common fixtures, 18 Python desktop/publication tests and
 18 Node tests. The publisher's four existing tests include a real loopback TLS
 server, controlled failed read-back, atomic rollback and private-umask permissions.
 Adapter tests use temporary local bare Git remotes and visibly synthetic installer
