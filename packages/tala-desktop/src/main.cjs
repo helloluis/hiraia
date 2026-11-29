@@ -5,7 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const policy = require('./policy.cjs');
 const {createOfflineRuntime, localUrl, LOCAL}=require('./offline/runtime.cjs');
-const {presentationPreferences,attachPresentationWindow}=require('./presentation-window.cjs');
+const {presentationPreferences,attachPresentationWindow,denyRedundantHtmlFullscreen}=require('./presentation-window.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'tala-offline',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 
 // Packaged apps have no origin override or test IPC. Their narrow preload exposes
@@ -93,6 +93,11 @@ function openOnline(){
   if(!mainWindow||mainWindow.isDestroyed())createWindow();
   else {mainWindow.show();mainWindow.focus();void mainWindow.loadURL(origin+'/week').catch(()=>{});}
 }
+function fullscreenDenied(wc, permission) {
+  return permission === 'fullscreen' && denyRedundantHtmlFullscreen(BrowserWindow.fromWebContents(wc), {
+    trusted: url => policy.internal(url, origin) || localUrl(url),
+  });
+}
 function configureSession(ses) {
   ses.webRequest.onHeadersReceived({ urls: [origin + '/*'] }, (details, callback) => {
     const headers = { ...details.responseHeaders };
@@ -112,10 +117,10 @@ function configureSession(ses) {
   });
   ses.setPermissionCheckHandler((wc, permission, requestingOrigin) =>
     !!wc && (policy.internal(wc.getURL(), origin) && policy.internal(requestingOrigin, origin) || localUrl(wc.getURL()) && localUrl(requestingOrigin)) &&
-    ['fullscreen', 'clipboard-sanitized-write'].includes(permission));
+    ['fullscreen', 'clipboard-sanitized-write'].includes(permission) && !fullscreenDenied(wc, permission));
   ses.setPermissionRequestHandler((wc, permission, callback, details) => {
     const trusted = wc && (policy.internal(wc.getURL(), origin) && policy.internal(details.requestingUrl, origin) || localUrl(wc.getURL()) && localUrl(details.requestingUrl));
-    callback(!!trusted && ['fullscreen', 'clipboard-sanitized-write'].includes(permission));
+    callback(!!trusted && ['fullscreen', 'clipboard-sanitized-write'].includes(permission) && !fullscreenDenied(wc, permission));
   });
   ses.setDevicePermissionHandler(() => false);
   ses.on('will-download', (event, item, wc) => {

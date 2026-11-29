@@ -676,3 +676,42 @@ serialized observer with fake windows; they are not native Mac evidence. App
 runtime, Presenter, Android, workflow, packages and locks are unchanged. Both
 Macs still require the subsequent reviewed native shell, feature and offline
 walks before integration or any publication decision.
+
+### Offline-9 results and teacher-owned native fullscreen
+
+Run `46306758180` at `d7d2f4316` passed Windows offline 22/22. Both Macs
+passed real current-desktop simple fullscreen: DOM entry, full display bounds,
+and exit restoring the ordinary window. The next teacher-native control failed;
+neither Mac reached the feature or offline walk.
+
+The retained renderer traces identify **entry**, not exit, as the failure.
+After teacher-native `enter-full-screen`, `requestFullscreen#3` remained pending
+for 14,322 ms on arm64 and 14,108 ms on Intel. Neither renderer recorded a
+resolution or DOM fullscreen change, and neither called `exitFullscreen` in
+that cycle. The native HTML-entry notification alone did not establish DOM
+entry. This corrects the initial release-owner reading; the failed attempt is
+retained unchanged.
+
+The narrow follow-on extends both existing permission handlers with the same
+denial: only `fullscreen`, only darwin, only a trusted online/local window,
+and only native fullscreen true with simple fullscreen false. It neither grants
+permissions nor changes a teacher's window mode. All prior origin checks and
+permission allowlists remain intact. Shared Presenter is byte-identical: its
+existing rejected-request path keeps a usable full-window modal presentation.
+
+The shell now requires rejection of that redundant HTML entry and preservation
+of teacher-native mode. The feature walk separately exercises the **real
+Presenter**, labelled "dialog fallback inside teacher-owned native fullscreen":
+navigation, Escape, hit-tested controls and actual reopen, native-to-normal
+transition while presenting, then genuine DOM plus simple fullscreen on the
+next normal activation. Operator native transitions wait for the recorded
+completion event and actual mode/bounds; progress and renderer/native traces
+are retained on failure. A fallback is never counted as DOM-fullscreen success.
+Normal-window display-coverage checks remain strict.
+
+Focused controls execute the actual two permission registrations and verify
+unchanged Windows/Linux, normal/simple Mac, origin and other-permission paths.
+The actual React component and new native-walk helper also run with explicitly
+simulated window/permission boundaries in Chromium. Those controls and the
+Linux shell are source verification only. Both Mac native shell/feature/offline
+walks and a fresh Windows pass remain required; no publication is authorized.

@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const { createRequire } = require('node:module');
 const { chromium } = require('playwright');
 const { eventually } = require('./async-state.cjs');
+const { traceRendererFullscreen } = require('./fullscreen-trace.cjs');
+const { checkTeacherNativePresenter } = require('./teacher-native-presentation.cjs');
 const root = path.resolve(__dirname, '../../..'), web = path.join(root, 'packages/tala-web');
 const dependencyWeb = require('../scripts/checkin.cjs').fixturePaths().web;
 const webRequire = createRequire(path.join(dependencyWeb, 'package.json'));
@@ -28,9 +30,11 @@ async function check(name, fn) {
     import {LangProvider} from ${JSON.stringify(path.join(web, 'src/i18n'))};
     import {PackLocalMaterials} from ${JSON.stringify(path.join(web, 'src/features/offline/PackLocalMaterials'))};
     import {Presenter} from ${JSON.stringify(path.join(web, 'src/features/slides/Presenter'))};
+    const layouts=location.search==='?fallback'?[0,1].map(index=>({id:'synthetic-'+index,index,day:1,kind:'concept',master:'light',background:'FFFFFF',
+      footer:{text:'Synthetic slide '+(index+1),color:'000000'},numberColor:'000000',label:'Synthetic',section:'Fixture',items:[],notes:'',crowded:false,picture:null})):[];
     function UI(){const ref=useRef(null);window.__restartPresenter=()=>ref.current.start(0);if(location.search==='?pack')return <PackLocalMaterials detail={{content:{packId:'math26-g5-t2-w10'},language:'en'} as any}/>;
       return <><button onClick={()=>ref.current.start(0)}>Start fixture presenter</button><button onClick={()=>window.__afterClicks++}>After presenter</button>
-        <Presenter ref={ref} onExit={()=>window.__exitNotifications++} view={{layouts:[],title:'Synthetic transition fixture',kind:'pack'} as any}/></>;}
+        <Presenter ref={ref} onExit={()=>window.__exitNotifications++} view={{layouts,title:'Synthetic transition fixture',kind:'pack'} as any}/></>;}
     createRoot(document.getElementById('app')).render(<LangProvider initial="en"><UI/></LangProvider>);`;
   const core = require(path.join(root, 'packages/tala-core/package.json')).exports;
   await esbuild.build({ stdin: { contents: code, resolveDir: web, sourcefile: 'interaction.tsx', loader: 'tsx' },
@@ -195,6 +199,38 @@ async function check(name, fn) {
     const after = await stopped(1);
     assert.equal(await page.evaluate(() => window.__exitNotifications), 1, 'one exit notification for the same presentation');
     return { pending, after };
+  });
+  await check('actual Presenter fallback, native-to-normal transition and test helper (window/permission boundaries simulated)', async () => {
+    await page.goto(origin + '/?fallback');
+    await page.evaluate(() => {
+      let full = null; window.__exitNotifications = 0; window.__teacherNative = false;
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
+      Element.prototype.requestFullscreen = function () {
+        if (window.__teacherNative) return Promise.reject(new DOMException('Synthetic native-Space permission refusal', 'NotAllowedError'));
+        full = this; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve();
+      };
+      document.exitFullscreen = () => { full = null; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); };
+    });
+    await page.evaluate(traceRendererFullscreen);
+    let native = false;
+    const nativeEvents = [];
+    const display = { x: 0, y: 0, width: 1280, height: 720 };
+    const app = { evaluate: async (fn, arg) => {
+      const simple = !native && await page.evaluate(() => !!document.fullscreenElement);
+      const win = { id: 1, isDestroyed: () => false, isFullScreen: () => native, isSimpleFullScreen: () => simple,
+        setFullScreen: value => { native = value; nativeEvents.push({ window: 1, event: value ? 'enter-full-screen' : 'leave-full-screen' }); }, getBounds: () => display,
+        webContents: { getURL: () => page.url(), executeJavaScript: () => page.evaluate(() => !!document.fullscreenElement) } };
+      const answer = await require('node:vm').runInNewContext('(' + fn.toString() + ')(electron, arg)', {
+        process: { platform: 'darwin' }, __talaNativeFullscreenTrace: nativeEvents, arg, electron: { BrowserWindow: { getAllWindows: () => [win] },
+          screen: { getDisplayMatching: () => ({ bounds: display }) } },
+      });
+      await page.evaluate(value => { window.__teacherNative = value; }, native);
+      return answer;
+    } };
+    const evidence = await checkTeacherNativePresenter(app, page, page.getByRole('button', { name: 'Start fixture presenter', exact: true }));
+    assert.equal(evidence.cycles.length, 2);
+    assert.equal(await page.evaluate(() => window.__exitNotifications), 3);
+    return { simulatedWindowAndPermission: true, evidence };
   });
   assert.deepEqual(report.pageErrors, []);
 })().catch(error => { report.failure = { name: error.name, message: error.message, stack: error.stack }; console.error(error); process.exitCode = 1; })

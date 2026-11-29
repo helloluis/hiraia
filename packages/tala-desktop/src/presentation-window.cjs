@@ -7,6 +7,14 @@ function presentationPreferences(platform = process.platform) {
   return platform === 'darwin' ? { disableHtmlFullscreenWindowResize: true } : {};
 }
 
+// Electron can strand HTML entry inside an existing native macOS Space. Refuse
+// only that redundant entry: Presenter already supports a full-window dialog
+// after a rejected request. This never grants permission or changes window mode.
+function denyRedundantHtmlFullscreen(win, { trusted, platform = process.platform }) {
+  return platform === 'darwin' && !!win && !win.isDestroyed() &&
+    trusted(win.webContents.getURL()) && win.isFullScreen() && !win.isSimpleFullScreen();
+}
+
 function attachPresentationWindow(win, { trusted, platform = process.platform }) {
   if (platform !== 'darwin') return;
   let owned = false;
@@ -28,4 +36,4 @@ function attachPresentationWindow(win, { trusted, platform = process.platform })
   win.once('closed', () => { owned = false; });
 }
 
-module.exports = { presentationPreferences, attachPresentationWindow };
+module.exports = { presentationPreferences, attachPresentationWindow, denyRedundantHtmlFullscreen };

@@ -109,4 +109,4 @@ async function waitForNativeFullscreenEntry(application, url, {
   error.actual = last; error.expected = { mode: expectedMode, htmlFullscreen: true, fullDisplayCoverage: true };
   throw error;
 }
-module.exports = { traceRendererFullscreen, installFullscreenTrace, collectFullscreenTrace, waitForNativeFullscreenEntry };
+module.exports = { traceRendererFullscreen, installFullscreenTrace, collectFullscreenTrace, waitForNativeFullscreenEntry, observeFullscreenWindow };

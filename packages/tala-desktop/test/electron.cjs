@@ -5,6 +5,7 @@ const { httpsFixture } = require('./https-fixture.cjs');
 const { bounded, captureMacDesktop, closeElectron, linuxHeadlessArgs } = require('./harness.cjs');
 const { waitForNativeFullscreenEntry, installFullscreenTrace, collectFullscreenTrace, traceRendererFullscreen } = require('./fullscreen-trace.cjs');
 const { failureEvidence } = require('./native-evidence.cjs');
+const { teacherMode } = require('./teacher-native-presentation.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -33,7 +34,7 @@ function serve(req, res) {
   if (req.url === '/check-session') return res.end((req.headers.cookie || '').includes('__Host-tala_shell_test=synthetic') ? 'present' : 'absent');
   if (req.url.startsWith('/api/')) { res.writeHead(403); return res.end('No production API in this fixture'); }
   res.setHeader('content-type', 'text/html');
-  res.end('<!doctype html><html lang="en"><title>LOCAL Tala shell fixture</title><body><h1>Local fixture</h1><input aria-label="Lesson"><a href="/lessons/fixture" target="_blank">Presentation window</a><button onclick="document.documentElement.requestFullscreen()">Present</button></body></html>');
+  res.end('<!doctype html><html lang="en"><title>LOCAL Tala shell fixture</title><body><h1>Local fixture</h1><input aria-label="Lesson"><a href="/lessons/fixture" target="_blank">Presentation window</a><button onclick="this.dataset.result=\'pending\';document.documentElement.requestFullscreen().then(()=>this.dataset.result=\'resolved\',()=>this.dataset.result=\'rejected\')">Present</button></body></html>');
 }
 async function launch() {
   const log = path.join(profile, `net-${netlogs.length}.json`); netlogs.push(log);
@@ -75,15 +76,6 @@ async function windowStep(name, fn) {
       bounds: win.getBounds(), size: win.getSize() };
   }), 2000, name + ' diagnostics');
   windowSteps.push({ name, status: 'passed', ...state, ...(observation ? { observation } : {}) }); progress();
-}
-async function waitWindowEvent(name) {
-  // Poll the recorded event, not a raw unbounded event Promise in app.evaluate.
-  const deadline = Date.now() + 12000;
-  while (Date.now() < deadline) {
-    if (await bounded(app.evaluate((_electron, event) => global.__windowEvents.some(e => e.name === event), name), 2000, name + ' observation')) return;
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  throw new Error('Timed out: ' + name);
 }
 (async () => {
   fixture = await httpsFixture(serve);
@@ -169,19 +161,15 @@ async function waitWindowEvent(name) {
         return { simple: win.isSimpleFullScreen(), native: win.isFullScreen() };
       }), { simple: false, native: false });
     });
-    if (process.platform === 'darwin') await windowStep('ordinary native window fullscreen remains available and owned by the teacher', async () => {
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(true));
-      await waitWindowEvent('enter-full-screen');
+    if (process.platform === 'darwin') await windowStep('teacher native fullscreen rejects redundant HTML entry; real Presenter covered in feature walk', async () => {
+      const before = await teacherMode(app, page, true);
       await page.getByRole('button', { name: 'Present' }).click();
-      await page.waitForFunction(() => !!document.fullscreenElement);
-      const actual = await waitForNativeFullscreenEntry(app, page.url(), { expectedMode: 'existing-native-fullscreen' });
+      await page.waitForFunction(() => document.querySelector('button').dataset.result === 'rejected');
+      assert.equal(await page.evaluate(() => !!document.fullscreenElement), false);
       assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isSimpleFullScreen()), false);
-      await page.evaluate(() => document.exitFullscreen());
-      await page.waitForFunction(() => !document.fullscreenElement);
       assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), true);
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false));
-      await waitWindowEvent('leave-full-screen');
-      return actual;
+      const restored = await teacherMode(app, page, false);
+      return { mode: 'native window preserved; redundant HTML request rejected', before, restored };
     });
     await windowStep('resize after fullscreen exit and verify resulting bounds', async () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 600));

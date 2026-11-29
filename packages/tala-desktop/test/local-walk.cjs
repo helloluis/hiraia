@@ -5,6 +5,7 @@ const { _electron: electron } = require('playwright');
 const { httpsFixture } = require('./https-fixture.cjs');
 const { bounded, captureMacDesktop, closeElectron, linuxHeadlessArgs } = require('./harness.cjs');
 const { installFullscreenTrace, collectFullscreenTrace } = require('./fullscreen-trace.cjs');
+const { checkTeacherNativePresenter } = require('./teacher-native-presentation.cjs');
 const { startupError } = require('./startup-diagnostics.cjs');
 const { proxyLocal } = require('./local-proxy.cjs');
 const { spawn, execFileSync } = require('node:child_process');
@@ -38,6 +39,7 @@ let networkEvidence;
 let startupProbe;
 const uploadTrace = { phase: 'not started', listStatus: null, fileChooserObserved: false, beginStatus: null };
 let currentCheck = 'local server startup';
+let teacherNativePresentation;
 async function check(name, fn) {
   currentCheck = name;
   fs.writeFileSync(path.join(output, 'progress.json'), JSON.stringify({ currentCheck, results }));
@@ -298,6 +300,13 @@ async function startServer() {
     await page.keyboard.press('Escape');
     await presenter.waitFor({ state: 'hidden' });
   });
+  if (process.platform === 'darwin') await check('dialog fallback inside teacher-owned native fullscreen; actual Presenter and usable controls', async () => {
+    teacherNativePresentation = await checkTeacherNativePresenter(app, page, page.locator('[data-present]'), evidence => {
+      teacherNativePresentation = evidence;
+      fs.writeFileSync(path.join(output, 'teacher-native-presentation.json'), JSON.stringify(evidence, null, 2));
+    });
+    await page.screenshot({ path: path.join(output, 'teacher-native-restored-controls.png') });
+  });
   let uploadId, titleField;
   await check('actual PowerPoint upload and saved text edit', async () => {
     uploadTrace.phase = 'wait for the upload-list client effect';
@@ -382,6 +391,7 @@ async function startServer() {
 }).finally(async () => {
   const report = { platform: process.platform, arch: process.arch,
     fullscreenTraces,
+    teacherNativePresentation,
     teardown: 'pending',
     displayBackend: linuxHeadlessArgs().length ? 'ozone-headless' : 'system display',
     startup: startupProbe,
