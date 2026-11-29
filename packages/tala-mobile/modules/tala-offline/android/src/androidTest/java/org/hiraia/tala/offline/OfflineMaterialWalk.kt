@@ -73,6 +73,9 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
         web = field.get(activity) as WebView
         input = OfflineRealInput(test, { web!! }, ::js) { inputs.put(it) }
         until("!!window.talaOffline && !!document.querySelector('[data-offline-counts]')")
+        checkCase("reader viewport is inside native system-bar and cutout safe area before input") {
+            input.assertSafeViewport("reader loaded before first tap")
+        }
     }
     private fun button(text: String, scope: String = "document") =
         "Array.from($scope.querySelectorAll('button')).find(b=>b.textContent===${JSONObject.quote(text)})"

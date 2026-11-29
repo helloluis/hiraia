@@ -1,5 +1,31 @@
 # Disposable Android module: real-input verification source
 
+## Walk-5 layout follow-up: source proposal only
+
+This separate test/docs proposal starts at `5b06659a05caa0d7b67c382e3f2820bb74a11bee`.
+Its companion runtime proposal changes only `OfflineInsets.kt` on the exact
+`a74b15dc307b531f5798c1f11c80528d8b122609` line. The existing binder is unchanged
+and still pins the historical runtime; these proposals cannot be run together
+until a separately reviewed exact combined source and new artifact binding exist.
+
+Walk-5 retained three passed checks and four injected taps. Its fifth tap,
+“back to saved catalogue”, was refused before DOWN because the measured viewport
+still covered the status-bar area. Presentation, system document export and cold
+reopening were not reached. The old APK and reports remain unchanged.
+
+The new read-only assertion records native geometry after reader load, before
+the first input, and fails explicitly if the actual WebView overlaps the system
+bars or cutout. Each tap intent also records host and WebView measured and
+laid-out bounds, host padding, layout flags, and the helper's callback counters
+and last 16 content-free observations. Screen and window coordinate spaces are
+labelled separately. Coordinates, input, timing, transport and refusal guards
+are unchanged; no tap is moved or retried.
+
+SDK compilation of the exact proposal-source union and JVM lifecycle models
+check source behavior only. They do not establish native callback ordering or
+WebView behavior. No APK build, signing, installation, reset or device run is
+authorized by this proposal.
+
 ## Current source-only binding proposal after the inset fix
 
 The approved combined base is release-owner merge

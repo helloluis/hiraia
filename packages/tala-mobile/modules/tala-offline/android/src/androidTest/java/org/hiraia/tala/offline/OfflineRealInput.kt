@@ -5,8 +5,10 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowInsets
 import android.webkit.WebView
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -20,7 +22,8 @@ internal class OfflineRealInput(
 ) {
     private var attempt = 0
     private data class Screen(val web: IntArray, val window: IntArray, val bars: IntArray,
-        val cutout: IntArray, val insetsAvailable: Boolean, val insetSource: String)
+        val cutout: IntArray, val insetsAvailable: Boolean, val insetSource: String,
+        val nativeLayout: JSONObject)
     internal companion object {
         fun pointInsideInset(x: Float, y: Float, frame: IntArray, edges: IntArray): Boolean =
             x >= frame[0] && y >= frame[1] && x < frame[0] + frame[2] && y < frame[1] + frame[3] &&
@@ -53,12 +56,58 @@ internal class OfflineRealInput(
                 }
             }
             result = Screen(bounds(web), bounds(root), bars, cutout, insets != null,
-                if (Build.VERSION.SDK_INT >= 30) "typed systemBars and displayCutout" else "legacy systemWindow (may include IME) and displayCutout")
+                if (Build.VERSION.SDK_INT >= 30) "typed systemBars and displayCutout" else "legacy systemWindow (may include IME) and displayCutout",
+                JSONObject().put("coordinateSpace", "screen").put("host", viewLayout(web.parent as? View))
+                    .put("webView", viewLayout(web)).put("insetHelper", helperDiagnostics(web)))
         }
         return result
     }
     private fun boundsJson(v: IntArray) = JSONObject().put("left", v[0]).put("top", v[1]).put("width", v[2]).put("height", v[3])
     private fun edgesJson(v: IntArray) = JSONObject().put("left", v[0]).put("top", v[1]).put("right", v[2]).put("bottom", v[3])
+    private fun viewLayout(view: View?): Any {
+        if (view == null) return JSONObject.NULL
+        val at = IntArray(2); view.getLocationOnScreen(at)
+        return JSONObject().put("bounds", boundsJson(intArrayOf(at[0], at[1], view.width, view.height)))
+            .put("measuredWidth", view.measuredWidth).put("measuredHeight", view.measuredHeight)
+            .put("padding", edgesJson(intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)))
+            .put("isLayoutRequested", view.isLayoutRequested).put("isLaidOut", view.isLaidOut)
+    }
+    private fun helperDiagnostics(web: View): Any {
+        val value = OfflineInsets.diagnostics(web) ?: return JSONObject.NULL
+        fun edges(e: OfflineInsets.Edges?) = e?.let { edgesJson(intArrayOf(it.left, it.top, it.right, it.bottom)) } ?: JSONObject.NULL
+        fun geometry(g: OfflineInsets.Geometry) = JSONObject()
+            .put("bounds", boundsJson(intArrayOf(g.bounds.left, g.bounds.top, g.bounds.width, g.bounds.height)))
+            .put("measuredWidth", g.measuredWidth).put("measuredHeight", g.measuredHeight)
+            .put("padding", edges(g.padding)).put("isLayoutRequested", g.layoutRequested).put("isLaidOut", g.laidOut)
+        val observations = JSONArray()
+        value.observations.forEach {
+            observations.put(JSONObject().put("atUptimeMs", it.atUptimeMs).put("event", it.event)
+                .put("generation", it.generation).put("revision", it.revision).put("attached", it.attached)
+                .put("inLayout", it.inLayout).put("host", geometry(it.host)).put("webView", geometry(it.web))
+                .put("safeInsets", edges(it.safe)))
+        }
+        return JSONObject().put("coordinateSpace", "window").put("insetCallbacks", value.insetCallbacks)
+            .put("layoutCallbacks", value.layoutCallbacks).put("corrections", value.corrections)
+            .put("paddingWrites", value.paddingWrites).put("pending", value.pending)
+            .put("lastAppliedPadding", edges(value.lastApplied)).put("observations", observations)
+    }
+    /** Observe only. Fail before the first input if the actual viewport still
+     * overlaps native system UI; do not shift targets or wait for a repair. */
+    fun assertSafeViewport(label: String) {
+        val snapshot = screen(); val web = snapshot.web; val root = snapshot.window
+        val safe = IntArray(4) { maxOf(snapshot.bars[it], snapshot.cutout[it]) }
+        val inside = snapshot.insetsAvailable && web[2] > 0 && web[3] > 0 &&
+            web[0] >= root[0] + safe[0] && web[1] >= root[1] + safe[1] &&
+            web[0] + web[2] <= root[0] + root[2] - safe[2] &&
+            web[1] + web[3] <= root[1] + root[3] - safe[3]
+        val observation = JSONObject().put("input", "readonly native viewport assertion").put("phase", "viewport")
+            .put("label", label).put("atUptimeMs", SystemClock.uptimeMillis()).put("safe", inside)
+            .put("webViewBounds", boundsJson(web)).put("windowBounds", boundsJson(root))
+            .put("rootInsetsAvailable", snapshot.insetsAvailable).put("safeInsets", edgesJson(safe))
+            .put("nativeLayout", snapshot.nativeLayout)
+        record(observation)
+        check(inside) { "Reader viewport overlaps a system-bar/cutout inset or lacks native geometry: $observation" }
+    }
     private fun geometry(expression: String): JSONObject {
         val query = """JSON.stringify((()=>{
           const e=($expression); if(!e) return {missing:true};
@@ -120,7 +169,7 @@ internal class OfflineRealInput(
                         .put("windowBounds", boundsJson(snapshot.window)).put("rootInsetsAvailable", snapshot.insetsAvailable)
                         .put("insetSource", snapshot.insetSource).put("systemBars", edgesJson(snapshot.bars))
                         .put("displayCutout", edgesJson(snapshot.cutout)).put("pointInsideSystemBarInset", insideBars)
-                        .put("pointInsideDisplayCutoutInset", insideCutout))
+                        .put("pointInsideDisplayCutoutInset", insideCutout).put("nativeLayout", snapshot.nativeLayout))
                     var downSent = false; var upSent = false
                     try {
                         check(g.getBoolean("hit")) { "Another element intercepts real input: $label" }
