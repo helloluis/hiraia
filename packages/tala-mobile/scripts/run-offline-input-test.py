@@ -112,6 +112,15 @@ class Driver:
     def screenshot(self, name):
         (self.output / name).write_bytes(self.command('exec-out', 'screencap', '-p').stdout)
 
+    def network_state(self):
+        state = {
+            'airplaneMode': self.text('settings', 'get', 'global', 'airplane_mode_on'),
+            'wifi': self.text('settings', 'get', 'global', 'wifi_on'),
+            'mobileData': self.text('settings', 'get', 'global', 'mobile_data')}
+        if state != {'airplaneMode': '1', 'wifi': '0', 'mobileData': '0'}:
+            raise ValueError('Offline device state not verified')
+        return state
+
     def export(self, request):
         ident = request.get('id', '')
         if not re.fullmatch(r'[0-9a-f-]{36}', ident) or ident in self.seen:
@@ -269,14 +278,10 @@ def main():
         # the test; no implicit restore or app-data deletion is performed.
         driver.shell('cmd', 'connectivity', 'airplane-mode', 'enable')
         driver.shell('svc', 'wifi', 'disable'); driver.shell('svc', 'data', 'disable')
-        report['networkBeforeSaveAndCold'] = {
-            'airplaneMode': driver.text('settings', 'get', 'global', 'airplane_mode_on'),
-            'wifi': driver.text('settings', 'get', 'global', 'wifi_on'),
-            'mobileData': driver.text('settings', 'get', 'global', 'mobile_data')}
-        if report['networkBeforeSaveAndCold'] != {'airplaneMode': '1', 'wifi': '0', 'mobileData': '0'}:
-            raise ValueError('Offline device state not verified')
+        report['networkBeforeSave'] = driver.network_state()
         saved = driver.phase('save')
         driver.shell('am', 'force-stop', PACKAGE)
+        report['networkBeforeCold'] = driver.network_state()
         cold = driver.phase('cold')
         if cold['pid'] == saved['pid'] or cold.get('requestCounts') or len(driver.exports) != 6:
             raise ValueError('Cold-process/network/export proof incomplete')

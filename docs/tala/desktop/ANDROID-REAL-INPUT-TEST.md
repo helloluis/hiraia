@@ -75,15 +75,20 @@ the driver does not guess or repeat Save after an uncertain write.
 
 1. Preserve/review this test-only source on its own ordinary remote ref. Run the
    unchanged common source gate with the owner's external review. No product tag.
-2. Use a separate byte-verified test projection with the already accepted Tala
-   mini-workspace lock. Keep runtime sources at e3 plus these test files only.
-   Do not run `build-offline.cjs`, `build-demo.sh` or a newer reader export for
-   this test. The existing synthetic fixture generator may prepare test-only
-   fixture bytes; it does not alter the eight bound reader assets.
-3. Run `bind-offline-input-test.py prepare --apk <reviewed-tala.apk> --output
+2. Keep the full reviewed checkout as source authority. Plan a separate
+   byte-verified test projection using the already accepted Tala mini-workspace
+   lock, with runtime sources at e3 plus these test files only. Do not run
+   `build-offline.cjs`, `build-demo.sh` or a newer reader export for this test.
+   The existing synthetic fixture generator may prepare test-only fixture bytes;
+   it does not alter the eight bound reader assets.
+3. In the full reviewed checkout, run
+   `bind-offline-input-test.py prepare --apk <reviewed-tala.apk> --output
    <new-external-prepare-receipt.json>`. It copies only the eight APK reader files
    and a binding JSON into ignored `androidTest/assets` paths. It refuses differing
-   pre-existing files. It does not build or sign anything.
+   pre-existing files. It does not build or sign anything. Carry these generated
+   test assets into the projection byte for byte with their receipt; retain the
+   exact projected-source hashes. The binding script requires Git/full-checkout
+   authority and must not be run from a non-Git projection.
 4. Verify the **existing local Android debug keystore** is present before Gradle
    runs, so no missing-key auto-generation can occur. Build only the disposable
    library's Android-test target with the existing toolchain. Do not use the demo
@@ -91,7 +96,8 @@ the driver does not guess or repeat Save after an uncertain write.
    debug-certificate continuity and actual ABI contents using the SDK before
    installation. Source/Kotlin compilation for these new test changes is still
    pending that owner review/build.
-5. Run `bind-offline-input-test.py verify-test-apk --apk <test.apk> --output
+5. From the same full reviewed checkout, run
+   `bind-offline-input-test.py verify-test-apk --apk <test.apk> --output
    <new-external-test-binding.json>`. Reader bytes must be exact, not merely
    semantically equivalent. If Gradle introduces duplicate/rebuilt assets, stop
    and inspect instead of accepting a new hash.
@@ -121,6 +127,11 @@ properties. The driver writes a source receipt only after a complete pass; faile
 evidence remains outside the checkout for review. Any new source fix needs its
 own review/ref and binding. A pending or failed export is reconciled before any
 fresh disposable install or retry.
+
+The module README's older bare `am instrument` walk commands predate this harness.
+Use the host driver above for this revision: the cold phase now waits for the
+real DocumentsUI export verification, so invoking it without the driver cannot
+complete the intended test.
 
 ## Limits that remain even after a pass
 
