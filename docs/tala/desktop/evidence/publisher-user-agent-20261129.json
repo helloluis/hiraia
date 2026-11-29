@@ -1,0 +1,21 @@
+{
+  "recordedAt": "2026-11-29T07:36:06.144819+00:00",
+  "sourceScriptSha256": "a3641da993a61e161dfa73fea54b098024a289b770733709bb0486351be48a63",
+  "regressionControl": {
+    "beforeFix": "HTTP 403 from the loopback HTTPS fixture requiring a named publisher User-Agent",
+    "afterFix": "all four publisher tests passed, including real HTTPS failure/rollback and mode/atomic-pointer tests",
+    "command": "python3 test/test_stage_release.py",
+    "publicCallsDuringTests": 0
+  },
+  "publicCheck": {
+    "observedAt": "2026-11-29T07:34:42.086286+00:00",
+    "scope": "one anonymous public GET using corrected publisher; no stage or promote",
+    "url": "https://tala.hiraia.org/download/desktop/tala-desktop-preview-production-1/c8d99c04851ea824877975e7f8503974d3382886/desktop-release.json",
+    "expectedBytes": 2129,
+    "expectedSha256": "c87fbd2cfba9687e58e5e4238882a03aca7d572c5fd8aee9313d40416d0cf035",
+    "userAgent": "tala-stage-release/1",
+    "result": "passed"
+  },
+  "scope": "Request User-Agent only; TLS, URL validation, digest/size checks and atomic promotion unchanged",
+  "deploymentState": "follow-up for the next release; current publication used the release-owner wrapper; no new host mutation or promotion"
+}

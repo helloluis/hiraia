@@ -1,5 +1,11 @@
 # Tala desktop candidate — 28 November 2026
 
+**Historical candidate review.** Luis approved these exact previews on 29 November
+(`rq_vcfhuwyk`), and the release owner published them with `tala-v1-demo.21`.
+Use the [publication record and permanent downloads](PUBLICATION-20261129.md).
+The pre-approval statements below record the state when this candidate was reviewed;
+the test limits and incident history remain unchanged.
+
 **Verified unsigned preview; not published.** Windows x64, Mac Apple silicon and Mac
 Intel installers exist and passed native hosted-CI checks. Manual checks listed below
 remain unverified, so this is not a claim of exhaustive feature parity. Publication,
@@ -131,5 +137,9 @@ approved deploy window, HTTPS production read-back and pointer backup/rollback. 
 document does not grant publication approval. Interactive checks and any resulting fixes
 remain outstanding; a new binary would require its own matching native evidence.
 
-The separate earlier five-account cleanup question stays open. Its incident and withdrawn
-local-only claims are preserved in STATUS.md; synthetic authorization did not rewrite them.
+The separate earlier five-account cleanup question was closed by retention on
+29 November 2026, 16:32 Asia/Manila (`rq_df5s6vtq`): “You can just keep the test accounts
+there, we don't need to delete them.” Keep the existing synthetic accounts and test records;
+do not ask the deletion question again. The three production-check-1 accounts already
+self-deleted and must not be recreated. The incident and withdrawn local-only claims
+remain preserved in STATUS.md; retention does not rewrite them.

@@ -1,0 +1,297 @@
+{
+  "recordedAt": "2026-11-29T07:36:06.144476+00:00",
+  "scope": "Independent anonymous public verification from b11-002; no authentication, data writes, native-AI replay or deployment",
+  "webRelease": {
+    "tag": "tala-v1-demo.21",
+    "sourceCommit": "3e5147553818071dd23c62389c8f91bca1bc43e6",
+    "publicationApproval": "rq_vcfhuwyk"
+  },
+  "artifactReadback": {
+    "scope": "External read-only public HTTPS verification of exactly approved preview bytes",
+    "startedAt": "2026-11-29T07:32:06.446056+00:00",
+    "result": "passed",
+    "reads": [
+      {
+        "url": "https://tala.hiraia.org/download/desktop/desktop-latest.json",
+        "status": 200,
+        "bytes": 2733,
+        "sha256": "0cf73d3f88d60d1cff4787194f672b1ed61cbc95ee350e8fd23f3e4867fe1b4b",
+        "headers": {
+          "content-type": "application/json",
+          "content-length": "2733",
+          "content-disposition": null,
+          "cache-control": "no-cache",
+          "x-content-type-options": "nosniff",
+          "etag": "\"6b0bd3d2-aad\"",
+          "last-modified": "Sun, 29 Nov 2026 07:27:14 GMT"
+        }
+      },
+      {
+        "url": "https://tala.hiraia.org/download/desktop/tala-desktop-preview-production-1/c8d99c04851ea824877975e7f8503974d3382886/desktop-release.json",
+        "status": 200,
+        "bytes": 2129,
+        "sha256": "c87fbd2cfba9687e58e5e4238882a03aca7d572c5fd8aee9313d40416d0cf035",
+        "headers": {
+          "content-type": "application/json",
+          "content-length": "2129",
+          "content-disposition": null,
+          "cache-control": "public, max-age=31536000, immutable",
+          "x-content-type-options": "nosniff",
+          "etag": "\"6b0bd398-851\"",
+          "last-modified": "Sun, 29 Nov 2026 07:26:16 GMT"
+        }
+      },
+      {
+        "url": "https://tala.hiraia.org/download/desktop/tala-desktop-preview-production-1/c8d99c04851ea824877975e7f8503974d3382886/Tala-0.1.0-win-x64.exe",
+        "status": 200,
+        "bytes": 121509249,
+        "sha256": "a0e6922e9f321a397b9dd199d6d674191a9652e7c0754374e29ce41c9c241b7c",
+        "headers": {
+          "content-type": "application/vnd.microsoft.portable-executable",
+          "content-length": "121509249",
+          "content-disposition": "attachment; filename=\"Tala-0.1.0-win-x64.exe\"",
+          "cache-control": "public, max-age=31536000, immutable",
+          "x-content-type-options": "nosniff",
+          "etag": "\"6b0bd398-73e1581\"",
+          "last-modified": "Sun, 29 Nov 2026 07:26:16 GMT"
+        }
+      },
+      {
+        "url": "https://tala.hiraia.org/download/desktop/tala-desktop-preview-production-1/c8d99c04851ea824877975e7f8503974d3382886/Tala-0.1.0-mac-arm64.dmg",
+        "status": 200,
+        "bytes": 120573315,
+        "sha256": "fb99be74891a89652d28b210a07e2ed104bab0ade1564aaaa7d2fad9103f9274",
+        "headers": {
+          "content-type": "application/x-apple-diskimage",
+          "content-length": "120573315",
+          "content-disposition": "attachment; filename=\"Tala-0.1.0-mac-arm64.dmg\"",
+          "cache-control": "public, max-age=31536000, immutable",
+          "x-content-type-options": "nosniff",
+          "etag": "\"6b0bd398-72fcd83\"",
+          "last-modified": "Sun, 29 Nov 2026 07:26:16 GMT"
+        }
+      },
+      {
+        "url": "https://tala.hiraia.org/download/desktop/tala-desktop-preview-production-1/c8d99c04851ea824877975e7f8503974d3382886/Tala-0.1.0-mac-x64.dmg",
+        "status": 200,
+        "bytes": 126586012,
+        "sha256": "04cdc7a069c3ebb071ccdd71cbc83613cfd0edab520fdd03dda2e4528c5e127d",
+        "headers": {
+          "content-type": "application/x-apple-diskimage",
+          "content-length": "126586012",
+          "content-disposition": "attachment; filename=\"Tala-0.1.0-mac-x64.dmg\"",
+          "cache-control": "public, max-age=31536000, immutable",
+          "x-content-type-options": "nosniff",
+          "etag": "\"6b0bd398-78b8c9c\"",
+          "last-modified": "Sun, 29 Nov 2026 07:26:16 GMT"
+        }
+      },
+      {
+        "url": "https://tala.hiraia.org/download/desktop/desktop-latest.json",
+        "status": 200,
+        "bytes": 2733,
+        "sha256": "0cf73d3f88d60d1cff4787194f672b1ed61cbc95ee350e8fd23f3e4867fe1b4b",
+        "headers": {
+          "content-type": "application/json",
+          "content-length": "2733",
+          "content-disposition": null,
+          "cache-control": "no-cache",
+          "x-content-type-options": "nosniff",
+          "etag": "\"6b0bd3d2-aad\"",
+          "last-modified": "Sun, 29 Nov 2026 07:27:14 GMT"
+        }
+      }
+    ],
+    "expectedManifestSha256": "c87fbd2cfba9687e58e5e4238882a03aca7d572c5fd8aee9313d40416d0cf035",
+    "release": "tala-desktop-preview-production-1",
+    "sourceCommit": "c8d99c04851ea824877975e7f8503974d3382886",
+    "latestSha256": "0cf73d3f88d60d1cff4787194f672b1ed61cbc95ee350e8fd23f3e4867fe1b4b",
+    "finishedAt": "2026-11-29T07:32:30.685540+00:00"
+  },
+  "androidManifestComparison": {
+    "recordedAt": "2026-11-29T07:32:37.507822+00:00",
+    "scope": "Anonymous GET of original Android manifests after demo.21",
+    "result": "passed",
+    "manifests": [
+      {
+        "url": "https://tala.hiraia.org/download/tala-apk.json",
+        "bytes": 299,
+        "sha256": "0019b71063d8d76691b3ea1d0ec0de66f3f9c683a497e474124641dfb28b4ed9",
+        "byteIdenticalToBaseline": true
+      },
+      {
+        "url": "https://tala.hiraia.org/download/tala-with-qvac-apk.json",
+        "bytes": 650,
+        "sha256": "a796997078f53157ba6d9e52dcbdf2aedc5858e1edd64fdc0c98122350f8502e",
+        "byteIdenticalToBaseline": true
+      }
+    ]
+  },
+  "browser": {
+    "result": "passed",
+    "networkGuard": "Only anonymous Tala-origin GET/HEAD allowed; all other requests blocked; Chromium sandbox enabled",
+    "cases": [
+      {
+        "language": "en",
+        "width": 1280,
+        "result": "passed",
+        "checks": [
+          "Android tab and genuine current Android URL present",
+          "windows: exact approved links/version, warnings above links, no horizontal overflow",
+          "mac: exact approved links/version, warnings above links, no horizontal overflow",
+          "Home/End keyboard tab selection",
+          "Mac deep link selects the tab and reveals the Download section",
+          "/download: all exact links, full hashes/source, neutral title and Android retained"
+        ],
+        "allowedRequests": 97,
+        "allowedMethods": [
+          "GET"
+        ],
+        "responseErrors": [],
+        "blockedAnalyticsReads": 3,
+        "negativeControl": {
+          "method": "POST",
+          "blockedByBrowserRoute": true,
+          "loopbackServerRequests": 0,
+          "beforeAnyPublicRequest": true
+        }
+      },
+      {
+        "language": "en",
+        "width": 390,
+        "result": "passed",
+        "checks": [
+          "Android tab and genuine current Android URL present",
+          "windows: exact approved links/version, warnings above links, no horizontal overflow",
+          "mac: exact approved links/version, warnings above links, no horizontal overflow",
+          "Home/End keyboard tab selection",
+          "Mac deep link selects the tab and reveals the Download section",
+          "/download: all exact links, full hashes/source, neutral title and Android retained"
+        ],
+        "allowedRequests": 88,
+        "allowedMethods": [
+          "GET"
+        ],
+        "responseErrors": [],
+        "blockedAnalyticsReads": 3,
+        "negativeControl": {
+          "method": "POST",
+          "blockedByBrowserRoute": true,
+          "loopbackServerRequests": 0,
+          "beforeAnyPublicRequest": true
+        }
+      },
+      {
+        "language": "fil",
+        "width": 1280,
+        "result": "passed",
+        "checks": [
+          "Android tab and genuine current Android URL present",
+          "windows: exact approved links/version, warnings above links, no horizontal overflow",
+          "mac: exact approved links/version, warnings above links, no horizontal overflow",
+          "Home/End keyboard tab selection",
+          "Mac deep link selects the tab and reveals the Download section",
+          "/download: all exact links, full hashes/source, neutral title and Android retained"
+        ],
+        "allowedRequests": 85,
+        "allowedMethods": [
+          "GET"
+        ],
+        "responseErrors": [],
+        "blockedAnalyticsReads": 3,
+        "negativeControl": {
+          "method": "POST",
+          "blockedByBrowserRoute": true,
+          "loopbackServerRequests": 0,
+          "beforeAnyPublicRequest": true
+        }
+      },
+      {
+        "language": "fil",
+        "width": 390,
+        "result": "passed",
+        "checks": [
+          "Android tab and genuine current Android URL present",
+          "windows: exact approved links/version, warnings above links, no horizontal overflow",
+          "mac: exact approved links/version, warnings above links, no horizontal overflow",
+          "Home/End keyboard tab selection",
+          "Mac deep link selects the tab and reveals the Download section",
+          "/download: all exact links, full hashes/source, neutral title and Android retained"
+        ],
+        "allowedRequests": 84,
+        "allowedMethods": [
+          "GET"
+        ],
+        "responseErrors": [],
+        "blockedAnalyticsReads": 3,
+        "negativeControl": {
+          "method": "POST",
+          "blockedByBrowserRoute": true,
+          "loopbackServerRequests": 0,
+          "beforeAnyPublicRequest": true
+        }
+      }
+    ]
+  },
+  "automaticReleaseBuild": {
+    "observedAt": "2026-11-29T07:32:38.058061+00:00",
+    "run": {
+      "id": 46237956731,
+      "name": "Tala desktop unsigned previews",
+      "event": "push",
+      "head_branch": "tala-v1-demo.21",
+      "head_sha": "3e5147553818071dd23c62389c8f91bca1bc43e6",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/helloluis/hiraia/actions/runs/46237956731",
+      "created_at": "2026-11-29T07:25:47Z",
+      "updated_at": "2026-11-29T07:31:11Z"
+    },
+    "jobs": [
+      {
+        "id": 141268067360,
+        "name": "native (macos-15-intel, darwin, x64)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-29T07:25:50Z",
+        "completed_at": "2026-11-29T07:30:52Z",
+        "html_url": "https://github.com/helloluis/hiraia/actions/runs/46237956731/job/141268067360"
+      },
+      {
+        "id": 141268067498,
+        "name": "native (macos-15, darwin, arm64)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-29T07:25:50Z",
+        "completed_at": "2026-11-29T07:28:11Z",
+        "html_url": "https://github.com/helloluis/hiraia/actions/runs/46237956731/job/141268067498"
+      },
+      {
+        "id": 141268067564,
+        "name": "native (windows-2022, win32, x64)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-29T07:25:50Z",
+        "completed_at": "2026-11-29T07:29:30Z",
+        "html_url": "https://github.com/helloluis/hiraia/actions/runs/46237956731/job/141268067564"
+      },
+      {
+        "id": 141269299147,
+        "name": "complete-set",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-29T07:30:56Z",
+        "completed_at": "2026-11-29T07:31:11Z",
+        "html_url": "https://github.com/helloluis/hiraia/actions/runs/46237956731/job/141269299147"
+      }
+    ]
+  },
+  "initialBrowserAttempt": {
+    "result": "failed evidence assertion after all six EN/1280 UI groups passed",
+    "reason": "Strict denied-request count found three blocked Cloudflare Insights script GETs in addition to the deliberate local POST control",
+    "change": "Unchanged network guard; assertion accepts only the exact observed blocked GET origin/path, records counts, and still refuses any other unexpected denied request",
+    "preservedReport": "public-download-pages-20261129/report.json in the durable local handoff",
+    "siteOrNetworkProtectionChange": false
+  },
+  "manualAndFeatureLimits": "Unchanged from CANDIDATE.md: interactive OS/Save/print/browser/Office/accessibility checks, successful Learning Resources rewrite, and generated multigrade presentation remain unverified"
+}
