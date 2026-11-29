@@ -49,11 +49,25 @@ def native_report(text):
 
 
 def focused_package(window, policy):
-    focus = re.findall(r'^\s*mCurrentFocus=(.*)$', window, re.MULTILINE)
-    if 'Application Not Responding:' in window:
-        raise ValueError('Blocking ANR window')
     if re.search(r'\b(?:mShowingLockscreen|mKeyguardShowing|isStatusBarKeyguard|showing|showingAndNotOccluded)=true\b', policy):
         raise ValueError('Keyguard blocks test input')
+    # The dedicated AVD's full dump has explicit top-level sections. LAST ANR
+    # may contain an old focus/window dump; it is never current blocker evidence.
+    headers = list(re.finditer(r'^WINDOW MANAGER [^\r\n]+ \(dumpsys window ([a-z]+)\)[ \t]*\r?$',
+                               window, re.MULTILINE))
+    sections = {'displays': [], 'windows': []}
+    for index, header in enumerate(headers):
+        if header[1] in sections:
+            end = headers[index + 1].start() if index + 1 < len(headers) else len(window)
+            sections[header[1]].append(window[header.end():end])
+    if any(len(parts) != 1 for parts in sections.values()):
+        raise ValueError('Cannot verify live window sections')
+    displays, windows = sections['displays'][0], sections['windows'][0]
+    live_focus = re.findall(r'^\s*m(?:CurrentFocus|FocusedWindow)=(.*)$', displays, re.MULTILINE)
+    live_windows = re.findall(r'^\s*Window #[0-9]+ (Window\{[^\r\n]*\})', windows, re.MULTILINE)
+    if any('Application Not Responding:' in title for title in live_focus + live_windows):
+        raise ValueError('Blocking ANR window')
+    focus = re.findall(r'^\s*mCurrentFocus=(.*)$', displays, re.MULTILINE)
     if not focus or focus == ['null']:
         return None  # Activity transition; the caller enforces its short deadline.
     if len(focus) != 1:
@@ -332,7 +346,11 @@ class Driver:
                         try: self.focus(phase + '-refusal', force=True)
                         except ValueError: pass
                         raise
-                    if focus is not None and request and request['id'] not in self.seen:
+                    # Home/null are wait-only transitions, even with a pending
+                    # marker. Only the reader or its allowed DocumentsUI may
+                    # dispatch an export; retain the marker until then.
+                    export_focus = focus == PACKAGE or bool(focus and focus.endswith('.documentsui'))
+                    if export_focus and request and request['id'] not in self.seen:
                         if phase != 'cold':
                             raise ValueError('Unexpected export outside cold verification')
                         self.export(request)

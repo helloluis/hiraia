@@ -202,3 +202,38 @@ are retained at first observation, changes, refusal, completion and at most one
 routine sample per 15 seconds. Compact timing/state observations retain every
 poll. This avoids both premature refusals during normal animations and repeated
 large dump files. No input, animation, overlay or APK behavior changes.
+
+The `5e3a26ced` transition checkpoint remains in history. Coordinator review
+found two host-only edge cases before attempt 3: Home could still dispatch a
+pending export, and an ANR title in historical `LAST ANR` text was treated as a
+current blocker. The next correction makes Home/null observations wait-only,
+leaving the marker unconsumed until the reader or its permitted DocumentsUI is
+observed. Its phase-level controls verify zero export/input dispatch from Home
+or null, and one dispatch after a valid destination returns.
+
+Release-owner report `403c3cd0` establishes the dedicated AVD's actual dump
+shape. ANR checks now use only current `mCurrentFocus`/`mFocusedWindow` entries
+under `DISPLAY CONTENTS` and `Window #N Window{...}` entries under `WINDOWS`.
+`LAST ANR` and other sections cannot supply a current focus or blocker. Missing
+or repeated live sections refuse rather than being treated as an ordinary null
+focus. Synthetic fixtures cover historical ANR with a valid current launcher,
+live ANR with null/missing focus, and unchanged keyguard/foreign-window refusal.
+The current AVD dump contained **no ANR text**; these controls do not claim a
+recurrence. The three/ten/480-second bounds and sparse evidence policy remain.
+
+The same owner report corrects an earlier claim that attempt 2 left empty
+private storage. The nested-shell listing had not established emptiness. A
+correct listing found WebView profile/cache files and four encrypted files
+(3,261 bytes): the active session binding, reader key, and two synthetic
+catalogues. No material bytes or save/export markers were present. Attempt 2
+therefore did not leave a fresh install, even though its first tap failed.
+
+Coordinator decision `3e6c23de` and the implementation owner's agreement
+authorize **one** release-owner `pm clear org.hiraia.tala.offline.test` on the
+verified existing `emulator-5584`, preserving the corrected pre-state listing
+and installed APK identity first, then re-listing and re-verifying that same
+APK. This narrowly replaces the prior no-clear condition for the disposable
+package only. It never applies to the signed candidate, another package or
+production accounts; no reinstall or rebuild is requested. The driver itself
+still never clears data. Attempt 3 remains held for the corrected source's
+review, preservation, gate, original-build APK binding and readiness evidence.

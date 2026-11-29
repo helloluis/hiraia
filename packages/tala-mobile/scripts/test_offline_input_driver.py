@@ -18,8 +18,18 @@ def stream(report, code=None):
     return 'INSTRUMENTATION_RESULT: stream=' + json.dumps(report, indent=2) + '\n\nINSTRUMENTATION_CODE: ' + str(code) + '\n'
 
 
+def window_dump(display='', windows='', history='<no ANR has occurred since boot>'):
+    # Section names/entry shapes observed by 12af on the dedicated API 36 AVD
+    # (403c3cd0). Contents are synthetic; no live Android execution here.
+    return ('WINDOW MANAGER LAST ANR (dumpsys window lastanr)\n' + history + '\n'
+            'WINDOW MANAGER POLICY (dumpsys window policy)\n'
+            'WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)\n' + display + '\n'
+            'WINDOW MANAGER WINDOWS (dumpsys window windows)\n' + windows + '\n'
+            'WINDOW MANAGER TRACE (dumpsys window trace)\n')
+
+
 def focus(package):
-    return '  mCurrentFocus=Window{abc u0 ' + package + '/.ReaderActivity}\n'
+    return window_dump('  mCurrentFocus=Window{abc u0 ' + package + '/.ReaderActivity}')
 
 
 class RecordedDriver(Driver):
@@ -108,7 +118,7 @@ class DriverContract(unittest.TestCase):
         self.assertEqual(self.driver.focus('save', reader_seen=True), PACKAGE)
 
     def test_anr_and_keyguard_refuse_before_instrumentation(self):
-        for window, policy in [('mCurrentFocus=Window{abc Application Not Responding: com.android.systemui}', ''),
+        for window, policy in [(window_dump('mCurrentFocus=Window{abc u0 Application Not Responding: com.android.systemui}'), ''),
                                (focus('com.android.launcher3'), 'mKeyguardShowing=true')]:
             self.driver.window, self.driver.policy = window, policy
             with patch.object(subprocess, 'Popen', side_effect=AssertionError('must not execute')):
@@ -131,7 +141,7 @@ class DriverContract(unittest.TestCase):
 
     def test_null_then_reader_is_transitional_and_recovers(self):
         monitor = MODULE['FocusWindow']()
-        for window in ('mCurrentFocus=null', ''):
+        for window in (window_dump('mCurrentFocus=null'), window_dump()):
             self.driver.window = window
             self.assertIsNone(self.driver.focus('save'))
         monitor.observe(None, 'home', 0); monitor.observe(None, 'home', 2.9)
@@ -139,18 +149,40 @@ class DriverContract(unittest.TestCase):
         self.assertTrue(monitor.reader_seen); self.assertIsNone(monitor.missing_since)
 
     def test_positive_blocker_during_missing_focus_grace_refuses_immediately(self):
-        self.driver.window = ''
+        self.driver.window = window_dump()
         self.assertIsNone(self.driver.focus('save'))
-        self.driver.window = 'Window{abc Application Not Responding: com.android.systemui}'
+        self.driver.window = window_dump(windows='  Window #0 Window{abc u0 Application Not Responding: com.android.systemui}:')
         with self.assertRaisesRegex(ValueError, 'ANR'):
             self.driver.focus('save')
-        self.driver.window = ''; self.driver.policy = 'mKeyguardShowing=true'
+        self.driver.window = window_dump(); self.driver.policy = 'mKeyguardShowing=true'
         with self.assertRaisesRegex(ValueError, 'Keyguard'):
             self.driver.focus('save')
 
+    def test_last_anr_history_does_not_override_current_valid_focus(self):
+        history = ('mCurrentFocus=Window{old u0 Application Not Responding: com.android.systemui}\n'
+                   '  Window #0 Window{old u0 Application Not Responding: com.android.systemui}:')
+        self.driver.window = window_dump('mCurrentFocus=Window{now u0 com.android.launcher3/.Launcher}',
+                                         history=history)
+        self.assertEqual(self.driver.focus('preparation'), 'com.android.launcher3')
+
+    def test_current_anr_entries_refuse_even_with_null_focus(self):
+        for display, windows in [
+                ('mCurrentFocus=null', '  Window #1 Window{now u0 Application Not Responding: com.android.systemui}:'),
+                ('mCurrentFocus=null\n  mFocusedWindow=Window{now u0 Application Not Responding: com.android.systemui}', ''),
+                ('', '  Window #0 Window{now u0 Application Not Responding: com.android.systemui}:')]:
+            self.driver.window = window_dump(display, windows)
+            with self.assertRaisesRegex(ValueError, 'ANR'):
+                self.driver.focus('save')
+
+    def test_unrecognized_or_duplicate_live_sections_refuse(self):
+        for window in ('', 'mCurrentFocus=null', focus(PACKAGE) + focus(PACKAGE)):
+            self.driver.window = window
+            with self.assertRaisesRegex(ValueError, 'live window sections'):
+                self.driver.focus('save')
+
     def test_malformed_and_ambiguous_focus_never_receive_transition_grace(self):
         for window in ('mCurrentFocus=unparseable', 'mCurrentFocus=null\nmCurrentFocus=null'):
-            self.driver.window = window
+            self.driver.window = window_dump(window)
             with self.assertRaises(ValueError):
                 self.driver.focus('save')
 
@@ -182,6 +214,39 @@ class DriverContract(unittest.TestCase):
         monitor.observe('home', 'home', 1)
         with self.assertRaisesRegex(ValueError, '10 seconds'):
             monitor.observe('home', 'home', 11)
+
+    def test_actual_phase_home_and_null_with_pending_export_dispatch_no_input(self):
+        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        request = {'id': '12345678-1234-1234-1234-123456789abc'}
+        def popen(command, stdout, **kwargs):
+            stdout.write(stream(report).encode()); stdout.flush()
+            polls = iter([None, None, None, 0])
+            return type('Process', (), {'returncode': 0, 'poll': lambda self: next(polls)})()
+        self.driver.home_package = 'home'
+        with patch.object(subprocess, 'Popen', popen), patch.object(MODULE['time'], 'sleep'), \
+             patch.object(self.driver, 'private', side_effect=[None, request, request]), \
+             patch.object(self.driver, 'focus', side_effect=['home', PACKAGE, 'home', None, 'home']), \
+             patch.object(self.driver, 'export') as export, patch.object(self.driver, 'shell') as shell:
+            self.assertEqual(self.driver.phase('cold'), report)
+        export.assert_not_called(); shell.assert_not_called()
+        self.assertEqual(self.driver.seen, set())  # Pending marker was not consumed/acknowledged.
+
+    def test_actual_phase_services_pending_export_only_after_reader_or_documents_returns(self):
+        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        request = {'id': '12345678-1234-1234-1234-123456789abc'}
+        for destination in (PACKAGE, 'com.google.android.documentsui'):
+            with self.subTest(destination=destination), tempfile.TemporaryDirectory() as folder:
+                driver = RecordedDriver(Path(folder)); driver.home_package = 'home'
+                def popen(command, stdout, **kwargs):
+                    stdout.write(stream(report).encode()); stdout.flush()
+                    polls = iter([None, None, None, None, 0])
+                    return type('Process', (), {'returncode': 0, 'poll': lambda self: next(polls)})()
+                with patch.object(subprocess, 'Popen', popen), patch.object(MODULE['time'], 'sleep'), \
+                     patch.object(driver, 'private', side_effect=[None, request, request, request]), \
+                     patch.object(driver, 'focus', side_effect=['home', PACKAGE, 'home', None, destination, 'home']), \
+                     patch.object(driver, 'export') as export:
+                    self.assertEqual(driver.phase('cold'), report)
+                export.assert_called_once_with(request)
 
     def test_focus_dumps_are_retained_on_change_and_sparse_sample_not_each_poll(self):
         with patch.object(MODULE['time'], 'monotonic', side_effect=[1, 2, 17, 18]):
