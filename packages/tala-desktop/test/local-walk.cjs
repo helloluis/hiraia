@@ -15,7 +15,8 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const web = path.resolve(root, '../tala-web');
+const fixturePaths = require('../scripts/checkin.cjs').fixturePaths();
+const web = fixturePaths.web;
 const webRequire = createRequire(path.join(web, 'package.json'));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tala-local-parity-'));
 const output = path.join(root, 'test-output', `local-${process.platform}-${process.arch}`);
@@ -154,7 +155,7 @@ async function startServer() {
   const seeded = path.join(temp, 'seed');
   execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), 'scripts/lesson-walk.mjs', 'seed', base, seeded, '--db', path.join(temp, 'tala.sqlite')], { cwd: web, stdio: 'pipe', timeout: 90000 });
   const account = JSON.parse(fs.readFileSync(path.join(seeded, 'account.json')));
-  execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), path.join(__dirname, 'seed-features.mts'), base, seeded, nonce], { cwd: web, stdio: 'pipe', timeout: 90000 });
+  execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), path.join(fixturePaths.tests, 'seed-features.mts'), base, seeded, nonce], { cwd: web, stdio: 'pipe', timeout: 90000 });
   const features = JSON.parse(fs.readFileSync(path.join(seeded, 'features.json')));
   const probe = await fetch(base + '/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: account.email, password: account.password, deviceLabel: 'desktop local seed check' }) });
   assert.equal(probe.status, 200, 'seeded account must log in directly before browser test');

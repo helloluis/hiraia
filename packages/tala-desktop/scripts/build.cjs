@@ -4,9 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { build, Platform, Arch } = require('electron-builder');
 const pkg = require('../package.json');
-const config = require('../electron-builder.cjs');
+const checkin = require('./checkin.cjs');
 const root = path.resolve(__dirname, '..');
 process.chdir(root);
 const platform = process.argv[2];
@@ -15,10 +14,14 @@ if (!['win32:x64', 'darwin:arm64', 'darwin:x64'].includes(`${platform}:${arch}`)
 if (platform === 'darwin' && process.platform !== 'darwin') throw new Error('DMGs must be built on native macOS');
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const sourceCommit = git('rev-parse', 'HEAD');
-const dirty = !!git('status', '--porcelain', '--', '.');
-if (process.env.CI && dirty) throw new Error('CI build requires committed desktop sources');
+// Full-tree review + fresh remote SHA before metadata writes or builder loading.
+const proof = checkin.beginBuild(`build-${platform}-${arch}`, sourceCommit);
+const dirty = false; // common verify rejects any tracked/untracked/hidden source
+const { build, Platform, Arch } = require('electron-builder');
+const config = require('../electron-builder.cjs');
 const release = process.env.TALA_RELEASE_TAG || `preview-${sourceCommit.slice(0, 12)}`;
 if (!/^(tala-v1-demo\.\d+|tala-desktop-preview-[a-zA-Z0-9.-]+|preview-[a-zA-Z0-9.-]+)$/.test(release)) throw new Error('Invalid release tag');
+if (process.env.CI && proof.remote.ref !== `refs/tags/${release}`) throw new Error('CI release metadata must match the verified tag');
 // Each production release gets a monotonically increasing native version without
 // a separate version bump in source; all matrix jobs use the same release tag.
 const version = release.startsWith('tala-v1-demo.') ? `0.1.${release.split('.').pop()}` : pkg.version;
@@ -39,6 +42,8 @@ build({ projectDir: root, targets: target.createTarget(platform === 'darwin' ? '
   const bytes = fs.readFileSync(file);
   const manifest = { ...meta, file: path.basename(file), bytes: bytes.length,
     sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
-  fs.writeFileSync(path.join('dist', `manifest-${platform}-${arch}.json`), JSON.stringify(manifest, null, 2) + '\n');
+  const manifestPath = path.join('dist', `manifest-${platform}-${arch}.json`);
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  checkin.finish(proof, [file, manifestPath], 'Installer produced and locally hashed; native install/feature checks run later and are required by complete-set collection.');
   console.log(JSON.stringify(manifest));
 }).catch(error => { console.error(error); process.exit(1); });

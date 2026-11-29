@@ -4,6 +4,11 @@ Owner: b11-002:648960f2-bdb0-446e-b241-210032e302ff (original Codex account,
 Astra 6.0). Release/integration: b11-dev:12af59a8-bcb2-4b40-af9b-da62a716244d.
 Delivery thread: ddb4d22d-ceed-4509-a864-0d4dfd12f047.
 
+Current cleanup status: **closed by retention**, Luis `rq_df5s6vtq`, 29 November
+2026 16:32 Asia/Manila. Keep the existing synthetic accounts and test records;
+do not delete them or ask the deletion question again. The earlier incident and
+withdrawn local-only claims remain in the dated history below.
+
 ## Takeover and authorization, 28 November 2026
 
 Luis requested online Windows/Mac parity and automated installer builds at 16:45 Manila,
@@ -95,8 +100,8 @@ These limitations prevent a claim of exhaustive feature parity.
 - Google sign-in is disabled in the live configuration; enabling it later requires a
   system-browser OAuth flow. Current email/password auth is covered.
 - Native menus/recovery use English; website EN/FIL remains the existing UI.
-- The old five-account cleanup question is still open and separate from synthetic-test
-  authorization. The owner real-AI fixture is consumed; do not replay it.
+- The old five-account cleanup question is closed by Luis's retention decision
+  `rq_df5s6vtq`. The owner real-AI fixture is consumed; do not replay it.
 
 At the initial checkpoint no waiting_for_user decision was pending. Native CI dispatch is owned by the
 release owner after source review; this is coordination, not a request to repeat Luis's
@@ -146,9 +151,10 @@ were created on production between 09:18 and 09:24 UTC. Footprint: five users, f
 initial profile records and one open session; no plans, AI jobs/calls, uploads, slides
 or changes to real teachers. The predecessor and native CI did not create them.
 The local walk was stopped, its evidence withdrawn, and Luis informed in the task thread.
-Production cleanup is owned solely by release owner 12af59a8 and awaiting their single
-specific approval request (backup + delete exactly those five synthetic accounts, or
-leave them). No cleanup has been performed by this implementation lane.
+At this checkpoint, production cleanup belonged solely to release owner 12af59a8 and
+awaited the single specific decision (backup + delete exactly those five synthetic
+accounts, or leave them). Luis later chose retention in `rq_df5s6vtq`; no deletion
+has been performed by this implementation lane.
 
 The first preview-2 bundle at `58138574a` was **held, never tagged**, pending a safe fixture.
 The replacement test does not use `app.context().route` at all:
@@ -197,18 +203,27 @@ settings and live Next environment files. Synthetic upload bytes stay in its tem
 SQLite database. Nothing adds a backend to the downloadable app. Native execution of
 these feature checks remains unverified until the release owner's next reviewed tag.
 
-### waiting_for_user — cleanup only
+### Cleanup decision — closed by retention, 29 November 2026
 
 Decision owner: Luis. Operation owner: release agent
 `b11-dev:12af59a8-bcb2-4b40-af9b-da62a716244d`. The release owner asked once in thread
-`ddb4d22d-ceed-4509-a864-0d4dfd12f047`; there is no Luis response/request id yet.
+`ddb4d22d-ceed-4509-a864-0d4dfd12f047`.
 Exact question: **“Delete the 5 synthetic desktop-test accounts from production (5
 accounts, 5 records, 1 open session; a scoped delete after a verified backup), or leave
-them in place?”** Blocked operation: only that cleanup. Default: leave them unchanged.
+them in place?”** The original question is preserved in the release ledger commit
+`fcd02f14f`, entry “incident — the desktop task's local test wrote to production”.
+
+Luis answered on 29 November 2026 at 16:32 Asia/Manila, `rq_df5s6vtq`, verbatim:
+
+> You can just keep the test accounts there, we don't need to delete them.
+
+The question is closed: retain the five accidental registrations and their existing
+test records, together with the earlier synthetic test accounts. Do not delete them
+or ask the question again. The three production-check-1 accounts already self-deleted
+as designed and must not be recreated. This records a decision only: no production
+mutation, deployment or retention-policy change, and no real teacher account change.
 Authoritative ledger: `docs/tala/teacher-portal/STATUS.md` on `tala-v1-filipino`,
-commit `fcd02f14f`, entry “incident — the desktop task's local test wrote to production”.
-No duplicate question from this lane. Publication is separately unrequested until the
-release owner has a concrete verified candidate and its remaining limitations.
+commit `b8e54f9e4`; owner bridge `6235e007fc6144e6ba970acdb898fa45`.
 
 ## Mac preview-2 wait; preview-3 held
 
@@ -270,8 +285,8 @@ bounded intentional production testing where needed. No general synthetic-data p
 gate remains and this permission must not be asked again. Prefer existing identified
 synthetics where accessible; never use/edit real teacher accounts, lessons or files, and
 never copy their production records into fixtures. Exact IDs/files must be inventoried
-before cleanup. This is not blanket deletion authority: the separate five-account cleanup
-question above remains with the release owner until Luis resolves it.
+before cleanup. This was not blanket deletion authority: the five-account cleanup was
+a separate decision. Luis later resolved it by retention in `rq_df5s6vtq`, as recorded above.
 
 The accidental five production registrations/profiles and one session remain an incident;
 their withdrawn local-only results stay withdrawn. Isolated CI continues fail-closed.
@@ -598,7 +613,8 @@ tala.hiraia.org. let's rework the homepage to have a Download section similar to
 main Hiraia homepage with different available OS builds.” Owner bridge `031022d2`,
 ledger `0146014bf`, confirms the exact production-check-1 0.1.0 set, permanent hosting,
 homepage OS downloads and scoped pipeline integration are approved. The publication
-waiting-for-user gate is cleared. The old five-account cleanup remains separate/open.
+waiting-for-user gate is cleared. At this checkpoint the old five-account cleanup was
+still separate/pending; Luis later closed it by retention in `rq_df5s6vtq`.
 The release owner remains the sole host/deploy operator; demo.21's new CI installers
 are not covered for promotion and will leave the approved production-1 pointer intact.
 
@@ -622,3 +638,99 @@ final tool also passes all five actual-installer HTTPS/rollback checks (19 reque
 Evidence: `evidence/publisher-permissions-20261129.json`. All staging stayed temporary
 and local. The approved installers and their original manifest bytes are unchanged;
 no renderer, packaging config, package lock, native workflow or production host changed.
+
+
+## Published previews and independent verification — 29 November 2026
+
+Release-owner bridge `0cbae802` reports demo.21 deployed at
+`3e5147553818071dd23c62389c8f91bca1bc43e6` and the exact approved production-check-1
+0.1.0 set published. The 04:30 UTC window did not run: the owner's idle-agent unload
+killed its in-session timer before any push/backup/host change. After Luis's later
+message, the actual locked window ran 07:25:17–07:32:11 UTC. No additional publication
+approval was requested. Owner ledger completion is `76ef173a9` on `tala-v1-filipino`.
+
+Independent full public read-back passed at 07:32:30 UTC. All three installer hashes,
+sizes and headers match the approved candidate. The immutable manifest remains
+`c87fbd2c…`; latest is 2,733 bytes, `0cf73d3f88d60d1cff4787194f672b1ed61cbc95ee350e8fd23f3e4867fe1b4b`,
+stable before and after the downloads. Both Android manifests match their baseline
+byte-for-byte. Four public browser cases (EN/FIL, 1280/390) passed all six check groups,
+with 354 allowed GETs and no HTTP errors. The initial pass's denied-count assertion
+failed on blocked Cloudflare analytics GETs; the preserved report shows the UI groups
+passed. Only the evidence assertion changed; the off-origin/write block stayed intact.
+No sign-in, AI call or production mutation ran from this lane.
+
+Automatic release-tag run `46237956731` is successful on Windows, Mac arm64, Mac x64
+and complete-set, independently confirmed through the public GitHub API. Those new
+demo.21 artifacts remain CI-only. Published downloads still point to the exact c8d99c048
+production-check-1 set. Remaining interactive/Materials/generated-multigrade gaps are
+unchanged. The old five-account cleanup decision was pending at publication and was
+later closed by retention in `rq_df5s6vtq`.
+
+Publication exposed one publisher request-header defect: the host's default Python
+User-Agent received Cloudflare 403. The first attempt left no pointer/lock/temp files;
+the owner inspected this and used a named-agent wrapper for the successful attempt.
+The follow-up adds the explicit `tala-stage-release/1` header, preserving TLS, URL,
+hash/size and atomic pointer protections. A local HTTPS regression failed with 403
+before the fix; all four publisher tests pass after it, and one public manifest read
+using the fixed function passes. No new promotion, deployment or native rebuild ran.
+
+Permanent links, exact hashes, current pipeline behavior and evidence are in
+[PUBLICATION-20261129.md](PUBLICATION-20261129.md). The old candidate remains a dated
+historical record with a prominent link to the publication report.
+# 29 November 2026 — separate source-preservation integration candidate
+
+- Luis authorized scoped preservation commits and ordinary branch pushes after trigger
+  review. No product tag, native build, deployment or publication was run for this patch.
+- Three retention-doc corrections are preserved in `49aca3779`; the five old synthetic
+  accounts remain by Luis's decision. No cleanup question is open.
+- Full isolated worktree `desktop-checkin`, branch `audit/tala-desktop-checkin-20261129`,
+  starts at demo.21 `3e5147553` and merges the accepted desktop follow-up/retention docs.
+  The main/shared checkout and published artifacts are untouched.
+- Coordinator-owned common gate v2 is copied with its exact hashes; the updated common
+  fixture quotes Windows Python executable paths. Build, collection and publication
+  entrypoints bind clean reviewed full source to a freshly read GitHub ref. Historical
+  installer tags are checked independently of the publisher's current source.
+- CI consumes explicit owner review JSON from the annotated tag. It never grants rights
+  or trigger approval itself. A byte-verified temporary Git snapshot supplies only the
+  isolated web fixture because the unrelated full-workspace mobile lock mismatch remains.
+- Fixture results: common 12/12; Python desktop/publication 19/19; Node 18/18, on Linux.
+  Real loopback HTTPS rollback remains covered. No native evidence for the NEW hooks.
+  The first Node run failed before the Linux dependency negative control because this
+  new worktree had no package dependencies; reusing dependencies with the identical npm
+  lock made that fixture pass. No production access or unchanged retry occurred.
+  A real Git-projection check then found this release has no optional `patches/`
+  directory; the exporter now omits that absent path, with a regression fixture.
+  The next check exposed the legacy sparse pattern `brand` was also absent: the real
+  path is `packages/brand`. After inspecting every projected path, the exporter uses
+  that actual path and tests a full Git projection as well as synthetic repo layouts.
+- [CHECKIN.md](CHECKIN.md) describes adoption, exact scope, review/tag format, full-tool
+  host prerequisite, append-only receipts, failure reconciliation and retention limits.
+- Raw CI preservation remains pending with the release owner; permanent published
+  installer URLs/hashes and the earlier native evidence remain as previously recorded.
+- The confirmed offline-materials brief (`rq_mak6xtbp`, `rq_48hghuan`) is a separate
+  implementation lane. It changes the future product scope but is not mixed into this
+  preservation patch and does not authorize a new production release.
+
+# 29 November 2026 — preservation workflow context correction
+
+- Coordinator reported GitHub validation run `46263148719`: zero jobs/runners for
+  pushed `5fc9f50`; `runner.temp` is unavailable in job-level env. This is a real
+  defect in the preservation workflow, before any native or product execution.
+- Both jobs now initialize external paths in their first step via `RUNNER_TEMP`
+  and `GITHUB_ENV`, before checkout. No source guard, native gate or trigger changed.
+- Official actionlint 1.7.12 (release checksum verified) accepts the corrected full
+  workflow. Two injected copies, each restoring the invalid context in one job,
+  are both rejected. Node suite 19/19 passes, including parsed job structure and
+  actual initializer execution. The validator's JSON is retained beside the bundle.
+- An initial manual lint invocation used the wrong working directory and found no
+  file; no validation claim was made from it. The committed checker resolves the
+  root independently. No new product build/tag/deploy or common-runtime change.
+- This bounded follow-up is separate from offline product WIP. The previous bundle
+  remains retained; the new ordinary fast-forward must be reviewed/pushed before
+  release-lane integration. Native execution of these new hooks remains unverified.
+- Owner pushed `9843d1429` ordinary fast-forward; no GitHub validation failure or
+  native workflow was triggered. Fresh common-gate remote verification passed here.
+  Owner review caught an undeclared `js-yaml` test import. The follow-up removes it
+  without changing package/lock files: bounded initializer-block extraction plus
+  execution, with actual full YAML/context validation still performed by actionlint.
+  The Node workflow test is part of CI `npm test`; actionlint remains pre-push only.

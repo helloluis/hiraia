@@ -15,6 +15,11 @@ import shutil
 import tempfile
 import urllib.parse
 import urllib.request
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import checkin
+gate = checkin.gate
 
 REQUIRED = {('win32', 'x64'), ('darwin', 'arm64'), ('darwin', 'x64')}
 
@@ -90,7 +95,10 @@ def verify_https(url, expected_bytes, expected_sha):
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme != 'https' or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError('Public artifact URL must be plain HTTPS')
-    with urllib.request.urlopen(url, timeout=120) as response:
+    # Identify this read-back explicitly: the publication edge rejects urllib's
+    # generic default agent. Keep normal TLS and all byte/digest checks intact.
+    request = urllib.request.Request(url, headers={'User-Agent': 'tala-stage-release/1'})
+    with urllib.request.urlopen(request, timeout=120) as response:
         if urllib.parse.urlsplit(response.url).scheme != 'https':
             raise ValueError('HTTPS downgraded')
         digest = hashlib.sha256()
@@ -103,7 +111,7 @@ def verify_https(url, expected_bytes, expected_sha):
         if length != expected_bytes or digest.hexdigest() != expected_sha:
             raise ValueError('Public HTTPS read-back digest/size mismatch')
 
-def promote(root, release_dir, base_url, expected_latest, verifier=verify_https):
+def promote(root, release_dir, base_url, expected_latest, verifier=verify_https, before_swap=None):
     root = root.resolve()
     directory = release_dir.resolve()
     relative = directory.relative_to(root)
@@ -130,6 +138,8 @@ def promote(root, release_dir, base_url, expected_latest, verifier=verify_https)
         actual = sha(latest.read_bytes()) if latest.exists() else 'absent'
         if actual != expected_latest:
             raise ValueError('Latest changed since review; inspect before retrying')
+        if before_swap:
+            before_swap()  # source refs still preserved after HTTPS, before pointer mutation
         fd, filename = tempfile.mkstemp(prefix='.latest-', dir=root)
         temporary = Path(filename)
         with os.fdopen(fd, 'w') as stream:
@@ -145,19 +155,71 @@ def promote(root, release_dir, base_url, expected_latest, verifier=verify_https)
             temporary.unlink()
         lock.rmdir()
 
-if __name__ == '__main__':
+def guarded_operation(tool_root, args):
+    """CLI boundary: reviewed current tool source AND independently retained artifact source.
+
+    stage/promote above remain testable filesystem primitives. Operational callers
+    must enter here; the old standalone copied-script deployment is unsupported.
+    """
+    receipt = checkin.unused_external(tool_root, args.receipt)
+    intent = checkin.unused_external(tool_root, receipt.with_suffix(receipt.suffix + '.preflight.json'))
+    gate.external(tool_root, args.root)
+    gate.external(tool_root, args.source)
+    preflight = gate.verify(tool_root)
+    manifest = validate(args.source)
+    repository = gate.policy(tool_root)['repository']
+    def retained_source():
+        if validate(args.source) != manifest:
+            raise gate.GateError('Immutable artifact source changed during publication')
+        return gate.verify_ref(tool_root, repository, 'refs/tags/' + manifest['release'], manifest['sourceCommit'])
+    artifact_source = retained_source()
+    gate.write_json(intent, {**preflight, 'operation': 'tala-desktop-' + args.command,
+                            'artifactSource': artifact_source,
+                            'manifest': gate.artifact(args.source / 'desktop-release.json')})
+    checks = []
+    def readback(url, length, digest):
+        verify_https(url, length, digest)
+        checks.append({'url': url, 'bytes': length, 'sha256': digest,
+                       'method': 'stage-release.verify_https: full TLS-verified HTTPS body'})
+    def before_swap():
+        gate.verify(tool_root, preflight['commit'])
+        retained_source()
+    if args.command == 'stage':
+        directory = stage(args.source, args.root)
+        result = {'directory': str(directory), 'release': manifest['release'], 'sourceCommit': manifest['sourceCommit']}
+    else:
+        value = promote(args.root, args.source, args.base_url, args.expected_latest_sha256, readback, before_swap)
+        directory = args.source
+        result = {'release': value['release'], 'sourceCommit': value['sourceCommit']}
+    artifact_source = retained_source()
+    artifacts = [gate.artifact(directory / name) for name in
+                 ['desktop-release.json'] + [m['file'] for m in manifest['artifacts']]]
+    if args.command == 'promote':
+        artifacts.append(gate.artifact(args.root / 'desktop-latest.json'))
+    gate.receipt(tool_root, preflight, receipt, artifacts, operation='tala-desktop-' + args.command,
+                 verification={'artifactSource': artifact_source, 'httpsReadbacks': checks,
+                               'method': 'validated local complete set; ' + ('four full HTTPS readbacks and atomic CAS pointer' if checks else 'immutable staging only'),
+                               'limits': 'Does not authorize release, repeat native tests, or verify the public latest pointer response. HTTPS evidence comes from the existing publisher; no second generic urllib readback.'})
+    return result
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     for name in ['stage', 'promote']:
         cmd = sub.add_parser(name)
         cmd.add_argument('source', type=Path)
         cmd.add_argument('root', type=Path)
+        cmd.add_argument('--receipt', required=True, type=Path, help='new append-only receipt outside the full reviewed tool checkout')
         if name == 'promote':
             cmd.add_argument('--base-url', required=True)
             cmd.add_argument('--expected-latest-sha256', required=True)
     args = parser.parse_args()
-    if args.command == 'stage':
-        print(stage(args.source, args.root))
-    else:
-        result = promote(args.root, args.source, args.base_url, args.expected_latest_sha256)
-        print(json.dumps({'release': result['release'], 'sourceCommit': result['sourceCommit']}))
+    try:
+        print(json.dumps(guarded_operation(checkin.ROOT, args)))
+    except (gate.GateError, OSError, ValueError, KeyError) as error:
+        parser.exit(1, 'Desktop publication: ' + str(error) + '\n')
+
+
+if __name__ == '__main__':
+    main()

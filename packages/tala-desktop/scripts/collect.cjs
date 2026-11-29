@@ -3,13 +3,27 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const required = ['win32-x64', 'darwin-arm64', 'darwin-x64'];
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
-function collect(input, output) {
+function collect(input, output, proof = null) {
   const artifacts = required.map(key => {
     const m = JSON.parse(fs.readFileSync(path.join(input, `manifest-${key}.json`)));
     if (`${m.platform}-${m.arch}` !== key || m.sourceDirty || !/^[a-f0-9]{40}$/.test(m.sourceCommit) ||
         !/^Tala-[a-zA-Z0-9.-]+\.(exe|dmg)$/.test(m.file)) throw new Error(`Invalid metadata: ${key}`);
     const content = fs.readFileSync(path.join(input, m.file));
     if (content.length !== m.bytes || hash(content) !== m.sha256) throw new Error(`Digest/size mismatch: ${key}`);
+    if (proof) {
+      if (m.sourceCommit !== proof.commit || proof.remote.ref !== `refs/tags/${m.release}`) throw new Error(`Collection source/tag mismatch: ${key}`);
+      const receipt = JSON.parse(fs.readFileSync(path.join(input, `checkin-build-${key}.json`)));
+      const manifestBytes = fs.readFileSync(path.join(input, `manifest-${key}.json`));
+      if (receipt.commit !== proof.commit || receipt.tree !== proof.tree || receipt.operation !== `tala-desktop-build-${key}` ||
+          receipt.remote?.commit !== proof.commit || receipt.remote?.ref !== proof.remote.ref ||
+          receipt.remote?.repository !== proof.remote.repository || receipt.review?.sha256 !== proof.review.sha256 ||
+          receipt.preflight?.commit !== proof.commit || !receipt.completedAt || !receipt.verification ||
+          ![{ name: m.file, bytes: m.bytes, sha256: m.sha256 },
+            { name: `manifest-${key}.json`, bytes: manifestBytes.length, sha256: hash(manifestBytes) }].every(expected =>
+            receipt.artifacts?.some(a => a.name === expected.name && a.bytes === expected.bytes && a.sha256 === expected.sha256))) {
+        throw new Error(`Missing/mismatched source build receipt: ${key}`);
+      }
+    }
     const evidence = JSON.parse(fs.readFileSync(path.join(input, `shell-${key}.json`)));
     if (!evidence.packaged || evidence.platform !== m.platform || evidence.arch !== m.arch ||
         evidence.results.length < 10 || evidence.results.some(r => r.status !== 'passed') ||
@@ -49,5 +63,14 @@ function collect(input, output) {
   fs.writeFileSync(path.join(output, 'desktop-release.json'), JSON.stringify(result, null, 2) + '\n', { flag: 'wx' });
   return result;
 }
-if (require.main === module) collect(path.resolve(process.argv[2]), path.resolve(process.argv[3]));
+if (require.main === module) {
+  const checkin = require('./checkin.cjs');
+  const { execFileSync } = require('node:child_process');
+  const source = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).trim();
+  const proof = checkin.prepare('collect', source);
+  const input = path.resolve(process.argv[2]), output = path.resolve(process.argv[3]);
+  const result = collect(input, output, proof);
+  checkin.finish(proof, [path.join(output, 'desktop-release.json'), ...result.artifacts.map(m => path.join(output, m.file))],
+    'All three native installers, matching source receipts, native shell/feature evidence and complete-set checks passed; local hashes only, no publication.');
+}
 module.exports = { collect, hash, required };

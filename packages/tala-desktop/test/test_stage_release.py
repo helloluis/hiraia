@@ -127,12 +127,18 @@ class PublicationTest(unittest.TestCase):
             subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-config', str(config), '-keyout', str(key), '-out', str(cert)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             failures = []
             requests = []
+            user_agents = []
             class Handler(http.server.SimpleHTTPRequestHandler):
                 def log_message(self, *args):
                     pass
                 def do_GET(self):
                     requests.append(self.path)
-                    if failures and self.path.endswith('.dmg'):
+                    user_agents.append(self.headers.get('User-Agent'))
+                    # The publication edge refused Python's default agent with
+                    # HTTP 403. Keep that failure reproducible without live calls.
+                    if self.headers.get('User-Agent') != 'tala-stage-release/1':
+                        self.send_error(403, 'Explicit publisher User-Agent required')
+                    elif failures and self.path.endswith('.dmg'):
                         self.send_error(503, 'deliberate test failure')
                     else:
                         super().do_GET()
@@ -161,6 +167,7 @@ class PublicationTest(unittest.TestCase):
                 p.promote(root, first, base, p.sha(current))
                 self.assertEqual((root / 'desktop-latest.json').read_bytes(), before)
                 self.assertGreaterEqual(len(requests), 13)
+                self.assertEqual(set(user_agents), {'tala-stage-release/1'})
             finally:
                 if previous_ca is None:
                     os.environ.pop('SSL_CERT_FILE', None)

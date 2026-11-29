@@ -37,7 +37,16 @@ jobs:
     env:
       TALA_RELEASE_TAG: ${{ github.ref_name }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      HIRAIA_RELEASE_REF: ${{ github.ref }}
     steps:
+      - name: Initialize runner-local check-in paths
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "HIRAIA_CHECKIN_REVIEW=$RUNNER_TEMP/tala-checkin-review.json" >> "$GITHUB_ENV"
+          echo "HIRAIA_CHECKIN_OUTPUT=$RUNNER_TEMP/tala-checkin-evidence" >> "$GITHUB_ENV"
+          echo "TALA_DESKTOP_FIXTURE_WORKSPACE=$RUNNER_TEMP/tala-desktop-web" >> "$GITHUB_ENV"
       - name: Preserve repository bytes on the temporary Windows runner
         if: runner.os == 'Windows'
         working-directory: .
@@ -46,15 +55,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          sparse-checkout: |
-            packages/tala-desktop
-            packages/tala-core
-            packages/tala-server
-            packages/tala-web
-            .github/workflows
-            brand
-            patches
-            scripts
+          fetch-depth: 0
+      - name: Verify explicit owner review and freshly preserved full source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = Windows ]; then PYTHON=python; else PYTHON=python3; fi
+          echo "PYTHON=$PYTHON" >> "$GITHUB_ENV"
+          mkdir -p "$HIRAIA_CHECKIN_OUTPUT"
+          "$PYTHON" scripts/checkin.py tag-review --ref "$HIRAIA_RELEASE_REF" --expected-commit "$GITHUB_SHA" --output "$HIRAIA_CHECKIN_REVIEW" > "$HIRAIA_CHECKIN_OUTPUT/source.json"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -68,8 +77,17 @@ jobs:
       - name: Install the pinned Electron runtime
         run: node node_modules/electron/install.js
       - run: npm test
+      - name: Test the source gate and publication boundaries with fixtures only
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$PYTHON" ../../deploy/test_checkin_gate.py
+          "$PYTHON" -m unittest discover -s test -p 'test_*.py'
+      - name: Export the exact reviewed source for the isolated web fixture
+        shell: bash
+        run: '"$PYTHON" scripts/checkin.py fixture-workspace --output "$TALA_DESKTOP_FIXTURE_WORKSPACE"'
       - name: Build the unchanged Tala web app for an isolated local feature walk
-        working-directory: .
+        working-directory: ${{ runner.temp }}/tala-desktop-web
         shell: bash
         env:
           CI: 'true'
@@ -154,6 +172,8 @@ jobs:
           path: |
             packages/tala-desktop/test-output/
             packages/tala-desktop/dist/codesign-*.txt
+            ${{ runner.temp }}/tala-checkin-evidence/
+            ${{ runner.temp }}/tala-checkin-review.json
           if-no-files-found: ignore
           retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -166,6 +186,7 @@ jobs:
             packages/tala-desktop/test-output/shell-*.json
             packages/tala-desktop/test-output/features-*.json
             packages/tala-desktop/test-output/production-*.json
+            ${{ runner.temp }}/tala-checkin-evidence/checkin-build-*.json
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
@@ -173,29 +194,55 @@ jobs:
     needs: native
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      HIRAIA_RELEASE_REF: ${{ github.ref }}
     steps:
+      - name: Initialize runner-local check-in paths
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "HIRAIA_CHECKIN_REVIEW=$RUNNER_TEMP/tala-checkin-review.json" >> "$GITHUB_ENV"
+          echo "HIRAIA_CHECKIN_OUTPUT=$RUNNER_TEMP/tala-checkin-evidence" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          sparse-checkout: packages/tala-desktop
+          fetch-depth: 0
+      - name: Verify explicit owner review and freshly preserved full source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HIRAIA_CHECKIN_OUTPUT"
+          python3 packages/tala-desktop/scripts/checkin.py tag-review --ref "$HIRAIA_RELEASE_REF" --expected-commit "$GITHUB_SHA" --output "$HIRAIA_CHECKIN_REVIEW" > "$HIRAIA_CHECKIN_OUTPUT/source.json"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: unsigned-preview-not-for-distribution-*
-          path: incoming
+          path: ${{ runner.temp }}/tala-incoming
           merge-multiple: true
       - name: Flatten artifact directories and verify complete set
         shell: bash
         run: |
-          mkdir flat
-          find incoming -type f -exec cp -n '{}' flat/ \;
-          node packages/tala-desktop/scripts/collect.cjs flat complete
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/tala-flat"
+          find "$RUNNER_TEMP/tala-incoming" -type f -exec cp -n '{}' "$RUNNER_TEMP/tala-flat/" \;
+          node packages/tala-desktop/scripts/collect.cjs "$RUNNER_TEMP/tala-flat" "$RUNNER_TEMP/tala-complete"
+      - name: Retain collection source evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence-checkin-complete-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/tala-checkin-evidence/
+            ${{ runner.temp }}/tala-checkin-review.json
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: complete-unsigned-preview-not-for-distribution-${{ github.sha }}
-          path: complete/
+          path: ${{ runner.temp }}/tala-complete/
           if-no-files-found: error
           retention-days: 3
           compression-level: 0

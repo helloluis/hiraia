@@ -5,10 +5,18 @@ bundle a backend, add an offline sync system, or fork the web UI. The existing w
 updates when Tala is deployed. **The installed Electron binary does not auto-update**;
 install a newer build from the download page when one is released.
 
+The unsigned **0.1.0 previews are published** at [Download Tala](https://tala.hiraia.org/download#desktop).
+See the [29 November publication record](PUBLICATION-20261129.md) for permanent installer
+links, exact hashes, source commits, independent public checks and the remaining test limits.
+
 ## Rebuild
 
 Node 24 and npm; dependencies are pinned in the package's own `package-lock.json`.
 The workspace exclusion prevents changes to the web/Android dependency lock.
+For this candidate's new source-preservation gate, first follow [CHECKIN.md](CHECKIN.md):
+full clean checkout, named external source review, freshly verified remote ref and
+external operation receipts. This gate patch has not been deployed or exercised in
+a new native CI run; it leaves the published previews unchanged.
 
 ```
 cd packages/tala-desktop
@@ -29,7 +37,9 @@ is explicitly ad-hoc signed, **not Developer ID signed or notarized**.
 
 Release-tag versions are `0.1.N`, matching `tala-v1-demo.N`; preview versions are 0.1.0.
 Each installer manifest records release tag, full source commit, dirty flag, platform,
-architecture, Electron version, bytes and SHA256. CI refuses dirty package sources.
+architecture, Electron version, bytes and SHA256. The gate refuses dirty full source,
+unreviewed commits and remote ref mismatches, then records installer hashes separately
+from native test evidence.
 
 ## Pipeline and failure behavior
 
@@ -60,7 +70,10 @@ one immutable directory per release tag/full source commit, with all three artif
 `desktop-release.json`; a single atomic `desktop-latest.json` points at the whole set.
 Promotion must verify downloaded bytes first and happen only by the release owner after
 Luis approves. Rollback selects the previous complete manifest without deleting artifacts
-or touching teacher data. This proposal is **not an installed publication pipeline**.
+or touching teacher data. The release-tag build workflow and host download integration
+shipped in `tala-v1-demo.21`; promotion remains a separate release-owner operation.
+The demo.21 tag exercised the full automatic build successfully. Its new CI artifacts
+were not promoted over the approved production-check-1 previews.
 
 On the Linux publication host, the destination parent must already exist. The tool creates
 a new publication root and per-release directories as 0755 and validated installer/manifest
@@ -68,8 +81,11 @@ files as 0644. It sets the pointer to 0644 **before** the atomic replace, so a s
 post-promotion chmod is unnecessary. Existing root/ancestor permissions, source files and
 unrelated files are preserved; the owner must configure the existing destination for the
 web service. An exact retry can repair the older private-mode staging without changing bytes.
+HTTPS read-back identifies itself as `tala-stage-release/1`. The first publication
+exposed an edge HTTP 403 for urllib's default User-Agent; the explicit header removes
+the need for an operator wrapper while retaining normal TLS and full byte/hash checks.
 
-## Installation notes (candidate guidance)
+## Installation notes
 
 - Windows: run the NSIS installer for your user. Unsigned builds may show an unknown
   publisher or SmartScreen warning. Verify the source and hash before choosing the
