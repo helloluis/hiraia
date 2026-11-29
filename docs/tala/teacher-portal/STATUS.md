@@ -2188,3 +2188,8 @@ this ledger had no entry).
     passed (hashes, sizes, manifest, headers, pointer; Android manifests unchanged).
   - The demo.21 tag also ran the desktop build workflow (run 46237956731, success on all three platforms): CI
     artifacts only, not published; the page keeps showing the tested set.
+- **29 Nov 15:40 Manila — desktop follow-up kept for the next release.** The desktop owner's independent anonymous checks
+  of demo.21 passed (installers, manifest, headers, pointer, Android unchanged; 24/24 browser groups in English and
+  Filipino). Their follow-up `e04260db3` (the publishing tool now names itself to Cloudflare so its read-back is not
+  refused, plus the publication report and evidence; 4 tool tests pass) is reviewed and pushed to `tala-v1-desktop`
+  with no tag and no build. It goes into the next Tala release; nothing changes on the live site.
