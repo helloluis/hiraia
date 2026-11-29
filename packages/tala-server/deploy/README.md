@@ -104,15 +104,26 @@ Then check `GET /api/v1/health` for `0.1.0+<tag>`.
 **Android build** (a full clean checkout at the release ref, on the dev box):
 
     PATH=<Node v22.23.4 bin>:<pnpm 9.15.9>:$PATH HIRAIA_RELEASE_REF=<exact ref> HIRAIA_CHECKIN_REVIEW=<review> \
-      python3 -I -B packages/tala-server/deploy/checkin/tala_checkin.py build-apk --variant demo [--projection <new dir>]
+      python3 -I -B packages/tala-server/deploy/checkin/tala_checkin.py build-apk --variant demo \
+      --expected-signer-apk /home/b11/tala-takeover-20261125/android-archive-20261129/files/tala.apk [--projection <new dir>]
 
 On b11-dev, Node v22.23.4 comes from mise (`~/.local/share/mise/installs/node/22.23.4/bin`) and pnpm 9.15.9 from the
 corepack cache (`~/.cache/node/corepack/v1/pnpm/9.15.9/bin/pnpm.cjs` behind a `pnpm` shim). This is the same route as
 the projection contract's real run. The steps (docs/tala/desktop/ANDROID-BUILD-WORKSPACE.md):
 
-1. Refusals before anything runs: any `--out` other than the scripts' fixed `/tmp/tala-apk`; stale outputs there;
-   `NODE_PATH` or `TALA_DESKTOP_FIXTURE_WORKSPACE` set; a projection folder that exists or has a `node_modules` in any
-   ancestor; tools that are not exactly the pinned versions.
+1. Refusals before anything runs:
+   - any `--out` other than the scripts' fixed `/tmp/tala-apk`, or stale outputs there;
+   - `NODE_PATH` or `TALA_DESKTOP_FIXTURE_WORKSPACE` set;
+   - a projection folder that exists, or one with a `node_modules` in any ancestor;
+   - tools that are not exactly the pinned versions;
+   - the **existing-file preflight (metadata only; not cryptographic signer proof)**: both
+     `~/.config/hiraia/tala-next-demo.keystore` and `tala-next-demo-signing.env` must already exist as regular files of
+     this user with mode 0600. They are checked by `lstat` only, never opened or hashed; without them `sign-demo.sh`
+     would create a NEW key;
+   - sourcing `~/.config/hiraia/build-env.sh` in a subshell must keep the same Node and pnpm first on PATH, add no
+     `NODE_PATH` or `TALA_DESKTOP_FIXTURE_WORKSPACE`, and give an `ANDROID_HOME` with `build-tools/36.0.0/apksigner`
+     and `aapt2`;
+   - `--expected-signer-apk` must be the published demo.1 `tala.apk`: sha256 `e57b860b…`, 22,785,838 bytes.
 2. The gate on the full checkout: the authority.
 3. The Android projection is written from Git's objects into a new folder outside the repository:
    - `packages/tala-mobile/` (with `modules/tala-offline`), `packages/tala-core/`, `packages/tala-web/`,
@@ -125,12 +136,26 @@ the projection contract's real run. The steps (docs/tala/desktop/ANDROID-BUILD-W
    The mini lock must be the reviewed `b7146d28…`.
 4. `CI=true pnpm install --frozen-lockfile` runs in the projection. The mini lock must still be byte-identical, and
    nothing may be missing, changed or added outside `node_modules`.
-5. A fresh gate check, then the UNCHANGED `packages/tala-mobile/scripts/build-demo.sh` runs inside the projection.
-   It signs with the existing external demo key through `sign-demo.sh`; the wrapper never reads a key.
-6. The outputs are checked. No projected file may have changed, and the lock must be unchanged.
+5. A fresh gate check, then the existing-file preflight and the build-env check again, then the UNCHANGED
+   `packages/tala-mobile/scripts/build-demo.sh` runs inside the projection. It signs with the existing external demo
+   key through `sign-demo.sh`; the wrapper never reads a key.
+6. After the build:
+   - every original projected file must still match byte for byte, and the lock must be unchanged;
+   - every added file must lie under one of the recipe's generated-output roots:
+     `modules/tala-offline/android/src/main/assets/tala-offline/` (`build-offline.cjs android`), `dist/`
+     (`expo export`), `.expo/`, `android/` (`expo prebuild` with its Gradle build and caches) and
+     `modules/tala-offline/android/build/` (Gradle's build of the autolinked module), all under
+     `packages/tala-mobile/`, plus any `node_modules/`. Anything else is refused;
+   - the accepted outputs are recorded in `android-generated-outputs.json`: path, size and sha256, capped at 20,000
+     entries per root with a digest over all of them. `node_modules` folders are listed but not hashed; the lock
+     record binds them;
+   - the APK must be signed with the same certificate as demo.1 (SHA-256 digests from
+     `apksigner verify --print-certs`), and it must be `com.hiraia.tala.next`, versionCode 2, versionName
+     `1.0.0-demo.2`, read with `aapt2 dump badging` and matching the descriptor (`android-signer-check.json`).
 7. Another fresh gate check, then `build-receipt.json` (operation `tala-android-build demo …`). It binds the APK and
-   descriptor hashes, the projection tree id, the projection record, `android-lock-record.json` (build-workspace lock
-   `b7146d28…`, the installed lock, and the root lock, recorded as not used) and both fresh checks.
+   descriptor hashes, the projection tree id and the projection record. It also binds `android-lock-record.json`
+   (build-workspace lock `b7146d28…`, the installed lock, and the root lock, recorded as not used), the generated
+   outputs, the existing-file preflight (metadata only), the signer check and both fresh checks.
 
 The QVAC and standard-check variants (`build-variant.sh`) are out of scope and refused: that script does not build the
 offline reader that `build-demo.sh` builds, and it was never proven in this projection. Coverage: fixture tests only.

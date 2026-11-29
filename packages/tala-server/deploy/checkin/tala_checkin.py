@@ -26,6 +26,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import types
@@ -66,6 +67,23 @@ ANDROID_ROOT = {name: f'packages/tala-mobile/build-workspace/{name}'
 ANDROID_LOCK_SHA256 = 'b7146d28e36abd584badb6e07d53265a5ffeb9ccbc572eb43bf016595d590405'  # reviewed build-workspace lock
 ANDROID_TOOLS = {'node': 'v22.23.4', 'pnpm': '9.15.9'}
 ANDROID_SCRIPT = 'packages/tala-mobile/scripts/build-demo.sh'
+# What the unchanged recipe writes inside the projection: build-demo.sh runs build-offline.cjs android, `pnpm export`
+# (expo export + check-budget.mjs, which writes nothing), `expo prebuild --platform android` and
+# `gradlew :app:assembleRelease`; sign-demo.sh and demo-manifest.cjs write only to /tmp/tala-apk. Any other file added
+# by the build is refused. (tala-activity is excluded from autolinking, so its Gradle build is not an output.)
+ANDROID_OUTPUTS = (
+    'packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/',  # build-offline.cjs android
+    'packages/tala-mobile/dist/',  # expo export (the owner's evidence lists its files)
+    'packages/tala-mobile/.expo/',  # Expo CLI state from export and prebuild
+    'packages/tala-mobile/android/',  # expo prebuild's native project with its Gradle build and caches
+    'packages/tala-mobile/modules/tala-offline/android/build/',  # Gradle's build of the autolinked offline module
+)  # and every node_modules/ (the frozen install, bound by the lock record; listed, not hashed)
+OUTPUT_ENTRIES_CAP = 20000  # per-file entries recorded per output root; beyond it, counted and digested
+SIGNING = ('tala-next-demo.keystore', 'tala-next-demo-signing.env')  # sign-demo.sh makes a NEW key if either is missing
+PREFLIGHT_LABEL = 'existing-file preflight (metadata only; not cryptographic signer proof)'
+EXPECTED_SIGNER = {'bytes': 22785838, 'sha256': 'e57b860b106e3447f5458bea722f3f4bcee41d6186d0c346d5b98571b629195e'}
+CANDIDATE_IDENTITY = {'package': 'com.hiraia.tala.next', 'versionCode': '2', 'versionName': '1.0.0-demo.2'}
+BUILD_TOOLS = 'build-tools/36.0.0'  # the SDK build tools sign-demo.sh signs with
 CURL = '/usr/bin/curl'
 READBACK_UA = 'tala-checkin-readback/1'
 LOCK_DIR = '.promotion-lock'  # the publication lock convention of stage-release.py: mkdir, fail closed, removed after
@@ -859,6 +877,108 @@ def android_tools():
     return found
 
 
+def signing_preflight():
+    """Both retained signing files must already exist (sign-demo.sh would otherwise create a new key): regular files of
+    this user, mode 0600. Checked by metadata only (lstat); never opened or read, and never hashed."""
+    found = {}
+    for name in SIGNING:
+        path = Path(os.environ.get('HOME', '/nonexistent')) / '.config/hiraia' / name
+        try:
+            info = os.lstat(path)
+        except FileNotFoundError:
+            raise Refused(f'{path} does not exist: sign-demo.sh would create a NEW signing key; restore the retained '
+                          'one first') from None
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+            raise Refused(f'{path} must be a regular file of this user with mode 0600')
+        found[name] = {'path': str(path), 'exists': True, 'mode': '0600', 'bytes': info.st_size,
+                       'mtime': dt.datetime.fromtimestamp(info.st_mtime, dt.timezone.utc).isoformat()}
+    return found
+
+
+def build_env_check(tools):
+    """In a subshell: sourcing ~/.config/hiraia/build-env.sh, as build-demo.sh does, must keep the pinned Node and
+    pnpm first on PATH and add no NODE_PATH or TALA_DESKTOP_FIXTURE_WORKSPACE."""
+    probe = ('source "$HOME/.config/hiraia/build-env.sh" >/dev/null 2>&1 || exit 97; printf "%s\\n" '
+             '"$(command -v node)" "$(node --version)" "$(command -v pnpm)" "$(pnpm --version)" "${NODE_PATH-}" '
+             '"${TALA_DESKTOP_FIXTURE_WORKSPACE-}" "${ANDROID_HOME-}"')
+    result = subprocess.run(['bash', '-c', probe], capture_output=True, text=True, env=dict(os.environ))
+    if result.returncode:
+        raise Refused(f'Sourcing ~/.config/hiraia/build-env.sh failed (exit {result.returncode}); build-demo.sh would')
+    node, node_version, pnpm, pnpm_version, node_path, fixture, sdk = (result.stdout.split('\n') + [''] * 7)[:7]
+    after = {'node': {'version': node_version, 'path': node}, 'pnpm': {'version': pnpm_version, 'path': pnpm}}
+    if after != tools:
+        raise Refused(f'After sourcing build-env.sh the tools are {after}, not the pinned {tools}')
+    if node_path or fixture:
+        raise Refused('Sourcing build-env.sh sets NODE_PATH or TALA_DESKTOP_FIXTURE_WORKSPACE')
+    return {**after, 'androidHome': sdk}
+
+
+def sdk_tools(android_home):
+    """apksigner and aapt2 from the build-env's SDK build tools (the ones sign-demo.sh signs with), found read-only."""
+    tools = {name: Path(android_home or '/nonexistent') / BUILD_TOOLS / name for name in ('apksigner', 'aapt2')}
+    for name, path in tools.items():
+        if not (path.is_file() and os.access(path, os.X_OK)):
+            raise Refused(f'No executable {name} at {path} (ANDROID_HOME from build-env.sh)')
+    return tools
+
+
+def in_build_env(argv):
+    """Runs one SDK tool the way sign-demo.sh does: after sourcing build-env.sh, in a subshell."""
+    return subprocess.run(['bash', '-c', 'source "$HOME/.config/hiraia/build-env.sh" >/dev/null 2>&1 || exit 97; '
+                           'exec "$@"', 'sdk-tool', *map(str, argv)], capture_output=True, text=True,
+                          env=dict(os.environ))
+
+
+def apk_signer(tools, apk):
+    """Signer certificate SHA-256 digest(s) and application identity read from an APK (apksigner verify --print-certs,
+    aapt2 dump badging). Reads only the APK; no key material."""
+    certs = in_build_env([tools['apksigner'], 'verify', '--print-certs', apk])
+    found = sorted(set(re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})$', certs.stdout, re.M)))
+    if certs.returncode or not found:
+        raise Refused(f'apksigner does not verify {apk} (exit {certs.returncode})')
+    badging = in_build_env([tools['aapt2'], 'dump', 'badging', apk])
+    package = re.search(r"^package: name='([^']*)' versionCode='([^']*)' versionName='([^']*)'", badging.stdout, re.M)
+    if badging.returncode or not package:
+        raise Refused(f'aapt2 cannot read the identity of {apk} (exit {badging.returncode})')
+    return {'apk': str(apk), **digest(apk), 'certificateSha256': found,
+            'package': package.group(1), 'versionCode': package.group(2), 'versionName': package.group(3)}
+
+
+def android_outputs(projection, record):
+    """Every file the build added must lie under a generated-output root of the recipe; returns their manifest
+    (path, size, sha256 per file, capped per root, with a digest over all of them)."""
+    listed, base = {f['path'] for f in record['files']}, Path(projection)
+    roots = {r: {'files': 0, 'bytes': 0, 'entries': [], 'list': hashlib.sha256()} for r in ANDROID_OUTPUTS}
+    modules, stray = [], []
+    for top, dirs, names in os.walk(base):
+        rel = Path(top).relative_to(base).as_posix()
+        prefix = '' if rel == '.' else rel + '/'
+        modules += [prefix + d for d in dirs if d == 'node_modules']
+        links = [d for d in dirs if (Path(top) / d).is_symlink()]
+        dirs[:] = sorted(d for d in dirs if d != 'node_modules' and d not in links)
+        for name in sorted(names + links):
+            path, item = prefix + name, Path(top) / name
+            if path in listed:
+                continue  # an original projected file, verified byte for byte
+            root = next((r for r in ANDROID_OUTPUTS if path.startswith(r)), None)
+            if root is None:
+                stray.append(path)
+                continue
+            entry = ({'path': path, 'link': os.readlink(item)} if item.is_symlink() else {'path': path, **digest(item)})
+            r = roots[root]
+            r['files'] += 1
+            r['bytes'] += entry.get('bytes', 0)
+            r['list'].update(json.dumps(entry, sort_keys=True).encode() + b'\n')
+            if len(r['entries']) < OUTPUT_ENTRIES_CAP:
+                r['entries'].append(entry)
+    if stray:
+        raise Refused(f'The build added files outside the generated outputs: {", ".join(sorted(stray)[:5])}')
+    return {'schema': 1, 'roots': {k: {'files': v['files'], 'bytes': v['bytes'], 'sha256OfEntries': v['list'].hexdigest(),
+                                       'truncated': v['files'] > len(v['entries']), 'entries': v['entries']}
+                                   for k, v in roots.items()},
+            'nodeModules': {'folders': sorted(modules), 'boundBy': 'android-lock-record.json'}}
+
+
 def build_apk(gate, root, a):
     """The standard Android demo, built from a byte-verified projection that installs the reviewed build-workspace
     lock (docs/tala/desktop/ANDROID-BUILD-WORKSPACE.md). The full clean checkout at the reviewed ref stays the gate's
@@ -894,6 +1014,12 @@ def build_apk(gate, root, a):
         if (parent / 'node_modules').exists():
             raise Refused(f'{parent / "node_modules"} would be visible to the build from {projection}')
     tools = android_tools()
+    signing_preflight()  # before anything runs: the retained key exists (existing-file preflight, metadata only)
+    sdk = sdk_tools(build_env_check(tools)['androidHome'])
+    expected_signer = Path(a.expected_signer_apk).resolve()
+    if not expected_signer.is_file() or digest(expected_signer) != EXPECTED_SIGNER:
+        raise Refused(f"{expected_signer} is not the published demo.1 APK ({EXPECTED_SIGNER['sha256']}, "
+                      f"{EXPECTED_SIGNER['bytes']:,} bytes)")
     a.run_dir = new_run(gate, Path(a.evidence) / 'android-build' / f'{stamp()}-{a.variant}', root, projection)
     proof = gate.verify(root)  # 1. the gate's authority: the full clean checkout, exactly the reviewed remote ref
     commit = proof['commit']
@@ -915,8 +1041,12 @@ def build_apk(gate, root, a):
     if digest(projection / 'pnpm-lock.yaml') != lock:
         raise Refused('The install changed pnpm-lock.yaml: the build-workspace lock must stay byte-identical')
     verify_projection(projection, record)  # nothing missing, changed or added outside node_modules
-    # 2. Fresh, right before the build.
+    # 2. Fresh, right before the build: the source, the retained key (metadata only) and the build environment.
     gate.write_json(a.run_dir / 'fresh-before-build.json', gate.verify(root, commit))
+    gate.write_json(a.run_dir / 'android-signing-preflight.json',
+                    {'schema': 1, 'check': PREFLIGHT_LABEL, 'signingFiles': signing_preflight(),
+                     'buildEnv': build_env_check(tools),
+                     'note': 'the signing files were never opened, read or hashed', 'at': now()})
     started = now()
     result = subprocess.run(['bash', str(projection / ANDROID_SCRIPT)], cwd=projection, env=dict(os.environ))
     if result.returncode:
@@ -926,7 +1056,23 @@ def build_apk(gate, root, a):
     fields, apk_digest, manifest_digest = json.loads(outputs[1].read_text()), digest(outputs[0]), digest(outputs[1])
     if fields.get('sha256') != apk_digest['sha256'] or fields.get('bytes') != apk_digest['bytes']:
         raise Refused(f'{manifest_name} does not describe {apk_name}')
-    verify_projection(projection, record, extras=False)  # the build changed no projected file (its outputs are new)
+    verify_projection(projection, record, extras=False)  # every original projected file still matches, byte for byte
+    write_new(a.run_dir / 'android-generated-outputs.json', json_bytes(android_outputs(projection, record)))
+    # Signed like demo.1 and the expected identity, read from the APKs themselves (before the receipt counts).
+    demo1, candidate = apk_signer(sdk, expected_signer), apk_signer(sdk, outputs[0])
+    if {k: demo1[k] for k in ('bytes', 'sha256')} != EXPECTED_SIGNER:
+        raise Refused('The expected-signer APK changed during the build')
+    if candidate['certificateSha256'] != demo1['certificateSha256']:
+        raise Refused(f"{apk_name} is signed with {candidate['certificateSha256']}, not demo.1's "
+                      f"{demo1['certificateSha256']}")
+    for key, want in CANDIDATE_IDENTITY.items():
+        if candidate[key] != want or (key == 'package' and demo1[key] != want):
+            raise Refused(f'The candidate {key} is {candidate[key]!r} (demo.1: {demo1[key]!r}), not {want!r}')
+    if fields.get('version') != candidate['versionName'] or str(fields.get('versionCode')) != candidate['versionCode']:
+        raise Refused(f'{manifest_name} does not match the identity read from {apk_name}')
+    write_new(a.run_dir / 'android-signer-check.json', json_bytes({
+        'schema': 1, 'demo1': demo1, 'candidate': candidate, 'tools': {k: str(v) for k, v in sdk.items()},
+        'note': 'signer certificates compared by SHA-256 digest (apksigner verify --print-certs); no key material'}))
     if digest(projection / 'pnpm-lock.yaml') != lock:
         raise Refused('The build changed pnpm-lock.yaml')
     root_lock = subprocess.run(['git', '-C', str(root), 'cat-file', 'blob', f'{commit}:pnpm-lock.yaml'],
@@ -940,7 +1086,9 @@ def build_apk(gate, root, a):
         'rootLockNotUsed': {'path': 'pnpm-lock.yaml', **digest_bytes(root_lock)}}))
     # 3. Fresh again, before the receipt.
     gate.write_json(a.run_dir / 'fresh-before-receipt.json', gate.verify(root, commit))
-    records = ('android-projection.json', 'android-lock-record.json', 'fresh-before-build.json', 'fresh-before-receipt.json')
+    records = ('android-projection.json', 'android-lock-record.json', 'android-generated-outputs.json',
+               'android-signing-preflight.json', 'android-signer-check.json', 'fresh-before-build.json',
+               'fresh-before-receipt.json')
     gate.receipt(root, proof, a.run_dir / 'build-receipt.json',
                  [gate.artifact(p) for p in outputs] + [gate.artifact(a.run_dir / n) for n in records],
                  operation=f"tala-android-build demo version={fields.get('version')} sha256={apk_digest['sha256']}",
@@ -948,8 +1096,10 @@ def build_apk(gate, root, a):
                               f"{lock['sha256']} byte-identical after install and build (root lock "
                               f"{hashlib.sha256(root_lock).hexdigest()} not used); bash {ANDROID_SCRIPT} in the "
                               f"projection: exit 0 (started {started}); {apk_name} {apk_digest['sha256']}, "
-                              f"{manifest_name} {manifest_digest['sha256']}; checkout clean and at its ref before the "
-                              "build and before this receipt")
+                              f"{manifest_name} {manifest_digest['sha256']}; signer certificate SHA-256 "
+                              f"{', '.join(candidate['certificateSha256'])} equals demo.1's; {candidate['package']} "
+                              f"versionCode {candidate['versionCode']} versionName {candidate['versionName']}; key files: "
+                              f"{PREFLIGHT_LABEL}; checkout clean and at its ref before the build and before this receipt")
     print(a.run_dir / 'build-receipt.json')
 
 
@@ -986,7 +1136,7 @@ def main(argv=None):
     command('check-projection', '--dest', '--record')
     command('build-apk', ('--variant', {'choices': tuple(APK_VARIANTS)}),
             ('--out', {'required': False, 'default': '/tmp/tala-apk'}),
-            ('--projection', {'required': False, 'default': ''}),
+            ('--projection', {'required': False, 'default': ''}), '--expected-signer-apk',
             ('--evidence', {'required': False, 'default': '/var/lib/tala-release/receipts'}))
     places = (('--dest', {'required': False, 'default': '/var/www/tala-download'}),
               ('--retained', {'required': False, 'default': '/var/lib/tala-release/apk'}),
