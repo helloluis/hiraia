@@ -2150,3 +2150,15 @@ this ledger had no entry).
   not yet checked by hand on a real teacher's PC or Mac (warning flow, Save/print dialogs, links to the browser,
   opening exports in Office, accessibility), multigrade slides only with placeholders, a successful Materials rewrite
   not yet seen. Nothing published; no host or download change. The earlier five-account question stays separate.
+- **Desktop previews and homepage Download section approved — Luis, 29 Nov 2026 09:53 Manila (rq_vcfhuwyk, thread
+  ddb4d22d):** "Let's push them out as previews to tala.hiraia.org. let's rework the homepage to have a Download
+  section similar to the main Hiraia homepage with different available OS builds." The coordinator's note makes this
+  explicit approval to publish the exact reviewed Tala desktop 0.1.0 previews (production-check run 46142209678, source
+  `c8d99c048`; Windows x64 `a0e6922e…`, Mac Apple silicon `fb99be74…`, Mac Intel `04cdc7a0…`), to add the homepage
+  Download section, permanent hosting on the existing Tala host and the scoped release-pipeline integration, deployed
+  through the established pipeline (proposed tala-v1-demo.21; nothing was released after demo.20). **The publication
+  waiting_for_user gate is cleared; do not ask again for this scope.** Not covered: other pending fixes, account
+  cleanup (the five-account question stays separate), destructive repository operations, other services; no paid
+  signing or notarisation, no disabling of OS protections. Owners unchanged: release owner b11-dev:12af59a8, desktop
+  owner b11-002:648960f2 (notified over the bridge). The file-name case fix (`prose.ts` → `prose-text.ts`, already
+  part of the reviewed desktop branch) ships with it because the desktop build needs it on Windows and Mac.
