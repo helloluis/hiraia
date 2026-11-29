@@ -615,3 +615,30 @@ raw output, exact failed-report retention and focus observations; its transition
 follow-on has its own review. No Kotlin/runtime/reader rebuild is involved. The
 owner/coordinator retain execution of one new run after readiness, and whole-app
 acceptance stays open. Those changes are kept off this desktop product branch.
+
+### Offline-7 test setup failure and the next preview
+
+The owner tagged `f7434b722` as `tala-desktop-preview-offline-7`, run
+`46302984082`. Windows failed at `npm test`, before any native packaged check:
+the new actual-runtime vault case required `src/offline/generated/contracts.cjs`
+before `build-offline.cjs` had generated it. The other vault cases did not require
+those contracts. A previously built local tree hid this setup defect; it does not
+invalidate or establish any native presenter/resume result. The owner's final
+remaining-platform results are retained separately when received.
+
+The correction moves that same actual-runtime case, unchanged, into
+`test/postbuild/offline-runtime.test.cjs`. The native build entrypoint now requires
+it immediately after the real reader/contracts build and before writing build
+metadata or loading electron-builder. Missing contracts or a failed test abort
+packaging. No test is conditionally skipped or supplied with a substitute
+validator. The nine earlier vault cases remain in the pre-build suite and share
+the same synthetic OS-protector fixture with the moved case.
+
+Two executable entrypoint controls require this ordering and prove that a failed
+runtime test prevents packager loading and metadata writes. Handoff verification
+also starts with the whole generated directory absent, runs the pre-build suite,
+checks that contracts are still absent, builds the actual reader/contracts, then
+runs the moved test. This is local source/test evidence only. Workflow, package,
+locks, app runtime, shared Presenter and Android remain unchanged from f743.
+New native acceptance still requires the next reviewed preview; no new release
+or publication is claimed.

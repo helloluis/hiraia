@@ -18,6 +18,9 @@ const sourceCommit = git('rev-parse', 'HEAD');
 const proof = checkin.beginBuild(`build-${platform}-${arch}`, sourceCommit);
 // Bundle the local reader only after the full-source gate. No installer contains teaching PDFs/PPTX.
 execFileSync(process.execPath, [path.join(__dirname, 'build-offline.cjs')], {stdio:'inherit'});
+// This test loads the real generated contracts. Keep it mandatory after their
+// generation and before metadata writes or loading any native packager.
+execFileSync(process.execPath, ['--test', path.join(root, 'test/postbuild/offline-runtime.test.cjs')], {stdio:'inherit'});
 const dirty = false; // common verify rejects any tracked/untracked/hidden source
 const { build, Platform, Arch } = require('electron-builder');
 const config = require('../electron-builder.cjs');

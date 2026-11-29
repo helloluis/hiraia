@@ -2,25 +2,13 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
-const os=require('node:os');
 const path=require('node:path');
-const crypto=require('node:crypto');
 const {AccountVault}=require('../src/offline/vault.cjs');
 const {hash,OfflineStore}=require('../src/offline/store.cjs');
 const {MaterialDownloads}=require('../src/offline/downloads.cjs');
 const {sessionGate}=require('../src/offline/session-gate.cjs');
-const {createOfflineRuntime}=require('../src/offline/runtime.cjs');
+const {fixture}=require('./vault-fixture.cjs');
 const ALICE='00000000-0000-4000-8000-000000000001',BOB='00000000-0000-4000-8000-000000000002';
-async function fixture(t){
-  const root=await fs.mkdtemp(path.join(os.tmpdir(),'tala-vault-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
-  // A test OS protector, never shipped or confused with native Keychain/DPAPI evidence.
-  const key=crypto.randomBytes(32);let cookie=hash('synthetic-cookie-A');
-  const config={binding:async()=>cookie,protect:s=>{
-    const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv);
-    return Buffer.concat([iv,c.update(s),c.final(),c.getAuthTag()]);
-  },unprotect:b=>{const c=crypto.createDecipheriv('aes-256-gcm',key,b.subarray(0,12));c.setAuthTag(b.subarray(-16));return Buffer.concat([c.update(b.subarray(12,-16)),c.final()]).toString();}};
-  return {root,config,make:()=>new AccountVault(root,config),cookie:v=>{cookie=v;}};
-}
 test('native key boundary cold-restores only the matching session; switch/logout retain but lock old keys',async t=>{
   const f=await fixture(t),a=f.make();await a.restore();assert.equal(a.scope(),'public');
   assert.equal(await a.verify(async()=>({id:ALICE})),true);const key=await a.keyForScope(ALICE);
@@ -108,33 +96,6 @@ test('cancellation before verification starts and throwing storage callbacks rem
   assert.equal(await failed,false);await gate.wait();
   const hanging=gate.verify(()=>new Promise(()=>{}),()=>{throw new Error('unavailable store');});
   assert.equal(await hanging,false);await gate.wait();
-});
-test('actual runtime holds identity/progress across a delayed account verification and revokes on logout',async t=>{
-  const f=await fixture(t),origin='https://tala.hiraia.org',cookie='synthetic-session';
-  f.cookie(hash(origin+'\n__Host-tala_session\n'+cookie));
-  let response=async()=>({id:ALICE});const notices=[];
-  const electron={app:{getPath:()=>f.root},ipcMain:{handle:()=>{}},dialog:{},BrowserWindow:{},safeStorage:{
-    getSelectedStorageBackend:()=> 'test-os-protector',isAsyncEncryptionAvailable:async()=>true,
-    encryptStringAsync:f.config.protect,decryptStringAsync:async bytes=>({result:f.config.unprotect(bytes)}),
-  }};
-  const session={cookies:{get:async()=>[{name:'__Host-tala_session',value:cookie,httpOnly:true,secure:true}]},
-    protocol:{handle:()=>{}},fetch:async url=>{assert.equal(url,origin+'/api/v1/auth/me');return{ok:true,json:async()=>({user:await response()})};}};
-  const runtime=createOfflineRuntime({electron,origin,session,windows:new Set([{isDestroyed:()=>false,webContents:{getURL:()=>origin,send:()=>notices.push(Date.now())}}])});
-  await runtime.ready;assert.equal(await runtime.invoke('session',{event:'verified'}),true);
-  const vault=new AccountVault(path.join(f.root,'offline-keys'),f.config);await vault.restore();
-  const store=new OfflineStore(path.join(f.root,'offline-materials'),{keyForScope:s=>vault.keyForScope(s)});
-  const job={state:'failed',bytes:65536,totalBytes:100000,savedMaterials:0,totalMaterials:1,failed:[]};await store.json(ALICE,'jobs','last',job);
-  let release;response=()=>new Promise(r=>{release=r;});
-  const checking=runtime.invoke('session',{event:'verified'});
-  while(!release)await new Promise(r=>setImmediate(r));
-  let complete=false;const reading=runtime.invoke('progress').then(value=>{complete=true;return value;});
-  const identity=runtime.invoke('identity');await new Promise(r=>setImmediate(r));assert.equal(complete,false);
-  const noticesBefore=notices.length;release({id:ALICE});assert.equal(await checking,true);
-  assert.deepEqual(await identity,{account:true});assert.deepEqual(await reading,job);assert.ok(notices.length>noticesBefore);
-  release=null;const pending=runtime.invoke('session',{event:'verified'});
-  while(!release)await new Promise(r=>setImmediate(r));
-  await runtime.invoke('session',{event:'lock'});release({id:ALICE});assert.equal(await pending,false);
-  assert.deepEqual(await runtime.invoke('identity'),{account:false});assert.equal(await runtime.invoke('progress'),null);
 });
 test('logout during the initial disk lock prevents verification from starting under a newer epoch',async t=>{
   const f=await fixture(t),vault=f.make();let release,calls=0;
