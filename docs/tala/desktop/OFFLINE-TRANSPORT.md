@@ -22,7 +22,10 @@ route, not the existing pack routes, visibility or integrity rules.
   There is no compressed-offset resume or archive format.
 - Decoder input is bounded and fed with backpressure in 256-byte compressed
   pieces. Output cannot exceed the manifest size. Truncation, CRC errors, trailing
-  garbage and additional gzip members fail. Exact decoded size and SHA-256 are
+  garbage and additional nonempty output fail. An extra empty gzip member is
+  rejected by the tested Chromium/Electron Node 24 decoder but accepted by
+  Node 22 without changing decoded bytes; universal single-member rejection is
+  not a contract. Exact decoded size and SHA-256 are
   required before committing a saved material. Encrypted resumable staging is
   partial data, never a complete/saved material on the strength of transport alone.
 - A failed update leaves the last verified copy available. It does not overwrite

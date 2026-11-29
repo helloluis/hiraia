@@ -11,7 +11,21 @@ import {SavedFileCopy} from './ExportFile';
 import {registerOfflineRuntime} from './runtime-worker';
 import type {BatchPreview,LocalSummary} from './api';
 
-export function OfflineMaterials(){
+export function OfflineMaterials({nativeLocal=false}:{nativeLocal?:boolean}={}){
+  const [nativeRemote,setNativeRemote]=useState<boolean|null>(null),[failed,setFailed]=useState(false);
+  const o=useOfflineT();
+  useEffect(()=>{
+    const remote=Boolean(window.talaOffline)&&!nativeLocal;
+    setNativeRemote(remote);
+    if(remote)void window.talaOffline!.openLibrary().catch(()=>setFailed(true));
+  },[nativeLocal]);
+  // A hosted page never renders saved native bytes. This route remains the
+  // browser's offline entry, while Electron hands it to its isolated window.
+  if(nativeRemote===null)return null;
+  if(nativeRemote)return <main className="p-4"><button className="min-h-touch rounded border px-4" onClick={()=>void window.talaOffline!.openLibrary().catch(()=>setFailed(true))}>{o('offline.savedLibrary')}</button>{failed&&<p role="alert">{o('offline.storageUnavailable')}</p>}</main>;
+  return <LocalMaterials/>;
+}
+function LocalMaterials(){
   const {t}=useT(),o=useOfflineT(),{client,status,epoch,accountEpoch,error,setError}=useOfflineClient();
   const [indexes,setIndexes]=useState<PackIndex[]>([]),[summary,setSummary]=useState<LocalSummary|null>(null),[preview,setPreview]=useState<BatchPreview|null>(null);
   const [grade,setGrade]=useState(''),[term,setTerm]=useState(''),[subject,setSubject]=useState(''),[language,setLanguage]=useState('');

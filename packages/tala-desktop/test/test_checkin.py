@@ -223,6 +223,7 @@ class DesktopGateTests(unittest.TestCase):
             publisher.guarded_operation(self.root, args)
         self.assertFalse(args.root.exists())
 
+    @unittest.skipUnless(os.name == 'posix', 'Publisher runs on the Linux host and requires POSIX atomic-file modes')
     def test_promotion_receipt_binds_existing_readback_without_duplicate_http(self):
         source = self.candidate()
         staged = publisher.stage(source, self.base / 'public')

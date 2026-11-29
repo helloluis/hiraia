@@ -33,4 +33,4 @@ export interface OfflineClient {
   invoke<K extends keyof OfflineActions>(action:K,input:OfflineActions[K]['input']):Promise<OfflineActions[K]['output']>;
   subscribe(fn:(status:BatchStatus|null)=>void):()=>void;
 }
-declare global { interface Window { talaOffline?: OfflineClient & { exportFile(id:string):Promise<boolean>; openLibrary():Promise<void>; openOnline():Promise<void> }; } }
+declare global { interface Window { talaOffline?: OfflineClient & { exportFile(id:string):Promise<boolean>; openLibrary(id?:string):Promise<void>; openOnline():Promise<void> }; } }

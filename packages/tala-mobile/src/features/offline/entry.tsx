@@ -7,5 +7,5 @@ import {androidClient} from './bridge-client';
 const style=document.createElement('style');style.textContent=themeCss();document.head.append(style);
 void androidClient().then(({client,language})=>{
   window.talaOffline=client;
-  createRoot(document.getElementById('app')!).render(<LangProvider initial={language}><OfflineMaterials/></LangProvider>);
+  createRoot(document.getElementById('app')!).render(<LangProvider initial={language}><OfflineMaterials nativeLocal/></LangProvider>);
 }).catch(()=>{document.getElementById('app')!.textContent=offlineFil['offline.storageUnavailable'];});

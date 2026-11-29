@@ -1,6 +1,9 @@
 'use strict';
 const {MaterialError}=require('./errors.cjs');
 const GZIP_MAX=4*1024*1024;
+// Identity is the exact decoded length plus the store's SHA-256 check. Standard
+// decoders differ on empty concatenated members (Node 22 accepts, Chromium and
+// Electron's Node 24 reject); no universal single-member claim is made.
 function gzipAvailable(asset,offset=0){
   return offset===0&&asset.type==='application/json'&&asset.bytes>=1024&&asset.bytes<=GZIP_MAX&&
     typeof DecompressionStream==='function'&&typeof ReadableStream==='function';

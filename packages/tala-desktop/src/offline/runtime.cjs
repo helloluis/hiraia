@@ -9,6 +9,8 @@ const PACK=/^(sci26|math26)-g(3|4|5|6|7|8|9|10)-t[1-3]-w\d{2}$/;
 const KINDS=['plans','guide','slides','exercises','solutions','diagrams','templates'];
 const LOCAL='tala-offline://app/';
 const localUrl=value=>{try{const u=new URL(value);return u.protocol==='tala-offline:'&&u.hostname==='app'&&!u.port&&!u.username&&!u.password;}catch{return false;}};
+const REMOTE_ACTIONS=new Set(['identity','catalogue','prepare','prepareFile','start','pause','resume','progress','saved','inspect','session']);
+const senderCanInvoke=(url,origin,action)=>localUrl(url)||policy.internal(url,origin)&&REMOTE_ACTIONS.has(action);
 const id=value=>{if(typeof value!=='string'||!/^pack:(sci26|math26)-g(3|4|5|6|7|8|9|10)-t[1-3]-w\d{2}:(en|fil):(plan|guide|slides|file:(plans|guide|slides|exercises|solutions|diagrams|templates))$/.test(value))throw new MaterialError('invalid_selection');return value;};
 function validate(action,input){
   if(input!==undefined&&JSON.stringify(input).length>65536)throw new MaterialError('invalid_selection');
@@ -110,8 +112,12 @@ function createOfflineRuntime({electron,origin,session,windows,openLibrary,openO
   };
   const windowsHas=wc=>[...windows].some(w=>!w.isDestroyed()&&w.webContents===wc);
   const wrap=fn=>async(event,...args)=>{try{sender(event);return{ok:true,value:await fn(event,...args)};}catch(e){return{ok:false,code:e instanceof MaterialError?e.code:'storage_unavailable'};}};
-  ipcMain.handle('tala-offline:invoke',wrap((_e,action,input)=>invoke(action,input)));
+  ipcMain.handle('tala-offline:invoke',wrap((event,action,input)=>{
+    if(!senderCanInvoke(event.senderFrame.url,origin,action))throw new MaterialError('access_denied');
+    return invoke(action,input);
+  }));
   ipcMain.handle('tala-offline:export',wrap(async(event,materialId)=>{
+    if(!localUrl(event.senderFrame.url))throw new MaterialError('access_denied');
     id(materialId);await ready;const scope=vault.scope(),m=(await store.inspect(scope,materialId)).saved;
     if(!m||m.kind!=='file'||!/^.+\.(pdf|pptx)$/.test(m.title)||policy.filename(m.title)!==m.title)throw new MaterialError('invalid_selection');
     const bytes=await store.read(scope,m.id,m.document),owner=BrowserWindow.fromWebContents(event.sender);
@@ -122,7 +128,12 @@ function createOfflineRuntime({electron,origin,session,windows,openLibrary,openO
     catch(e){if(e.code==='EEXIST')throw new MaterialError('existing_file');if(e.code==='ENOSPC')throw new MaterialError('storage_full');throw e;}
     finally{await handle?.close();}
   }));
-  ipcMain.handle('tala-offline:library',wrap(async()=>{openLibrary();return null;}));
+  ipcMain.handle('tala-offline:library',wrap(async(_event,materialId)=>{
+    if(materialId!==undefined){id(materialId);if(materialId.split(':').length!==4)throw new MaterialError('invalid_selection');}
+    // A remote page may request that the local window opens a validated saved
+    // material, but receives no content or local-window capability in return.
+    openLibrary(materialId);return null;
+  }));
   ipcMain.handle('tala-offline:online',wrap(async()=>{openOnline();return null;}));
   const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   session.protocol.handle('tala-offline',async request=>{
@@ -136,4 +147,4 @@ function createOfflineRuntime({electron,origin,session,windows,openLibrary,openO
   });
   return{ready,lock:()=>vault.lock(),invoke,localUrl};
 }
-module.exports={createOfflineRuntime,validate,localUrl,LOCAL};
+module.exports={createOfflineRuntime,validate,localUrl,senderCanInvoke,LOCAL};

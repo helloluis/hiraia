@@ -1,0 +1,618 @@
+{
+  "schema": 1,
+  "sourceState": "working-tree on 668f0920d; exact file digests below, before review commit",
+  "baseCommit": "668f0920d0e6db1b6446f3684e81ca900f827f3b",
+  "limits": [
+    "Candidate only; no publication",
+    "Native offline verification pending",
+    "Routing Chromium probe uses simulated IPC; Linux Electron probe checks main evaluation only",
+    "Private original-sample artifacts remain outside Git"
+  ],
+  "files": {
+    "packages/tala-desktop/scripts/build-offline.cjs": {
+      "bytes": 4928,
+      "sha256": "eac4e74c37f892e2713498748683465b6de07978d581fcf9603aec8abb2f7028"
+    },
+    "packages/tala-desktop/src/main.cjs": {
+      "bytes": 9779,
+      "sha256": "eb319de121761014bd4495d54aca6e6b18abb32a03090548faa5b942a0856c85"
+    },
+    "packages/tala-desktop/src/offline/entry.tsx": {
+      "bytes": 1526,
+      "sha256": "42213221885daa7f4cb871e9785d45703b9f78fe1b464072222762af934d953c"
+    },
+    "packages/tala-desktop/src/offline/preload.cjs": {
+      "bytes": 1328,
+      "sha256": "8be2bdf70aabbc7d7060b8e870af12c79b3b95735d348649e3383e59cdf39670"
+    },
+    "packages/tala-desktop/src/offline/runtime.cjs": {
+      "bytes": 13190,
+      "sha256": "f98ff28e2cbea2172479476655ea9308d93570a1911a207af7530b2b7a50fcde"
+    },
+    "packages/tala-desktop/test/offline-native.cjs": {
+      "bytes": 22562,
+      "sha256": "c123da91781a9689459fb4a100992690e2bf8ee2ef0ab356c60fe2d072927abf"
+    },
+    "packages/tala-desktop/test/offline-policy.test.cjs": {
+      "bytes": 6047,
+      "sha256": "cd36afc2c4ac372d04d9a7855afdb7c9a0c4050c8749e810ffa406ead7a6f5c5"
+    },
+    "packages/tala-desktop/test/offline-transfer.test.cjs": {
+      "bytes": 2680,
+      "sha256": "4b94fdfd6edcd955d27830f6ad162258f3ecad82689febda4de01847efc95ae8"
+    },
+    "packages/tala-desktop/test/test_checkin.py": {
+      "bytes": 16035,
+      "sha256": "4b71b7235ace3292f7bc5db5bf39fdea9bdefee73924d8da9054327b48253c11"
+    },
+    "packages/tala-desktop/test/test_stage_release.py": {
+      "bytes": 13550,
+      "sha256": "8f834f1ec5c8028336a193dc28c1202a10de9716a67ca623f66bf0f0d2606450"
+    },
+    "packages/tala-mobile/src/features/offline/entry.tsx": {
+      "bytes": 800,
+      "sha256": "9d5d92000f44c7343fb0c93ee36c81543ccd08ea1bb58bfe028b222d8bee7189"
+    },
+    "packages/tala-server/src/modules/packs/offline.test.ts": {
+      "bytes": 10788,
+      "sha256": "0785052790dadfe9ff93ab23de5b034de155e9d93c8132fef0d360b68d391f5e"
+    },
+    "packages/tala-server/src/modules/packs/offline.ts": {
+      "bytes": 9108,
+      "sha256": "d60eeb21ed5b1b77eda2e0308b002fcf5f91fde81736964d5b2ff1895259286b"
+    },
+    "packages/tala-web/src/features/offline/OfflineMaterials.tsx": {
+      "bytes": 12191,
+      "sha256": "bf56764b04cc7533bcc7f924da2232edbb70a3cbdaa740e2d7cb858fc08c4b74"
+    },
+    "packages/tala-web/src/features/offline/PackLocalMaterials.tsx": {
+      "bytes": 4318,
+      "sha256": "72d88c99372dcdfe6d388d4a5d5b42116045cd0f201fdc863fd8618a5d21be58"
+    },
+    "packages/tala-web/src/features/offline/api.ts": {
+      "bytes": 2217,
+      "sha256": "930f8d9bc80252074d5e822f3aa06f1c89bcd20a86027178bd1b01f157a8d56d"
+    },
+    "packages/tala-web/src/features/offline/shared/transfer.cjs": {
+      "bytes": 2129,
+      "sha256": "4f5ded6ff33cbfa7bc6b308d10b351a0f8571cec6e5e89ebbb8b6fdabc680cf6"
+    },
+    "packages/tala-desktop/test/offline-entry-browser.cjs": {
+      "bytes": 3801,
+      "sha256": "158d1570de9554467a642c8953fe8a5e0b40bbd55bb0de4ec800c5d4859dc2f1"
+    }
+  },
+  "tests": {
+    "desktop-tests": {
+      "name": "desktop-tests",
+      "argv": [
+        "npm",
+        "test"
+      ],
+      "cwd": "/home/debian/code/tala-wt/desktop-offline/packages/tala-desktop",
+      "exit": 0,
+      "seconds": 2.49,
+      "logBytes": 5435,
+      "logSha256": "f7354e45f57f786c38c9ae5a100472ac2d7d69cc46c0fec5e6ed09b622b86d00"
+    },
+    "packs-tests": {
+      "name": "packs-tests",
+      "argv": [
+        "/home/debian/code/tala-wt/desktop-offline/node_modules/.bin/tsx",
+        "--test",
+        "src/modules/packs/packs.test.ts",
+        "src/modules/packs/math.test.ts",
+        "src/modules/packs/offline.test.ts",
+        "src/modules/packs/offline-routes.test.ts"
+      ],
+      "cwd": "/home/debian/code/tala-wt/desktop-offline/packages/tala-server",
+      "exit": 0,
+      "seconds": 2.49,
+      "logBytes": 2143,
+      "logSha256": "2f08c30bbaa217c76e9f0f4fdc541dfc230367444e6cafdbcab81badbed5f3ed"
+    },
+    "web-tests": {
+      "name": "web-tests",
+      "argv": [
+        "npm",
+        "test"
+      ],
+      "cwd": "/home/debian/code/tala-wt/desktop-offline/packages/tala-web",
+      "exit": 0,
+      "seconds": 2.74,
+      "logBytes": 19647,
+      "logSha256": "b0d1b8a1021518741f887ae39e5a22b85d7df9876c03cff6d2c88253395db7c2"
+    },
+    "web-build": {
+      "name": "web-build",
+      "argv": [
+        "npm",
+        "run",
+        "build"
+      ],
+      "cwd": "/home/debian/code/tala-wt/desktop-offline/packages/tala-web",
+      "exit": 0,
+      "seconds": 27.28,
+      "logBytes": 3131,
+      "logSha256": "326f31128560da7a06fdca77d5abb66fe656fd43531e5a3aeecf12a5a5c81df9"
+    }
+  },
+  "python": {
+    "tests": 19,
+    "passed": 19,
+    "log": {
+      "bytes": 118,
+      "sha256": "41c68c40dc46e34bcfac9bdceff4fdbd6abad12e20ad873a12f99fdbbd427f0d"
+    }
+  },
+  "mainEvaluation": {
+    "kind": "actual unpackaged Linux Electron main evaluation; no account/storage/native installer claim",
+    "network": "all DNS denied before launch; no proxy",
+    "electron": "45.5.0",
+    "node": "24.22.3",
+    "requireGlobal": "undefined",
+    "version": "0.2.0",
+    "readSyncAndAsyncMatch": true
+  },
+  "routingProbe": {
+    "kind": "Chromium component routing with simulated IPC; not native storage",
+    "passed": 3,
+    "checks": [
+      "initial saved id",
+      "same-document id switch",
+      "invalid id returns local library"
+    ],
+    "opened": [
+      "pack:sci26-g5-t2-w10:en:plan",
+      "pack:math26-g5-t2-w10:en:guide"
+    ],
+    "apiRequests": 0
+  },
+  "gzip": {
+    "node22": "22.22.0: empty member accepted with exact decoded bytes, 3/3",
+    "node24": "24.21.0: empty member rejected, 3/3",
+    "electronNode": "24.22.3: empty member rejected, 3/3",
+    "electronLog": {
+      "bytes": 502,
+      "sha256": "dbccb6c05bc6ed0902e8bd01a6ebaf66eb1e1bda4cc61dc5aef15cc29900d946"
+    }
+  },
+  "syntheticBrowser": {
+    "kind": "actual Chromium browser; local server; SYNTHETIC test fixtures only",
+    "platform": "linux",
+    "results": [
+      {
+        "name": "fail-closed local health, zero-user database and production-host negative control",
+        "status": "passed"
+      },
+      {
+        "name": "actual local synthetic registration",
+        "status": "passed"
+      },
+      {
+        "name": "science: cover labels this edition online-only before its first save",
+        "status": "passed"
+      },
+      {
+        "name": "science: first activation saves and opens synthetic fixture material",
+        "status": "passed"
+      },
+      {
+        "name": "science: separate original PDF and PPTX saves and exports",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics: cover labels this edition online-only before its first save",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics: first activation saves and opens synthetic fixture material",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics: separate original PDF and PPTX saves and exports",
+        "status": "passed"
+      },
+      {
+        "name": "public runtime cache contains no API, account response or material file",
+        "status": "passed"
+      },
+      {
+        "name": "Settings totals reconcile with independently decrypted, hash-verified files; shared files fetched once",
+        "status": "passed"
+      },
+      {
+        "name": "English/Filipino offline Settings fit phone, foldable and desktop viewports with labelled touch controls",
+        "status": "passed"
+      },
+      {
+        "name": "cold browser restart with networking disabled BEFORE offline entry",
+        "status": "passed"
+      },
+      {
+        "name": "science plan: cold offline read",
+        "status": "passed"
+      },
+      {
+        "name": "science guide: cold offline read",
+        "status": "passed"
+      },
+      {
+        "name": "science slides: cold offline read and presentation",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics plan: cold offline read",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics guide: cold offline read",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics slides: cold offline read and presentation",
+        "status": "passed"
+      },
+      {
+        "name": "logout and account switch hide every old plan, guide, slide and export",
+        "status": "passed"
+      },
+      {
+        "name": "interrupted shared material dependency remains partial and survives restart",
+        "status": "passed"
+      },
+      {
+        "name": "Grade and Term intersection selects exact editions; a failed batch keeps successful materials",
+        "status": "passed"
+      },
+      {
+        "name": "returning to the original account restores its retained copies without downloading them",
+        "status": "passed"
+      },
+      {
+        "name": "synthetic source update keeps all three old readers until a checked replacement succeeds",
+        "status": "passed"
+      },
+      {
+        "name": "explicit per-material removal changes only this device and preserves separately saved exports",
+        "status": "passed"
+      },
+      {
+        "name": "simulated storage-full estimate and IndexedDB quota error preserve old copies in the real browser UI",
+        "status": "passed"
+      },
+      {
+        "name": "actual worker upgrade failure preserves last good runtime; kill switch clears runtime only",
+        "status": "passed"
+      },
+      {
+        "name": "unavailable browser storage is labelled without a blank reader page",
+        "status": "passed"
+      },
+      {
+        "name": "all actual Chromium TCP connections are loopback only",
+        "status": "passed"
+      }
+    ],
+    "isolation": {
+      "healthNonce": true,
+      "zeroUsersBeforeRegistration": true,
+      "productionHostDeniedStatus": 403,
+      "tcpAttempts": 35,
+      "nonLoopbackConnections": 0,
+      "fixtureRequests": 517
+    },
+    "teardown": "completed",
+    "storageAudit": {
+      "materials": 12,
+      "files": 12,
+      "logicalBytes": 261354,
+      "complete": 2,
+      "hashes": [
+        "15875122f6ef542a397e634a30a0dc825b68d3dce0430e8ca5ac3a44c5517f2c",
+        "866fc63837b0eefe7a61e7d92f38eab01e96d21d6c5600279351ae88f09accbc",
+        "a0094282a24eada49f64b4f4d592f48ad237becb7c05ce126316b7b2fdafd48a",
+        "129964758403f3a783e684218dac8565feeed3146d85908ae529c59271af9f0c",
+        "5bc70f1d2b9ab7d337fe44d8030d4d47d014ba9d1c3ca996d40b53c2eb6ec99e",
+        "67a4545fce15d6306af77c4dd20ab6ce8e1e3823a7c065b9b74bb94b4ffe819a",
+        "81fca3313ff56b1846bd258e1dac49a0fa817f2ec2a6dc2fc0f371f58c2b0d07",
+        "a00c5e33459642754287bc506488518515d420bc86aa93d856ca692d075ed74c",
+        "bf3dd41c4f65d33138cc8bd1c45a62fe0108c4eb370494e1979296fea3eab144",
+        "c15445eacd39c43ad4d852c76df25ddd2b290f2e23b1895fb00401623fa4adc6",
+        "ce173132ce695b30fcaef1f225aff52b0663dabacd0fe914504c37bf221fd2a1",
+        "104dc6bc19df9bf1917a2a693f8f8c096d091542926d6ccaf664a98522d7c7aa"
+      ]
+    },
+    "cold": {
+      "networkDisabledBeforeNavigate": true,
+      "newFixtureRequests": 0
+    }
+  },
+  "failedAttempts": [
+    {
+      "kind": "offline-1",
+      "run": "46281326602",
+      "source": "a95c438e2",
+      "failure": "local annotated tag overwritten by checkout; no builds; complete-set skipped"
+    },
+    {
+      "kind": "offline-2",
+      "run": "46282221860",
+      "source": "668f0920d",
+      "failure": "tag review passed; Windows POSIX-only publisher fixtures; Mac harness require not defined; no offline native proof; complete-set skipped"
+    },
+    {
+      "kind": "standalone routing probe 1 and diagnostic 2",
+      "failure": "unused Next CommonJS code evaluated process before mounting; fixed and routing probe passed"
+    }
+  ],
+  "unchanged": {
+    "pnpm-lock.yaml": {
+      "bytes": 708223,
+      "sha256": "561eb926163ec08bcd719ec14cd98c01d6be5caaa890d3293022fd1dcb92ff45"
+    },
+    "deploy/checkin_gate.py": {
+      "bytes": 11713,
+      "sha256": "eddf0a48f15dc02507e1a6d7a1d914f5d0b0bdd0321db0ca991b017c7ebda285"
+    },
+    "deploy/test_checkin_gate.py": {
+      "bytes": 5710,
+      "sha256": "7b26a966c8bb17aa480b5ff8571888f4759a3f3e1d9d447e4a4ad148e4d54cff"
+    },
+    "packages/tala-web/src/i18n/parts/offline.fil.ts": {
+      "bytes": 4894,
+      "sha256": "f3f4178873de2289b475bb1837c9fe998cf1f6d802072e9a449dce25c156d676"
+    }
+  },
+  "privatePublishedBrowser": {
+    "kind": "actual Chromium browser; local server; published sample copies",
+    "platform": "linux",
+    "results": [
+      {
+        "name": "fail-closed local health, zero-user database and production-host negative control",
+        "status": "passed"
+      },
+      {
+        "name": "actual local synthetic registration",
+        "status": "passed"
+      },
+      {
+        "name": "science: cover labels this edition online-only before its first save",
+        "status": "passed"
+      },
+      {
+        "name": "science: first activation saves and opens published sample material",
+        "status": "passed"
+      },
+      {
+        "name": "science: separate original PDF and PPTX saves and exports",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics: cover labels this edition online-only before its first save",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics: first activation saves and opens published sample material",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics: separate original PDF and PPTX saves and exports",
+        "status": "passed"
+      },
+      {
+        "name": "public runtime cache contains no API, account response or material file",
+        "status": "passed"
+      },
+      {
+        "name": "Settings totals reconcile with independently decrypted, hash-verified files; shared files fetched once",
+        "status": "passed"
+      },
+      {
+        "name": "English/Filipino offline Settings fit phone, foldable and desktop viewports with labelled touch controls",
+        "status": "passed"
+      },
+      {
+        "name": "cold browser restart with networking disabled BEFORE offline entry",
+        "status": "passed"
+      },
+      {
+        "name": "science plan: cold offline read",
+        "status": "passed"
+      },
+      {
+        "name": "science guide: cold offline read",
+        "status": "passed"
+      },
+      {
+        "name": "science slides: cold offline read and presentation",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics plan: cold offline read",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics guide: cold offline read",
+        "status": "passed"
+      },
+      {
+        "name": "mathematics slides: cold offline read and presentation",
+        "status": "passed"
+      },
+      {
+        "name": "logout and account switch hide every old plan, guide, slide and export",
+        "status": "passed"
+      },
+      {
+        "name": "interrupted shared material dependency remains partial and survives restart",
+        "status": "passed"
+      },
+      {
+        "name": "Grade and Term intersection selects exact editions; a failed batch keeps successful materials",
+        "status": "passed"
+      },
+      {
+        "name": "returning to the original account restores its retained copies without downloading them",
+        "status": "passed"
+      },
+      {
+        "name": "explicit per-material removal changes only this device and preserves separately saved exports",
+        "status": "passed"
+      },
+      {
+        "name": "simulated storage-full estimate and IndexedDB quota error preserve old copies in the real browser UI",
+        "status": "passed"
+      },
+      {
+        "name": "actual worker upgrade failure preserves last good runtime; kill switch clears runtime only",
+        "status": "passed"
+      },
+      {
+        "name": "unavailable browser storage is labelled without a blank reader page",
+        "status": "passed"
+      },
+      {
+        "name": "all actual Chromium TCP connections are loopback only",
+        "status": "passed"
+      }
+    ],
+    "isolation": {
+      "healthNonce": true,
+      "zeroUsersBeforeRegistration": true,
+      "productionHostDeniedStatus": 403,
+      "tcpAttempts": 31,
+      "nonLoopbackConnections": 0,
+      "fixtureRequests": 599
+    },
+    "teardown": "completed",
+    "storageAudit": {
+      "materials": 12,
+      "files": 60,
+      "logicalBytes": 8314958,
+      "complete": 2,
+      "hashes": [
+        "d84559520c1c31ee73227e9e591ef1fc154d81178ed623ab89b893fa4bb84515",
+        "1b761f88bfc24d36a3bc1224b70e438d7644549d7c23c7f6933e8f59fac7f3bd",
+        "47da0c5280e31900fb044f8256ae3d67c2f40e05b0646844f644140fd56d5efa",
+        "04cd92a50de1696b04aa984d1ca714454a9c4dc95a35818aa84cb2207281eb5b",
+        "14ba1ffc38b401cc376c931693d352e6992940671af105402decc3d2671b098a",
+        "16d1e160df66d62e31e018e5cdfc9725379fe2ed943ffc1beac5507be9ff0f72",
+        "19ce64bdc00cb0481092555c214c1a1dfdb1ecca9693c922a5ce586f5f3a5ee4",
+        "1c1776787482e775b2010bdcf24f1436525c778ec51f9c2d3937f14de898f32b",
+        "1ca066bfd88c31e40df79a57e6cf48a5dc2399b3799119d5fd5fedd6a0bcb6f5",
+        "28ababed3bd61286d432fbdc1292c4bcaec90069df64525e801ee8aefd989704",
+        "3292776a4809ac09ad3b3ae118e91830d02e14e164cff522507ed21dff6aa985",
+        "331858268a25b0288385b2ea01159768808a3310fdd259a296f3c42d8f9c5777",
+        "3f06823809ef504274956beda9237df7a0dfb79a2f7a8b3990afb50a36f87839",
+        "45f4de0ea5fd6a9ca91e7c16e65208f1596d74384a1e2a7703ea11d3f50eaf16",
+        "48b140f25a69b6d752357fea199d023b7633a1d22c1dad87c76359874f8b3077",
+        "4b13b1e30175d3feef8e94e6c314b0be1d2b8441b2a5a5b290ec9abc5858f0fb",
+        "4d45c7f1c13c6d75e3c83cf08804c06b3ec6a13ae4d933456d43ae64482b11ce",
+        "5513155657a19feb42f5eaa30b8b6b9bc1ef6417093405fbf23249bfcc54d256",
+        "5adf02e561077506ff2ce93518a9a1dc54286a8067c127dc280d49bf656a8183",
+        "5e477bcbf5c1539c04506676186c4903467679c5e6705a3b99bad0445cb114c1",
+        "61e14ae38ceb8b5536784a8ac4ce073a3822818bace27f8c8df507f9416dd407",
+        "631451a0b44aaf625059ef4606693d99818c4b58514c52b071fbc8ea851139b2",
+        "6581ef72dc98ec4c489430642f44d5c292df6b6eb345bc94db3a863ffc262b8c",
+        "67a4545fce15d6306af77c4dd20ab6ce8e1e3823a7c065b9b74bb94b4ffe819a",
+        "71ad4be5ca3b67140c2b94847687963744a1e9fc5fcc640768ea9ab21a54f9a9",
+        "722f21757967da959740db63eb81b507f38bc899f3a2f9403d9592d7d469e209",
+        "77b81818e4ac5dd004ff2dd4677b46de77bf83bcd424dd61922c85ca4c3ca5a0",
+        "7a6fba2e62a30d73d2799e604781dbdfb844d31f02ff37f2b172900d18bd7d76",
+        "7d1648e21bd24bc8f1803721a88fcd8b79e835078133c8aa21b71888abe0de93",
+        "85c1873acb093e9e9d9373496a80d4103ddfd910fdb2f2f3e8f0180a0879914d",
+        "898c2ecec48a1da281bb6ae4e58e7f891dca100d234f9256a831225a66fdfaad",
+        "8a130977b5590ac933388189f0b32c9a5d6f942c3ef41b17f93301817b0af3fd",
+        "8bfe7f82ff69d4bc76f92332b56f179160090c8aba17a04b88d4a02c6e129aa6",
+        "91ac57744a6cc1f6449e46c35405c2151971e9ac6dfb09e829b1e24e322b3cd5",
+        "930c9c598821663bf4404df900b5f54bc7e65b9f368a9a06c8d099c3ec7c7c2d",
+        "9a3830dbeb8dc5a72575f9ce13ccd1db9d631fde1a4779fdecc19929bd9fb554",
+        "a00c5e33459642754287bc506488518515d420bc86aa93d856ca692d075ed74c",
+        "ad8e935313c01545c18885b02c6fe4549e29aa96f13d40fedde1ca74f6cc56ac",
+        "b85ff551914d6c52bb9e7a5339fd99e7e7dc65280350b9d0f786f7d2589491b5",
+        "bcb40932b2be1cbd083d75d6de8e8d2cd40fa7a74ad1e15396022b015b46a5b3",
+        "c15445eacd39c43ad4d852c76df25ddd2b290f2e23b1895fb00401623fa4adc6",
+        "c6b922bc39e3be1d6489183cbf5f6a2db889026b9fdb0d81148ada697a533ddd",
+        "cba35962dd8cf5c914176c4b76fa4783c3ef632a285545fc194bc4a0fa051496",
+        "ce173132ce695b30fcaef1f225aff52b0663dabacd0fe914504c37bf221fd2a1",
+        "d4a4689c88d65d8eef200f2384ea79f8788952e0e021a0d811afc4e35ff432a8",
+        "d5b1606f625f948375467607f3f55d368909c5dd72331c39a9443a7c41d2a8ce",
+        "dbafe5678b25732530f4cf3a319e18a3599fcdb8f1e7f2e2a323d29eb71e2ce2",
+        "e4436cbbc1563ca9b038bea4c8c860f651c8e323ecb1b7003346d484dd9f567a",
+        "e984701319bb8f090a7084449bce90834e8bc895451a4bb07117729dc3aab562",
+        "f01236188b8f02b1d76820b568365dc0e5efc478a04105165a16c154c1ceb17d",
+        "4355838815304a9899496d9e98bcd5828d3e2e76f5befd04b1c321affbc4c287",
+        "2e71dfa6ba87bbb001b604e2f923dba3f7bde179ab067302bd31de8775c7bedf",
+        "1237ebdad9ed7abf7dfe105b2c2d3d16dec52fdef87b1deaa012258bbe3603d5",
+        "40ab14609365f5e0dbb5b9009fb7f012c9498da231c615a95c94f88465328111",
+        "4893f88c129683feccf698ef321c3ff6ca6f0570b4b255805951acfeb3e5e93b",
+        "60fc15805fd5a644d0a305f40ab24ab70e3c14b0fc2e6c4ef15b0b8fca6897bf",
+        "778505e69d1b78e834e49ab610700b28a2a6ad574ab8f0ed15308ffd9cd6af65",
+        "c20f15b5192e8da9cb977a75a17c60141779e575ab81d9721e389fdb2e13319d",
+        "c928247db0ae29ace892fc5734e223b1919a9d808a204cc6af926a2a005f7bd1",
+        "e94c9eed215b55eaadd03d538808e5e591e82a4f64246f26339f824a608c3ff6"
+      ]
+    },
+    "cold": {
+      "networkDisabledBeforeNavigate": true,
+      "newFixtureRequests": 0
+    },
+    "readerCoverage": [
+      {
+        "pack": "sci26-g5-t2-w10",
+        "kind": "plan",
+        "days": 5,
+        "paragraphs": 0,
+        "slides": 0,
+        "notes": 0,
+        "decodedImages": 0
+      },
+      {
+        "pack": "sci26-g5-t2-w10",
+        "kind": "guide",
+        "days": 0,
+        "paragraphs": 12,
+        "slides": 0,
+        "notes": 0,
+        "decodedImages": 0
+      },
+      {
+        "pack": "sci26-g5-t2-w10",
+        "kind": "slides",
+        "days": 0,
+        "paragraphs": 0,
+        "slides": 56,
+        "notes": 1,
+        "decodedImages": 11
+      },
+      {
+        "pack": "math26-g5-t2-w10",
+        "kind": "plan",
+        "days": 5,
+        "paragraphs": 0,
+        "slides": 0,
+        "notes": 0,
+        "decodedImages": 0
+      },
+      {
+        "pack": "math26-g5-t2-w10",
+        "kind": "guide",
+        "days": 0,
+        "paragraphs": 4,
+        "slides": 0,
+        "notes": 0,
+        "decodedImages": 0
+      },
+      {
+        "pack": "math26-g5-t2-w10",
+        "kind": "slides",
+        "days": 0,
+        "paragraphs": 0,
+        "slides": 42,
+        "notes": 1,
+        "decodedImages": 42
+      }
+    ]
+  }
+}

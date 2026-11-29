@@ -208,7 +208,10 @@ The exact authorized gzip query delta `bac88ac7d2c732333356672b941c1af2cffa3d3c1
 is locally applied (owner bridge 644b24a5). Route checks cover unknown encoding and
 nonzero gzip offset 400; signed-out draft 404; application/gzip, no Content-Encoding,
 private cache; original decoded hashes. Decoder checks reject over-size, truncated,
-CRC, trailing, extra-member and empty-member streams. Browser benchmark and whole-pack
+CRC, trailing and extra nonempty streams. The measured Chromium decoder also
+rejects an empty extra member; Node 22 permits that without changing the decoded
+bytes. Exact size plus SHA-256, not a universal single-member claim, is the
+cross-runtime integrity contract. Browser benchmark and whole-pack
 comparison are measurement evidence, not Android memory evidence. See OFFLINE-TRANSPORT.
 
 Current Android source adds a local Expo module, fixed-origin WebView, native Keystore
@@ -319,3 +322,62 @@ candidate.
   approval is requested. Electron 45.5.0 was measured locally with Node 24.22.3,
   Chromium 156.0.8078.109; Node 22 source checks must not claim the same decoder
   rejection behavior without a separate test.
+
+### Review follow-up and offline-2, 30 November Manila
+
+- The owner accepted `668f0920d` and tagged `tala-desktop-preview-offline-2`
+  (annotation `9057b1012ac547e3f7ed91d4dfb07a6f74679da3`). Run `46282221860`
+  ended at 16:21:21 UTC on 29 November. All three tag-review steps passed.
+  Windows then failed three POSIX publisher fixtures (`os.fchmod` absent).
+  Both Macs reached the offline harness but failed its metadata read because
+  Playwright's main-process evaluation has no global `require`. Complete-set
+  was skipped. No native offline result or distributed artifact is claimed.
+- The three publisher cases are now explicitly POSIX-only, matching the Linux
+  publishing host; all still pass on this Linux checkout. The publisher, modes,
+  compare-and-swap and integrity rules are unchanged. Other source gate and
+  refusal tests still run on Windows. All 19 desktop Python tests pass locally.
+- The offline harness uses `process.getBuiltinModule` for the three privileged
+  test-driver filesystem accesses. An actual unpackaged Linux Electron 45.5.0
+  probe measured Node 24.22.3, `typeof require === 'undefined'`, and matching
+  synchronous/asynchronous reads, with all DNS denied before launch. This is
+  main-evaluation evidence only, not native encrypted-storage or installer QA.
+- F2: hosted-frame operations are restricted in the sandboxed preload and again
+  in main IPC. Saved-content read/open/remove/persist/export are local-only.
+  Online save opens a validated material id in the separate local window and
+  returns no saved bytes. Hosted `/offline/` hands off; the Android WebView keeps
+  its explicit local entry. Raw IPC, subframe and preload controls pass.
+- F3: a bounded server inventory memo (8 entries, 64 MiB of viewer payloads)
+  keys pack/language/content/manifest/review/visible metadata/font directory.
+  Every request repeats authorization and current source binding. File size,
+  inode, mtime and ctime changes invalidate it; actual returned bytes still pass
+  size/SHA-256 checks. Controls cover cache hits, draft refusal, metadata changes,
+  same-size replacement, missing files and different visibility/library scopes.
+  This memo never evicts deliberately saved client content.
+- F4: the custom scheme no longer enables CORS. Native renderer/image/font
+  behavior with this change remains pending the next installed-platform run.
+- F5: source tests now distinguish Node 22's accepted empty gzip member from
+  Chromium/Node 24 rejection. Both still require exact decoded length and hash.
+  Measured locally: Node 22.22.0 accepts unchanged bytes; Node 24.21.0 and
+  Electron's Node 24.22.3 reject. No universal single-member claim remains.
+- A separate generated-reader probe found a pre-existing standalone bundle bug:
+  unused Next CommonJS imports referenced `process` before mounting. Two initial
+  probe attempts are retained (the second added diagnostics and identified the
+  cause). The builder now elides only unused `next/link` and `next/navigation`
+  imports and rejects any Next implementation remaining in its output. It adds
+  no Node/process globals. Desktop and Android reader builds pass. A Chromium
+  probe with simulated IPC passes initial-id, same-document id-switch and
+  invalid-id routing; this is explicitly not native storage evidence.
+- Source checks: desktop 47/47; pack routes/inventories 22/22; web 210/210;
+  core consumers' TypeScript checks and the Next build pass. Synthetic browser
+  walk 10 passes 28/28, teardown complete, 517 local fixture requests, zero
+  non-loopback connections. The new native UI handoff assertions await native
+  execution; previous local evidence retains its original source hashes.
+- Private published-sample browser walk 10 passes 27/27: both packs, 60 verified
+  files, 8,314,958 logical bytes; cold reopen makes zero fixture requests, and
+  all 599 fixture requests stay on loopback. All 98 original slides were checked.
+  Only sanitized counts/hashes enter Git; draft content, exports and captures
+  remain private. The owner retains the earlier private source/evidence cohort.
+
+All fixes are candidate-only. No offline product publication approval exists.
+The separate owned-lesson/deck follow-up, release-owner size/guide answers and
+interactive/native gaps remain as previously recorded. waiting_for_user: none.

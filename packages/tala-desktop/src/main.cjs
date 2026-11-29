@@ -5,7 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const policy = require('./policy.cjs');
 const {createOfflineRuntime, localUrl, LOCAL}=require('./offline/runtime.cjs');
-protocol.registerSchemesAsPrivileged([{scheme:'tala-offline',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
+protocol.registerSchemesAsPrivileged([{scheme:'tala-offline',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 
 // Packaged apps have no origin override or test IPC. Their narrow preload exposes
 // validated offline-material operations, never Node, a path or arbitrary fetch.
@@ -81,10 +81,11 @@ function createWindow() {
   void mainWindow.loadURL(origin + '/week').catch(() => {});
   return mainWindow;
 }
-function openOffline(){
-  if(offlineWindow&&!offlineWindow.isDestroyed()){offlineWindow.show();offlineWindow.focus();return;}
+function openOffline(materialId){
+  const target=LOCAL+(typeof materialId==='string'?'#'+encodeURIComponent(materialId):'');
+  if(offlineWindow&&!offlineWindow.isDestroyed()){void offlineWindow.loadURL(target);offlineWindow.show();offlineWindow.focus();return;}
   offlineWindow=attach(new BrowserWindow(windowOptions()));
-  void offlineWindow.loadURL(LOCAL);
+  void offlineWindow.loadURL(target);
 }
 function openOnline(){
   if(!mainWindow||mainWindow.isDestroyed())createWindow();

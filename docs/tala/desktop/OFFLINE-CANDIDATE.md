@@ -107,7 +107,10 @@ The dedicated response is `application/gzip`, without `Content-Encoding`.
 Decoded size and SHA-256 are authoritative. Resume is an identity suffix at the
 decoded persisted offset. Images, WOFF2, PDF and PPTX remain original transfers.
 Unknown encodings, gzip with a nonzero offset, decoded overflow, CRC errors,
-truncation, trailing data and extra members are rejected.
+truncation, trailing garbage and extra nonempty output are rejected. Empty
+concatenated-member handling depends on the standard decoder: the measured
+Chromium/Electron Node 24 rejects it; Node 22 accepts it with identical decoded
+bytes. Exact decoded size and SHA-256 remain mandatory on every runtime.
 
 The two measured JSON documents shrink **157,053 → 38,455 bytes**. Chromium median
 decode times are **3.0 / 0.9 ms** over five iterations. Its aggregate process-tree

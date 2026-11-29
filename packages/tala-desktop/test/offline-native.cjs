@@ -16,7 +16,7 @@ const output=path.join(root,'test-output',`offline-${process.platform}-${process
 const fixtureRoot=path.join(__dirname,'fixtures/offline-synthetic'),origin='https://tala.hiraia.org';
 const nonce='native-offline-'+crypto.randomBytes(8).toString('hex'),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const report={kind:'native Electron; SYNTHETIC local fixtures only',platform:process.platform,arch:process.arch,results:[],isolation:{},teardown:'pending',dialogLimits:'Save chooser is replaced with a test-owned destination; no interactive OS dialog claim.'};
-let app,page,server,fixture,base,step='startup';const fault={hash:null,mode:'unavailable',used:false};const netlogs=[],requests=[];
+let app,page,onlinePage,server,fixture,base,step='startup';const fault={hash:null,mode:'unavailable',used:false};const netlogs=[],requests=[];
 const write=()=>fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
 async function check(name,fn){step=name;write();await bounded(fn(),90000,name);report.results.push({name,status:'passed'});console.log('PASS',name);write();}
 async function stop(){await closeElectron(app);app=null;}
@@ -28,9 +28,12 @@ async function launch(offline=false){
     env:{...process.env,TALA_DESKTOP_TEST:'1',TALA_DESKTOP_TEST_ORIGIN:origin,TALA_DESKTOP_TEST_PROFILE:profile}});
   report.packaged=await app.evaluate(({app})=>app.isPackaged);
   report.sourceCommit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
-  if(report.packaged){const source=await app.evaluate(({app})=>require(require('node:path').join(app.getAppPath(),'build-meta.json')).sourceCommit);assert.equal(source,report.sourceCommit);}
+  if(report.packaged){const source=await app.evaluate(({app})=>{
+    const fs=process.getBuiltinModule('node:fs'),path=process.getBuiltinModule('node:path');
+    return JSON.parse(fs.readFileSync(path.join(app.getAppPath(),'build-meta.json'),'utf8')).sourceCommit;
+  });assert.equal(source,report.sourceCommit);}
   await app.context().addInitScript(()=>localStorage.setItem('tala.lang','en'));
-  page=await app.firstWindow();page.setDefaultTimeout(20000);
+  page=onlinePage=await app.firstWindow();page.setDefaultTimeout(20000);
   const userData=await app.evaluate(({app})=>app.getPath('userData'));assert.equal(path.resolve(userData).toLowerCase(),path.resolve(profile).toLowerCase(),'test must own the entire native profile');
   if(offline){
     await page.getByRole('link',{name:/Offline materials/}).waitFor();
@@ -48,6 +51,7 @@ async function inventory(p){return app.evaluate(async({session},{origin,id})=>{
 },{origin,id:p.id});}
 const invoke=(action,input)=>page.evaluate(({action,input})=>window.talaOffline.invoke(action,input),{action,input});
 async function register(){
+  page=onlinePage;
   const email=`native-offline.${crypto.randomUUID()}@example.com`,password=crypto.randomBytes(18).toString('base64url')+'Aa1!';
   await page.goto(origin+'/register');await page.getByRole('button',{name:'English',exact:true}).click();
   await page.locator('input[autocomplete=name]').fill('Synthetic Local Native Offline');await page.locator('input[type=email]').fill(email);await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();await page.waitForURL(u=>!['/register','/sign-in'].includes(u.pathname));
@@ -55,6 +59,7 @@ async function register(){
   return{email,password};
 }
 async function logout(){
+  page=onlinePage;
   await page.goto(origin+'/settings');await page.getByRole('button',{name:'Sign out',exact:true}).first().click();await page.getByRole('dialog').getByRole('button',{name:'Sign out',exact:true}).click();await page.waitForURL(u=>u.pathname==='/sign-in');
 }
 async function savePack(p){
@@ -65,9 +70,14 @@ async function savePack(p){
     await card.getByRole('button',{name:/^Teacher guide · Save and open/}).click();
     await page.locator('[data-offline-reader]').waitFor({timeout:45000});
   }
-  await page.goto(origin+`/library/${p.id}?lang=en`);await page.locator('[data-offline-reader]').waitFor({timeout:45000});
-  await page.locator('[data-pack-local-materials] [data-local-state=saved]').first().waitFor();
-  assert.equal(await page.locator('[data-pack-local-materials] [data-local-state=saved]').count(),3);
+  page=onlinePage;await page.goto(origin+`/library/${p.id}?lang=en`);
+  const remote=page;
+  await remote.locator('[data-pack-local-materials] [data-local-state=saved]').first().waitFor({timeout:45000});
+  assert.equal(await remote.locator('[data-pack-local-materials] [data-local-state=saved]').count(),3);
+  const target='tala-offline://app/#'+encodeURIComponent(`pack:${p.id}:en:plan`);
+  page=await eventually(()=>app.windows().find(w=>w.url()===target),Boolean,'save opens the isolated local window',{timeout:45000});
+  page.setDefaultTimeout(20000);await page.locator('[data-offline-reader]').waitFor();
+  assert.equal(await remote.locator('[data-offline-reader]').count(),0,'hosted page receives no saved reader content');
 }
 async function exportKind(p,kind,first){
   const box=page.locator(`[data-offline-export=${kind}]`);
@@ -182,11 +192,11 @@ async function exportKind(p,kind,first){
     for(const code of ['ENOSPC','EACCES']){
       await invoke('prepare',{selection:[{packId:p.id,language:'en'}],kinds:[kind]});
       await app.evaluate(({app},code)=>{
-        const fs=require('node:fs/promises'),path=require('node:path'),own=path.join(app.getPath('userData'),'offline-materials')+path.sep;
+        const fs=process.getBuiltinModule('node:fs/promises'),path=process.getBuiltinModule('node:path'),own=path.join(app.getPath('userData'),'offline-materials')+path.sep;
         global.__originalOfflineOpen=fs.open;
         fs.open=async function(file,...args){if(String(file).startsWith(own)&&args[0]==='wx')throw Object.assign(new Error('Synthetic filesystem failure'),{code});return global.__originalOfflineOpen.call(this,file,...args);};
       },code);
-      let result;try{result=await invoke('start');}finally{await app.evaluate(()=>{require('node:fs/promises').open=global.__originalOfflineOpen;delete global.__originalOfflineOpen;});}
+      let result;try{result=await invoke('start');}finally{await app.evaluate(()=>{process.getBuiltinModule('node:fs/promises').open=global.__originalOfflineOpen;delete global.__originalOfflineOpen;});}
       assert.equal(result.state,'failed');assert.ok(result.failed.some(f=>f.code===(code==='ENOSPC'?'storage_full':'storage_unavailable')));
       assert.equal((await invoke('open',{id})).material.document,old);
     }
@@ -199,6 +209,12 @@ async function exportKind(p,kind,first){
   });
   await check('renderer cannot select another path, account, host, operation or frame capability',async()=>{
     const rejected=await page.evaluate(async()=>{const bad=[['read',{id:'../../secret',hash:'a'.repeat(64)}],['prepare',{selection:[{packId:'https://other.invalid',language:'en'}]}],['read',{id:'pack:sci26-g5-t2-w10:en:plan',hash:'../secret'}],['shell',{command:'anything'}]];let n=0;for(const [action,input]of bad)try{await window.talaOffline.invoke(action,input);}catch{n++;}return n;});assert.equal(rejected,4);
+    page=onlinePage;await page.goto(origin+'/download');
+    const remote=await page.evaluate(async()=>{const denied=[];for(const action of ['open','read','remove','persist'])try{await window.talaOffline.invoke(action,{id:'pack:sci26-g5-t2-w10:en:plan'});}catch{denied.push(action);}try{await window.talaOffline.exportFile('pack:sci26-g5-t2-w10:en:file:guide');}catch{denied.push('export');}return denied;});
+    assert.deepEqual(remote,['open','read','remove','persist','export']);report.remoteDenied=remote;
+    await page.goto(origin+'/offline/');
+    const local=await eventually(()=>app.windows().find(w=>w!==onlinePage&&w.url()==='tala-offline://app/'),Boolean,'hosted offline route hands off to local window');
+    await local.locator('[data-offline-counts]').waitFor();assert.equal(await page.locator('[data-offline-counts]').count(),0);
   });
   await stop();
   await check('no non-loopback native Chromium connection',async()=>{

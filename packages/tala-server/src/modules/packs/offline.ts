@@ -1,7 +1,7 @@
 /** Read-only, complete inventories for explicitly saved packs. Existing visibility and
  * verifiedBytes are authoritative; this adds no alternate way to see a draft. */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PackDetail, PackLang } from '@hiraia/tala-core/contracts';
@@ -19,7 +19,24 @@ const TYPES = { slides: 'application/vnd.openxmlformats-officedocument.presentat
   guide: 'application/pdf', plans: 'application/pdf', exercises: 'application/pdf', solutions: 'application/pdf',
   diagrams: 'application/pdf', templates: 'application/pdf' } as const;
 
-export function offlinePack(lib: PackLibrary, ctx: Ctx, packId: string, lang: PackLang, fonts = FONT_DIR) {
+// This bounded server memo avoids rebuilding a deck's dependency inventory on
+// every asset request. It is unrelated to teachers' retained local files. Every
+// request still checks visibility and the current content/review/manifest first.
+type Result = { inventory: OfflinePack; readAsset(digest: string, offset?: number): { binary: Uint8Array; contentType: OfflineAsset['type'] } };
+type Cached = { result: Result; dependencies: Map<string,string|null>; bytes: number };
+const caches = new WeakMap<PackLibrary,Map<string,Cached>>();
+const CACHE_ENTRIES = 8, CACHE_BYTES = 64 * 1024 * 1024;
+function stamp(file: string): string|null {
+  try { const s=statSync(file,{bigint:true}); return s.isFile()?`${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`:null; }
+  catch (e) { if ((e as NodeJS.ErrnoException).code==='ENOENT') return null; throw e; }
+}
+const unchanged=(dependencies: Map<string,string|null>)=>[...dependencies].every(([file,prior])=>stamp(file)===prior);
+function freeze<T>(value:T):T {
+  if(value&&typeof value==='object'){Object.freeze(value);for(const child of Object.values(value))freeze(child);}
+  return value;
+}
+
+export function offlinePack(lib: PackLibrary, ctx: Ctx, packId: string, lang: PackLang, fonts = FONT_DIR): Result {
   const entry = lib.entryFor(ctx, packId, lang); // must precede ANY file inspection
   const read = lib.readContent(packId, lang), review = lib.review(packId, lang), built = lib.manifestFor(packId, lang);
   if (review.contentSha256 !== read.sha256 || !built || built.contentSha256 !== read.sha256 || built.language !== lang || built.packId !== packId) throw unavailable();
@@ -27,7 +44,17 @@ export function offlinePack(lib: PackLibrary, ctx: Ctx, packId: string, lang: Pa
     const viewable = lib.canView(v, lib.isReviewer(ctx));
     return { ...v, viewable, files: viewable ? v.files : [], title: viewable ? v.title : null };
   };
-  const detail: PackDetail = { entry: { ...entry, variants: { en: can(entry.variants.en), fil: can(entry.variants.fil) } },
+  const visibleEntry = { ...entry, variants: { en: can(entry.variants.en), fil: can(entry.variants.fil) } };
+  const key=JSON.stringify([packId,lang,read.sha256,sha(JSON.stringify(built)),sha(JSON.stringify(review)),sha(JSON.stringify(visibleEntry)),resolve(fonts)]);
+  let cache=caches.get(lib);if(!cache){cache=new Map();caches.set(lib,cache);}
+  const hit=cache.get(key);
+  if(hit){
+    if(unchanged(hit.dependencies)){cache.delete(key);cache.set(key,hit);return hit.result;}
+    cache.delete(key);
+  }
+  const dependencies=new Map<string,string|null>();
+  const track=(file:string)=>{const value=stamp(file);dependencies.set(file,value);return value;};
+  const detail: PackDetail = { entry: visibleEntry,
     language: lang, content: read.content, review };
   const assets = new Map<string, OfflineAsset>(), readers = new Map<string, () => Uint8Array>();
   const resources: Record<string, string> = {};
@@ -45,7 +72,7 @@ export function offlinePack(lib: PackLibrary, ctx: Ctx, packId: string, lang: Pa
   const document = add(Buffer.from(JSON.stringify(detail)), 'application/json', 'document');
   for (const font of FONTS) {
     const file = resolve(fonts, font);
-    if (!existsSync(file)) throw unavailable();
+    if (!track(file)) throw unavailable();
     add(readFileSync(file), 'font/woff2', 'font', `/fonts/${font}`);
   }
   if (read.content.learningAreaId === 'mathematics') {
@@ -54,11 +81,12 @@ export function offlinePack(lib: PackLibrary, ctx: Ctx, packId: string, lang: Pa
     if (built.previews !== read.content.slides.length) throw unavailable();
     for (let n = 1; n <= built.previews; n++) {
       const file = resolve(lib.artifactsDirFor(packId), packId, lang, 'previews', `thumb-${String(n).padStart(2, '0')}.png`);
-      if (!existsSync(file)) throw unavailable();
+      if (!track(file)) throw unavailable();
       add(readFileSync(file), 'image/png', 'preview', `/api/v1/packs/${packId}/previews/${n}?lang=${lang}`);
     }
   } else {
     const needed = new Set(read.content.slides.flatMap(s => s.image ? [s.image.slug] : []));
+    if(needed.size){const deck=lib.builtFile(packId,lang,'slides',review);if(!deck||!track(deck.path))throw unavailable();}
     const drawings = needed.size ? lib.deckDrawings(packId, lang) : null;
     for (const slug of needed) {
       const drawing = drawings?.get(slug);
@@ -76,7 +104,7 @@ export function offlinePack(lib: PackLibrary, ctx: Ctx, packId: string, lang: Pa
   const exports: Array<{ kind: keyof typeof TYPES; asset: string; filename: string }> = [];
   for (const f of built.files) {
     const verified = lib.builtFile(packId, lang, f.kind, review);
-    if (!verified || !existsSync(verified.path) || statSync(verified.path).size !== f.bytes) continue;
+    if (!verified || !track(verified.path) || statSync(verified.path).size !== f.bytes) continue;
     // Do not read all PDFs to open the library. The existing integrity verifier
     // checks actual bytes when this optional file is explicitly downloaded.
     const descriptor: OfflineAsset = { sha256: f.sha256, bytes: f.bytes, type: TYPES[f.kind], role: 'export', path: `${base}${f.sha256}?lang=${lang}` };
@@ -87,13 +115,21 @@ export function offlinePack(lib: PackLibrary, ctx: Ctx, packId: string, lang: Pa
     grade: entry.grade, term: entry.term, week: entry.week, title: read.content.title,
     publication: entry.variants[lang].status, access: entry.variants[lang].status === 'approved' ? 'public' : 'account',
     sourceContent: read.sha256, assets: [...assets.values()], materials, exports, resources });
-  return { inventory,
+  if(!unchanged(dependencies))throw unavailable(); // file changed during assembly
+  const result:Result = { inventory:freeze(inventory),
     readAsset(digest: string, offset = 0) {
       const asset = assets.get(digest), readBytes = readers.get(digest);
       if (!asset || !readBytes || !Number.isSafeInteger(offset) || offset < 0 || offset >= asset.bytes) throw new HttpError('not_found', 'This saved file is not available.');
+      if(!unchanged(dependencies))throw unavailable();
       const bytes = readBytes();
       if (bytes.byteLength !== asset.bytes || sha(bytes) !== digest) throw unavailable();
       return { binary: bytes.subarray(offset), contentType: asset.type };
     },
   };
+  const retained=[...assets.values()].filter(a=>a.role!=='export').reduce((n,a)=>n+a.bytes,0);
+  if(retained<=CACHE_BYTES){
+    cache.set(key,{result,dependencies,bytes:retained});
+    while(cache.size>CACHE_ENTRIES||[...cache.values()].reduce((n,c)=>n+c.bytes,0)>CACHE_BYTES)cache.delete(cache.keys().next().value!);
+  }
+  return result;
 }

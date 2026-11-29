@@ -33,6 +33,7 @@ export function PackLocalMaterials({detail,initial='plan'}:{detail:PackDetail;in
         const done=await client.invoke('start',undefined);
         if(done.state!=='saved')return;
       }
+      if(window.talaOffline){await window.talaOffline.openLibrary(id(kind));return;}
       setOpen(id(kind));
     }catch(e){setError(errorCopy(e));}finally{setBusy(false);}
   };
@@ -49,7 +50,7 @@ export function PackLocalMaterials({detail,initial='plan'}:{detail:PackDetail;in
     </div>)}</div>
     {error&&<p role="alert" className="rounded border border-brick p-3 text-brick">{o(error)}</p>}
     {client&&<TransferStatus client={client} status={status}/>}
-    <div className="flex flex-wrap gap-3"><button className="min-h-touch rounded border px-4" disabled={busy||status?.state==='downloading'} onClick={()=>void activate(initial,true)}>{o(error?'offline.retry':'offline.checkUpdates')}</button><a href="/offline/" className="inline-flex min-h-touch items-center rounded border px-4">{o('offline.savedLibrary')}</a></div>
+    <div className="flex flex-wrap gap-3"><button className="min-h-touch rounded border px-4" disabled={busy||status?.state==='downloading'} onClick={()=>void activate(initial,true)}>{o(error?'offline.retry':'offline.checkUpdates')}</button><a href="/offline/" className="inline-flex min-h-touch items-center rounded border px-4" onClick={e=>{if(window.talaOffline){e.preventDefault();void window.talaOffline.openLibrary();}}}>{o('offline.savedLibrary')}</a></div>
     <p className="text-small">{o('offline.updateHelp')}</p>
     {open&&client&&<OpenSaved key={open} id={open} client={client}/>}
   </section>;

@@ -105,6 +105,7 @@ class PublicationTest(unittest.TestCase):
             finally:
                 os.umask(previous_umask)
 
+    @unittest.skipUnless(os.name == 'posix', 'Publisher runs on the Linux host and requires POSIX atomic-file modes')
     def test_real_https_readback_failure_and_atomic_rollback(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / 'staged'
@@ -177,6 +178,7 @@ class PublicationTest(unittest.TestCase):
                 server.server_close()
                 thread.join()
 
+    @unittest.skipUnless(os.name == 'posix', 'Publisher runs on the Linux host and requires POSIX atomic-file modes')
     def test_failure_retains_current_pair_and_rollback_restores_whole_set(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / 'public'
