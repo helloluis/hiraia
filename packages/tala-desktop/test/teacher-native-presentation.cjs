@@ -57,9 +57,30 @@ async function checkTeacherNativePresenter(application, page, start, onProgress 
   }
   async function closeAndInspect(method='Escape') {
     phase(method+' and restored control hit-test');
+    let stop;
+    if(method!=='Escape'){
+      stop=page.locator('dialog:modal [data-presenter-controls] button').first();
+      const inspect=()=>stop.evaluate(button=>{
+        const rect=button.getBoundingClientRect(),wrapper=button.closest('[data-presenter-controls]');
+        const hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+        return {pointerEvents:getComputedStyle(button).pointerEvents,opacity:Number(getComputedStyle(wrapper).opacity),hitInside:!!hit&&(hit===button||button.contains(hit))};
+      });
+      const bounds=await page.locator('dialog:modal > div').first().boundingBox();
+      assert.ok(bounds&&bounds.width>0&&bounds.height>0,'visible presenter stage before real pointer reveal');
+      const readiness={before:await inspect(),point:{x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2}};
+      result.stopReadiness??=[];result.stopReadiness.push(readiness);
+      phase('reveal Stop controls with real pointer movement');
+      const revealStarted=performance.now();
+      await page.mouse.move(readiness.point.x,readiness.point.y);
+      readiness.after=await eventually(inspect,state=>state.pointerEvents!=='none'&&state.opacity>0&&state.hitInside,
+        'Stop control revealed and hit-testable',{timeout:1000});
+      readiness.elapsedMs=performance.now()-revealStarted;
+      phase('ordinary Stop click after controls are ready');
+    }
+    // Readiness is separate: close latency begins with the actual input only.
     const started=performance.now();
     if(method==='Escape')await page.keyboard.press('Escape');
-    else await page.locator('dialog:modal [data-presenter-controls] button').first().click();
+    else await stop.click();
     // Reject the old 3-second recovery behavior, without forcing any input.
     await page.waitForFunction(() => !document.fullscreenElement && !document.querySelector('dialog[open]'),null,{timeout:1500});
     result.exits??=[];result.exits.push({method,elapsedMs:performance.now()-started});
