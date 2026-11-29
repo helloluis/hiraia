@@ -142,3 +142,52 @@ with ARM translation; the report must name which ABI the test APK actually
 contains and whether translation is involved, not infer physical ARM behavior.
 No physical-device, external Office/PDF-reader, full-account sync, production
 network, device storage-full or whole-app acceptance claim follows from this test.
+
+## Attempt record and host-only correction (30 November Manila)
+
+The release owner built the test APK from `475f6763d7e1cb367c057357b2115baff2a7214f`:
+86,228,008 bytes, SHA-256 `1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0`.
+It uses the existing debug key, package `org.hiraia.tala.offline.test`, and the
+eight exact reader assets from the signed validation APK. The dedicated Android
+16 AVD reports `primaryCpuAbi=x86_64`; bridge mappings alone do not establish
+ARM translation. This remains module evidence.
+
+Attempt 1 stopped before any phase: its no-SIM emulator retained a legacy
+`mobile_data=1` preference although the default network was absent and the radio
+was out of service. The coordinator authorized correcting that one preference
+on this AVD and recording actual connectivity before/after. No source changed.
+
+Attempt 2 reached save, but a SystemUI ANR dialog intercepted the first real tap.
+Only the same-account session check passed. The host driver also expected raw
+instrumentation output while requesting the default formatted output. Both
+attempts and their reports remain retained; neither is a save/offline pass.
+
+The corrected driver explicitly requests `am instrument -w -r`. It preserves
+failed native JSON and refuses malformed/ambiguous output. A preparation focus
+check permits the resolved Home launcher because instrumentation launches the
+non-exported reader Activity itself. In-phase observation distinguishes the
+reader from DocumentsUI during a pending export, and rejects ANR, keyguard and
+foreign blocking windows with dumps/screenshots retained. This is a host monitor,
+not an atomic guard before each Kotlin tap. Android's own input-ownership refusal
+remains in effect. The driver never forces focus or dismisses an overlay.
+
+The coordinator separately authorized one observed real tap on the AVD's ANR
+"Wait" button and at most one cold reboot if it returns, without data reset or
+reinstallation. Execution waits for reviewed/preserved source and readiness.
+
+This correction changes host code/tests/docs only. Reuse the exact existing test
+APK without claiming a rebuild from the newer host-driver commit:
+
+```sh
+python3 packages/tala-mobile/scripts/bind-offline-input-test.py verify-test-apk \
+  --apk /outside/existing-test.apk \
+  --test-apk-build-commit 475f6763d7e1cb367c057357b2115baff2a7214f \
+  --output /outside/new-host-binding.json
+```
+
+The binder requires that exact APK hash/size and an ancestor-to-current delta
+limited to these host scripts, their fixture test and this document. The binding
+and run report distinguish `testApkBuildCommit` from `hostDriverCommit`/`testCommit`.
+`python3 packages/tala-mobile/scripts/test_offline_input_driver.py` exercises the
+actual command, raw pass/fail/malformed parsing and focused-window decisions with
+fake transport only. No APK build or emulator result follows from those fixtures.

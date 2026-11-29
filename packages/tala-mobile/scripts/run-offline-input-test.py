@@ -24,6 +24,42 @@ APK = '05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11'
 METHOD = 'DocumentsUI via UiAutomator; real input; adb pull SHA-256'
 
 
+def instrumentation_args(phase):
+    if phase not in ('save', 'cold'):
+        raise ValueError('Unknown disposable phase')
+    return ['am', 'instrument', '-w', '-r', '-e', 'walkPhase', phase,
+            PACKAGE + '/org.hiraia.tala.offline.OfflineInstrumentation']
+
+
+def native_report(text):
+    prefix = 'INSTRUMENTATION_RESULT: stream='
+    if text.count(prefix) != 1:
+        raise ValueError('Missing or repeated raw native report')
+    body = text.split(prefix, 1)[1].lstrip()
+    try:
+        report, end = json.JSONDecoder().raw_decode(body)
+    except json.JSONDecodeError as error:
+        raise ValueError('Malformed native report; raw log retained') from error
+    if not isinstance(report, dict) or not isinstance(report.get('passed'), bool):
+        raise ValueError('Invalid native report; raw log retained')
+    tail = body[end:].strip()
+    if not re.fullmatch(r'INSTRUMENTATION_CODE: -?[0-9]+', tail):
+        raise ValueError('Incomplete or ambiguous native completion; raw log retained')
+    return report, int(tail.rsplit(':', 1)[1])
+
+
+def focused_package(window, policy):
+    focus = re.findall(r'^\s*mCurrentFocus=(.*)$', window, re.MULTILINE)
+    if len(focus) != 1 or 'Application Not Responding' in focus[0]:
+        raise ValueError('Missing focus or blocking ANR window')
+    if re.search(r'\b(?:mShowingLockscreen|mKeyguardShowing|isStatusBarKeyguard|showing|showingAndNotOccluded)=true\b', policy):
+        raise ValueError('Keyguard blocks test input')
+    match = re.search(r'\s([a-zA-Z0-9_.]+)/[a-zA-Z0-9_.$]+(?:\s|\})', focus[0])
+    if not match:
+        raise ValueError('Focused window has no verified package')
+    return match.group(1)
+
+
 def digest(path):
     body = path.read_bytes()
     return {'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
@@ -42,6 +78,8 @@ class Driver:
         self.exports = []
         self.seen = set()
         self.xml_path = '/sdcard/tala-offline-uiautomator-' + uuid.uuid4().hex + '.xml'
+        self.focus_sequence = 0
+        self.home_package = None
 
     def command(self, *args, check=True, data=None, timeout=20):
         return subprocess.run([self.adb, '-s', self.serial, *args], input=data,
@@ -121,6 +159,35 @@ class Driver:
             raise ValueError('Offline device state not verified')
         return state
 
+    def focus(self, phase, *, reader_seen=False, document_pending=False):
+        # Observation only. Instrumentation launches its own non-exported Activity;
+        # a launcher is therefore normal before it appears. This host monitor is
+        # not atomic with Kotlin input: Android's UID input guard remains final.
+        window = self.text('dumpsys', 'window')
+        policy = self.text('dumpsys', 'window', 'policy')
+        self.focus_sequence += 1
+        stem = f'focus-{self.focus_sequence:03}-{phase}'
+        (self.output / (stem + '-windows.txt')).write_text(window + '\n')
+        (self.output / (stem + '-policy.txt')).write_text(policy + '\n')
+        if self.home_package is None:
+            home = self.text('cmd', 'package', 'resolve-activity', '--brief', '-a',
+                             'android.intent.action.MAIN', '-c', 'android.intent.category.HOME')
+            matches = re.findall(r'^([a-zA-Z0-9_.]+)/[a-zA-Z0-9_.$]+$', home, re.MULTILINE)
+            if len(matches) != 1:
+                raise ValueError('Cannot verify this emulator launcher')
+            self.home_package = matches[0]
+        try:
+            package = focused_package(window, policy)
+            allowed = package == PACKAGE or not reader_seen and package == self.home_package
+            if document_pending and package.endswith('.documentsui'):
+                allowed = True
+            if not allowed:
+                raise ValueError('Foreign window blocks test input: ' + package)
+            return package
+        except ValueError:
+            self.screenshot(stem + '-refused.png')
+            raise
+
     def export(self, request):
         ident = request.get('id', '')
         if not re.fullmatch(r'[0-9a-f-]{36}', ident) or ident in self.seen:
@@ -189,17 +256,25 @@ class Driver:
 
     def phase(self, phase):
         log = self.output / (phase + '.txt')
-        command = [self.adb, '-s', self.serial, 'shell', shlex.join([
-            'am', 'instrument', '-w', '-e', 'walkPhase', phase,
-            PACKAGE + '/org.hiraia.tala.offline.OfflineInstrumentation'])]
+        self.focus(phase + '-preparation')
+        command = [self.adb, '-s', self.serial, 'shell', shlex.join(instrumentation_args(phase))]
         with log.open('xb') as stream:
             process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT)
             deadline = time.monotonic() + 480
+            reader_seen = False
             try:
                 while process.poll() is None:
                     if time.monotonic() > deadline:
                         raise TimeoutError('Disposable phase wall-time limit')
                     request = self.private('offline-native-export-request.json')
+                    try:
+                        focus = self.focus(phase, reader_seen=reader_seen,
+                                           document_pending=bool(request and request.get('id') not in self.seen))
+                    except ValueError:
+                        if process.poll() is not None:
+                            break  # Normal completion may already have returned to Home.
+                        raise
+                    reader_seen = reader_seen or focus == PACKAGE
                     if request and request['id'] not in self.seen:
                         if phase != 'cold':
                             raise ValueError('Unexpected export outside cold verification')
@@ -215,14 +290,17 @@ class Driver:
                 except subprocess.TimeoutExpired:
                     process.kill(); process.wait(timeout=5)
                 self.shell('am', 'force-stop', PACKAGE)  # Own disposable package only.
+                stream.flush()
+                try:
+                    native, _ = native_report(log.read_text())
+                    (self.output / (phase + '.json')).write_text(json.dumps(native, indent=2) + '\n')
+                except ValueError:
+                    pass  # Raw stream is retained even if the phase was interrupted.
                 raise
         text = log.read_text()
-        prefix = 'INSTRUMENTATION_RESULT: stream='
-        if prefix not in text:
-            raise ValueError('Missing native report')
-        report, _ = json.JSONDecoder().raw_decode(text.split(prefix, 1)[1].lstrip())
+        report, code = native_report(text)
         (self.output / (phase + '.json')).write_text(json.dumps(report, indent=2) + '\n')
-        if not report.get('passed') or report.get('sourceCommit') != RUNTIME:
+        if not report.get('passed') or report.get('sourceCommit') != RUNTIME or code != -1:
             raise ValueError('Native phase failed; inspect the retained report')
         return report
 
@@ -249,7 +327,9 @@ def main():
     gate.write_json(output / 'source-preflight.json', preflight)
     driver = Driver(args.serial, output)
     report = {'kind': 'disposable module evidence, not signed-candidate acceptance',
-              'testCommit': binding['testCommit'], 'runtimeCommit': RUNTIME, 'runtimeApkSha256': APK,
+              'testCommit': binding['testCommit'], 'hostDriverCommit': binding['testCommit'],
+              'testApkBuildCommit': binding.get('testApkBuildCommit', binding['testCommit']),
+              'testApk': binding['testApk'], 'runtimeCommit': RUNTIME, 'runtimeApkSha256': APK,
               'exports': driver.exports, 'passed': False}
     try:
         if driver.text('getprop', 'ro.kernel.qemu') != '1':

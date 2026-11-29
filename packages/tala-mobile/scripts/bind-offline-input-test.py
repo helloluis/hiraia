@@ -13,12 +13,19 @@ ROOT = Path(__file__).resolve().parents[3]
 BINDING = {'sourceCommit': 'e3efe2a83811587a3c2941f274b34c23c4b6cacd', 'apkSha256': '05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11', 'apkBytes': 23232971, 'assets': [{'path': 'assets/tala-offline/app.css', 'bytes': 75229, 'sha256': 'c4c6b2ed75841b1b5c8ecb26b3a5517e3ebdb41832691b9219e49cc23bc437b8'}, {'path': 'assets/tala-offline/app.js', 'bytes': 627753, 'sha256': '666271995de1811407c3dab182dfd9d40ba3f1f91ca3a79149f6dfcbd266f654'}, {'path': 'assets/tala-offline/contracts.cjs', 'bytes': 69352, 'sha256': '7236e394150fe718ba106ecd5609d511c605433e3164393c9da8f2430c1942d8'}, {'path': 'assets/tala-offline/fraunces-semibold.woff2', 'bytes': 31216, 'sha256': 'ce173132ce695b30fcaef1f225aff52b0663dabacd0fe914504c37bf221fd2a1'}, {'path': 'assets/tala-offline/index.html', 'bytes': 317, 'sha256': 'fc3d3e00d761ceb63b1be6c72bc169272249d04e282a5dab17932822e4afd361'}, {'path': 'assets/tala-offline/tala-slide-sans-bold.woff2', 'bytes': 23428, 'sha256': 'c15445eacd39c43ad4d852c76df25ddd2b290f2e23b1895fb00401623fa4adc6'}, {'path': 'assets/tala-offline/tala-slide-sans-regular.woff2', 'bytes': 22672, 'sha256': 'a00c5e33459642754287bc506488518515d420bc86aa93d856ca692d075ed74c'}, {'path': 'assets/tala-offline/tala-slide-serif-bold.woff2', 'bytes': 14572, 'sha256': '67a4545fce15d6306af77c4dd20ab6ce8e1e3823a7c065b9b74bb94b4ffe819a'}]}
 MODULE = ROOT / 'packages/tala-mobile/modules/tala-offline'
 TEST_ASSETS = MODULE / 'android/src/androidTest/assets'
+PRIOR_TEST_BUILD = {'commit': '475f6763d7e1cb367c057357b2115baff2a7214f', 'bytes': 86228008,
+                   'sha256': '1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0'}
+HOST_ONLY = {'packages/tala-mobile/scripts/bind-offline-input-test.py',
+             'packages/tala-mobile/scripts/run-offline-input-test.py',
+             'packages/tala-mobile/scripts/test_offline_input_driver.py',
+             'docs/tala/desktop/ANDROID-REAL-INPUT-TEST.md'}
 ALLOWED = {
     'packages/tala-mobile/modules/tala-offline/.gitignore',
     'packages/tala-mobile/modules/tala-offline/android/src/androidTest/java/org/hiraia/tala/offline/OfflineMaterialWalk.kt',
     'packages/tala-mobile/modules/tala-offline/android/src/androidTest/java/org/hiraia/tala/offline/OfflineRealInput.kt',
     'packages/tala-mobile/scripts/bind-offline-input-test.py',
     'packages/tala-mobile/scripts/run-offline-input-test.py',
+    'packages/tala-mobile/scripts/test_offline_input_driver.py',
     'docs/tala/desktop/ANDROID-REAL-INPUT-TEST.md',
 }
 
@@ -95,11 +102,23 @@ def main():
     parser.add_argument('operation', choices=['prepare', 'verify-test-apk'])
     parser.add_argument('--apk', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--test-apk-build-commit', help='Reuse only the exact reviewed prior test APK after a host-only change')
     args = parser.parse_args()
     out = args.output.resolve()
     if out == ROOT or ROOT in out.parents or out.exists():
         raise ValueError('Use new external evidence output')
     report = {'kind': 'Disposable module binding; no signed-app acceptance', **source_binding(), 'binding': BINDING}
+    if args.test_apk_build_commit:
+        if args.operation != 'verify-test-apk' or args.test_apk_build_commit != PRIOR_TEST_BUILD['commit']:
+            raise ValueError('Only the reviewed prior test build may be reused')
+        subprocess.run(['git', '-C', str(ROOT), 'merge-base', '--is-ancestor', args.test_apk_build_commit, 'HEAD'], check=True)
+        delta = set(git('diff', '--name-only', args.test_apk_build_commit, 'HEAD').decode().splitlines())
+        if not delta <= HOST_ONLY:
+            raise ValueError('APK reuse requires a host-only delta')
+        data = args.apk.read_bytes()
+        if len(data) != PRIOR_TEST_BUILD['bytes'] or sha(data) != PRIOR_TEST_BUILD['sha256']:
+            raise ValueError('Reused test APK differs from the actual reviewed build')
+    report['testApkBuildCommit'] = args.test_apk_build_commit or report['testCommit']
     if args.operation == 'prepare':
         for name, data in read_reader(args.apk).items():
             put_exact(TEST_ASSETS / name, data)
