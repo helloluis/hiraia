@@ -589,3 +589,36 @@ accepted with all three exact byte counts/URLs; removing one artifact hides the 
 The original manifest file is unchanged, and no network/publication action was performed.
 English/Filipino dictionaries have the same twelve keys. No shipping package, workflow,
 web/core/server source or root dependency file changed in this documentation handoff.
+
+
+## Publication approved; publisher permission fix — 29 November 2026
+
+Luis `rq_vcfhuwyk`, 09:53 Manila, verbatim: “Let's push them out as previews to
+tala.hiraia.org. let's rework the homepage to have a Download section similar to the
+main Hiraia homepage with different available OS builds.” Owner bridge `031022d2`,
+ledger `0146014bf`, confirms the exact production-check-1 0.1.0 set, permanent hosting,
+homepage OS downloads and scoped pipeline integration are approved. The publication
+waiting-for-user gate is cleared. The old five-account cleanup remains separate/open.
+The release owner remains the sole host/deploy operator; demo.21's new CI installers
+are not covered for promotion and will leave the approved production-1 pointer intact.
+
+Owner integration `0da9aef4a` is under review. Its eight manifest/reader/render tests
+pass independently here in a regular-file review export, using unchanged dependencies.
+Core/server implementation, desktop package/workflow and root dependency files match
+`fc3e57317`. The owner owns a small deep-link correction: select the OS and scroll to
+the section. No shared integration file is edited from this lane.
+
+The owner found the publisher's mkdtemp/mkstemp defaults left new directories 0700 and
+the latest pointer 0600. Both failures were reproduced by new negative controls before
+fixing the tool. A chmod after promotion leaves a transient unreadable pointer and is
+not atomic from the web service's perspective. The tool now sets 0755/0644 before the
+immutable rename/pointer replacement, independent of operator umask. Only the validated
+public set is affected; source files, existing root/ancestors and unrelated files keep
+their modes. Exact retry repairs older private staging; a symlinked manifest is refused.
+
+Four publisher tests pass, including umask 0077, existing-set repair, the pointer's mode
+at replacement, and a forced replacement failure retaining the prior bytes/mode. The
+final tool also passes all five actual-installer HTTPS/rollback checks (19 requests).
+Evidence: `evidence/publisher-permissions-20261129.json`. All staging stayed temporary
+and local. The approved installers and their original manifest bytes are unchanged;
+no renderer, packaging config, package lock, native workflow or production host changed.

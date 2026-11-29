@@ -53,13 +53,21 @@ job must remain skipped. Existing web releases/downloads are untouched. Retry by
 the failed job only after fixing its cause, or use a new preview tag for a changed commit.
 Never reuse a production artifact URL for different bytes.
 
-The candidate publication/rollback tool is implemented; production hosting and integration
-remain unapproved. Proposed layout:
+The publication/rollback tool is implemented. Luis approved the exact 0.1.0 previews,
+existing-host storage and download-page integration on 29 November (`rq_vcfhuwyk`);
+the release owner controls the deployment window. Layout:
 one immutable directory per release tag/full source commit, with all three artifacts and
 `desktop-release.json`; a single atomic `desktop-latest.json` points at the whole set.
 Promotion must verify downloaded bytes first and happen only by the release owner after
 Luis approves. Rollback selects the previous complete manifest without deleting artifacts
 or touching teacher data. This proposal is **not an installed publication pipeline**.
+
+On the Linux publication host, the destination parent must already exist. The tool creates
+a new publication root and per-release directories as 0755 and validated installer/manifest
+files as 0644. It sets the pointer to 0644 **before** the atomic replace, so a separate
+post-promotion chmod is unnecessary. Existing root/ancestor permissions, source files and
+unrelated files are preserved; the owner must configure the existing destination for the
+web service. An exact retry can repair the older private-mode staging without changing bytes.
 
 ## Installation notes (candidate guidance)
 

@@ -5,10 +5,12 @@ import json
 import os
 from pathlib import Path
 import ssl
+import stat
 import subprocess
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.error
 
 spec = importlib.util.spec_from_file_location('publisher', Path(__file__).parents[1] / 'scripts/stage-release.py')
@@ -16,6 +18,93 @@ p = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p)
 
 class PublicationTest(unittest.TestCase):
+    def public_mode_fixture(self, directory):
+        source = directory / 'input'
+        source.mkdir()
+        manifest = dict(schemaVersion=1, release='tala-desktop-preview-mode-test', sourceCommit='a' * 40,
+                        version='0.1.0', electron='45.5.0', hostedOrigin='https://tala.hiraia.org', artifacts=[])
+        for platform, arch in sorted(p.REQUIRED):
+            name = f'Tala-0.1.0-{platform}-{arch}.' + ('exe' if platform == 'win32' else 'dmg')
+            data = f'Synthetic permission fixture {platform}/{arch}'.encode()
+            (source / name).write_bytes(data)
+            manifest['artifacts'].append(dict(manifest, artifacts=None, platform=platform, arch=arch,
+                                               file=name, bytes=len(data), sha256=p.sha(data), sourceDirty=False))
+        (source / 'desktop-release.json').write_text(json.dumps(manifest))
+        return source
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX permissions on the Linux download host')
+    def test_public_artifacts_under_private_umask_and_existing_retry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            parent = Path(temporary)
+            original_parent_mode = stat.S_IMODE(parent.stat().st_mode)
+            previous_umask = os.umask(0o077)
+            try:
+                source = self.public_mode_fixture(parent)
+                original = {f.name: (f.read_bytes(), stat.S_IMODE(f.stat().st_mode)) for f in source.iterdir()}
+                root = parent / 'public'
+                target = p.stage(source, root)
+                self.assertEqual(stat.S_IMODE(root.stat().st_mode), 0o755)
+                self.assertEqual(stat.S_IMODE(target.parent.stat().st_mode), 0o755)
+                self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o755)
+                for file in target.iterdir():
+                    self.assertEqual(stat.S_IMODE(file.stat().st_mode), 0o644)
+                # Repair only this validated set from the older private-mode publisher.
+                unrelated = root / 'unrelated-private.txt'
+                unrelated.write_text('Do not change unrelated permissions')
+                root.chmod(0o711)
+                target.parent.chmod(0o700)
+                target.chmod(0o700)
+                for file in target.iterdir():
+                    file.chmod(0o600)
+                self.assertEqual(p.stage(source, root), target)
+                self.assertEqual(stat.S_IMODE(root.stat().st_mode), 0o711, 'preserve existing destination permissions')
+                self.assertEqual(stat.S_IMODE(target.parent.stat().st_mode), 0o755)
+                self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o755)
+                for file in target.iterdir():
+                    self.assertEqual(stat.S_IMODE(file.stat().st_mode), 0o644)
+                self.assertEqual(stat.S_IMODE(unrelated.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(parent.stat().st_mode), original_parent_mode)
+                self.assertEqual({f.name: (f.read_bytes(), stat.S_IMODE(f.stat().st_mode)) for f in source.iterdir()}, original)
+                # Never chmod a symlinked manifest or broaden its parent on a rejected retry.
+                (target / 'desktop-release.json').unlink()
+                (target / 'desktop-release.json').symlink_to(source / 'desktop-release.json')
+                target.parent.chmod(0o700)
+                with self.assertRaisesRegex(ValueError, 'Not a regular release manifest'):
+                    p.stage(source, root)
+                self.assertEqual(stat.S_IMODE(target.parent.stat().st_mode), 0o700)
+                self.assertEqual({f.name: (f.read_bytes(), stat.S_IMODE(f.stat().st_mode)) for f in source.iterdir()}, original)
+            finally:
+                os.umask(previous_umask)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX permissions on the Linux download host')
+    def test_pointer_is_public_before_replace_and_failed_replace_preserves_current(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / 'public'
+            target = p.stage(self.public_mode_fixture(Path(temporary)), root)
+            def readback(url, length, digest):
+                data = (root / url.removeprefix('https://downloads.example.test/')).read_bytes()
+                self.assertEqual((len(data), p.sha(data)), (length, digest))
+            replace = os.replace
+            def public_replace(source, destination):
+                self.assertEqual(stat.S_IMODE(Path(source).stat().st_mode), 0o644, 'readable before becoming latest')
+                replace(source, destination)
+            previous_umask = os.umask(0o077)
+            try:
+                with patch.object(p.os, 'replace', public_replace):
+                    p.promote(root, target, 'https://downloads.example.test', 'absent', readback)
+                latest = root / 'desktop-latest.json'
+                before = latest.read_bytes()
+                self.assertEqual(stat.S_IMODE(latest.stat().st_mode), 0o644)
+                with patch.object(p.os, 'replace', side_effect=OSError('controlled replace failure')):
+                    with self.assertRaisesRegex(OSError, 'controlled replace failure'):
+                        p.promote(root, target, 'https://downloads.example.test', p.sha(before), readback)
+                self.assertEqual(latest.read_bytes(), before)
+                self.assertEqual(stat.S_IMODE(latest.stat().st_mode), 0o644)
+                self.assertFalse((root / '.promotion-lock').exists())
+                self.assertEqual(list(root.glob('.latest-*')), [])
+            finally:
+                os.umask(previous_umask)
+
     def test_real_https_readback_failure_and_atomic_rollback(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / 'staged'
