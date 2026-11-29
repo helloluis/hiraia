@@ -4,6 +4,7 @@ The release owner runs this only after source review and fresh common-gate verif
 """
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -96,7 +97,7 @@ def read_reader(apk):
     data = apk.read_bytes()
     if len(data) != READER['apkBytes'] or sha(data) != READER['apkSha256']:
         raise ValueError('Wrong signed validation APK')
-    with zipfile.ZipFile(apk) as archive:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)) or archive.testzip():
             raise ValueError('Invalid APK ZIP')
@@ -131,7 +132,7 @@ def verify_test_apk(apk, expected):
     whole = apk.read_bytes()
     if sha(whole) == OLD_TEST_APK:
         raise ValueError('Old 1163 test APK cannot validate the new runtime or diagnostics')
-    with zipfile.ZipFile(apk) as archive:
+    with zipfile.ZipFile(io.BytesIO(whole)) as archive:
         if archive.testzip():
             raise ValueError('Test APK ZIP CRC failure')
         names = archive.namelist()

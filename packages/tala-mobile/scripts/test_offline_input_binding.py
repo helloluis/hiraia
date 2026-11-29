@@ -135,6 +135,52 @@ class BindingControls(unittest.TestCase):
         result = self.b.verify_test_apk(p, expected)
         self.assertEqual(result['testApk']['sha256'], self.b.sha(p.read_bytes()))
 
+    def swap_after_read(self, path, replacement):
+        original = Path.read_bytes
+        calls = []
+        def read(target):
+            data = original(target)
+            if target == path:
+                calls.append(target)
+                target.write_bytes(replacement)
+            return data
+        return patch.object(Path, 'read_bytes', read), calls
+
+    def test_wrong_captured_zip_cannot_be_replaced_with_valid_binding(self):
+        expected = self.binding()
+        good = self.archive(expected).read_bytes()
+        wrong = copy.deepcopy(expected); wrong['runtimeSourceCommit'] = '0' * 40
+        p = self.archive(wrong)
+        swap, calls = self.swap_after_read(p, good)
+        with swap, self.assertRaisesRegex(ValueError, 'binding differs'):
+            self.b.verify_test_apk(p, expected)
+        self.assertEqual(calls, [p])
+        self.assertEqual(p.read_bytes(), good)  # The later path really was valid.
+
+    def test_valid_captured_zip_returns_its_hash_despite_later_path_change(self):
+        expected = self.binding()
+        wrong = copy.deepcopy(expected); wrong['testSourceCommit'] = '0' * 40
+        later = self.archive(wrong).read_bytes()
+        p = self.archive(expected); captured = p.read_bytes()
+        swap, calls = self.swap_after_read(p, later)
+        with swap:
+            result = self.b.verify_test_apk(p, expected)
+        self.assertEqual(result['testApk'], {'bytes': len(captured), 'sha256': self.b.sha(captured)})
+        self.assertEqual(calls, [p])
+        self.assertEqual(p.read_bytes(), later)
+
+    def test_signed_reader_checks_the_same_captured_snapshot(self):
+        p = self.archive(); captured = p.read_bytes()
+        self.b.READER.update(apkSha256=self.b.sha(captured), apkBytes=len(captured))
+        later = self.archive(extra=[('assets/tala-offline/unapproved.js', b'extra')]).read_bytes()
+        p.write_bytes(captured)
+        swap, calls = self.swap_after_read(p, later)
+        with swap:
+            result = self.b.read_reader(p)
+        self.assertEqual(result, {name.removeprefix('assets/'): data for name, data in self.assets.items()})
+        self.assertEqual(calls, [p])
+        self.assertEqual(p.read_bytes(), later)
+
     def test_metadata_cannot_relabel_runtime_reader_or_test_source(self):
         expected = self.binding()
         variants = []
