@@ -1,22 +1,16 @@
 'use client';
-/** `/download`: facts from the deploy's manifest (never a hard-coded version) and the plain-words install note. */
+/**
+ * `/download`: facts from the deploy's manifests (never a hard-coded version) and the plain-words install notes.
+ * The Android part is unchanged; the desktop previews follow it (#desktop) only when the whole-set manifest is valid.
+ */
 import { formatDate, useT } from '@/i18n';
 import { Banner, LinkButton } from '@/components/ui';
 import { PublicShell } from './PublicShell';
+import type { ApkManifest } from '../download/apk-manifest';
+import { DesktopDownloads } from '../download/DesktopDownloads';
+import type { DesktopManifest } from '../download/desktop-manifest';
 
-export interface ApkManifest {
-  file: string;
-  version: string;
-  versionCode: number;
-  buildDate: string;
-  sha256: string;
-  bytes: number;
-  minAndroid: string;
-  applicationId: string;
-  /** Experimental build only: what it is and what it needs, in the deployer's words. */
-  note?: string;
-  requires?: string;
-}
+export type { ApkManifest };
 
 function mb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -25,9 +19,11 @@ function mb(bytes: number): string {
 export function DownloadScreen({
   manifest,
   experimental,
+  desktop = null,
 }: {
   manifest: ApkManifest | null;
   experimental?: ApkManifest | null;
+  desktop?: DesktopManifest | null;
 }) {
   const { t, lang } = useT();
   return (
@@ -35,8 +31,9 @@ export function DownloadScreen({
       <section className="px-4 py-10 wide:px-8 wide:py-16">
         <div className="mx-auto max-w-3xl flex flex-col gap-6">
           <h1 className="font-display text-[2rem] leading-tight wide:text-[2.75rem] break-words [overflow-wrap:anywhere]">
-            {t('download.title')}
+            {desktop ? t('download.desktop.pageTitle') : t('download.title')}
           </h1>
+          {desktop && <h2 className="font-display text-[1.75rem] leading-tight break-words [overflow-wrap:anywhere]">{t('download.title')}</h2>}
           <p className="text-[1.0625rem] leading-relaxed">{t('download.intro')}</p>
           {manifest ? (
             <>
@@ -81,6 +78,7 @@ export function DownloadScreen({
               {t('download.notYet')}
             </Banner>
           )}
+          <DesktopDownloads manifest={desktop} />
         </div>
       </section>
     </PublicShell>

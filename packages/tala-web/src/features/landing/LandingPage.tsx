@@ -2,7 +2,8 @@
 /**
  * Public homepage at `/`. Hero in hiraia.org's proportions: a near-full-viewport photograph with the headline card
  * laid over it (card on the right because the teacher stands left of centre), then what Tala does in three pictures
- * (Showcase.tsx), Our Promise, and one get-started card. Strings only; no literal colours.
+ * (Showcase.tsx), the Download section (DownloadSection.tsx: Android and the desktop previews, from the deploy's
+ * manifests), Our Promise, and one get-started card. Strings only; no literal colours.
  */
 import Link from 'next/link';
 import { useT } from '@/i18n';
@@ -10,10 +11,19 @@ import { useSession } from '@/data/session';
 import { LinkButton } from '@/components/ui';
 import { Feature, PublicShell } from './PublicShell';
 import { Showcase } from './Showcase';
+import { DownloadSection } from './DownloadSection';
+import type { ApkManifest } from '../download/apk-manifest';
+import type { DesktopManifest } from '../download/desktop-manifest';
 
 const PROMISES = ['free', 'offline', 'simple', 'check'] as const;
 
-export function LandingPage() {
+export function LandingPage({
+  android = null,
+  desktop = null,
+}: {
+  android?: ApkManifest | null;
+  desktop?: DesktopManifest | null;
+} = {}) {
   const { t } = useT();
   const { status } = useSession();
   const signedIn = status === 'signedIn';
@@ -104,6 +114,9 @@ export function LandingPage() {
 
       {/* WHAT TALA DOES — three pictures; the hero's arrow lands here (#screens) */}
       <Showcase />
+
+      {/* DOWNLOAD — Android and the desktop previews (#download); hidden entirely when no build is published */}
+      <DownloadSection android={android} desktop={desktop} />
 
       {/* OUR PROMISE */}
       <section className="px-4 py-12 wide:px-8 wide:py-16 bg-forest text-cream">

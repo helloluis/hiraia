@@ -4,6 +4,7 @@ import { uploadsFil } from './parts/uploads.fil';
 import { uiFil } from './parts/ui.fil';
 import { weekFil } from './parts/week.fil';
 import { combineFil } from './parts/combine.fil';
+import { downloadFil } from './parts/download.fil';
 
 /**
  * Filipino interface strings — the default language. Plain teacher-facing Filipino; DepEd terms teachers
@@ -1016,6 +1017,7 @@ export const fil = {
   ...combineFil,
   ...slidesFil,
   ...uploadsFil,
+  ...downloadFil,
   // Weekend class days (Nov 27)
   'setup.weekendHint':
     'Kung may klase ka sa Sabado o Linggo, bibilangin iyon ng Tala bilang araw ng klase at magmumungkahi ng ituturo. Puwede mong baguhin ang mungkahi.',

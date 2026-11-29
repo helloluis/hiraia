@@ -4,6 +4,7 @@ import { uploadsEn } from './parts/uploads.en';
 import { uiEn } from './parts/ui.en';
 import { weekEn } from './parts/week.en';
 import { combineEn } from './parts/combine.en';
+import { downloadEn } from './parts/download.en';
 
 export const en = {
   'app.name': 'Tala',
@@ -976,6 +977,7 @@ export const en = {
   ...combineEn,
   ...slidesEn,
   ...uploadsEn,
+  ...downloadEn,
   // Weekend class days (Nov 27)
   'setup.weekendHint':
     'If you have classes on Saturday or Sunday, Tala counts them as class days and suggests what to teach. You can change the suggestion.',

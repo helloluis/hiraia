@@ -18,6 +18,35 @@ Roll back by hand: `/opt/tala/deploy.sh <previous tag>`.
 Publishing an APK: copy `tala.apk` and `tala-apk.json` into `/var/www/tala-download/` (outside the service state directory, whose mode systemd resets to 0750 on every start, which nginx cannot traverse) (the `/download`
 page reads the manifest at request time; nginx serves the file).
 
+## Desktop previews (Windows and Mac, from `tala-v1-demo.21`)
+
+The homepage Download section (`/#download`) and `/download#desktop` show the desktop installers only from ONE
+whole-set pointer, `/var/www/tala-download/desktop/desktop-latest.json`. Anything missing, partial, mixed or not
+approved hides all three desktop builds; Android is unaffected. Which sets may be shown is decided in
+`packages/tala-web/src/features/download/desktop-manifest.ts`: an approved preview with exactly its tested source
+commit, or a set built from a `tala-v1-demo.N` tag.
+
+Building is automatic; publishing is not.
+- Every pushed `tala-v1-demo.N` (and `tala-desktop-preview-*`) tag runs `.github/workflows/tala-desktop.yml`: Windows
+  x64, Mac Apple silicon and Mac Intel are built and tested natively, and only when all three pass does the complete-set
+  job collect one artifact (kept 3 days). Nothing is uploaded anywhere else. Installed apps never update themselves:
+  teachers download a newer version from the page.
+- A set is published only by the release owner, in a deploy window holding the hiraia deploy lock, after reviewing that
+  run's native evidence, as part of an approved release. `stage-release.py` is
+  `packages/tala-desktop/scripts/stage-release.py` from the release commit (not in the host checkout; copy it in):
+  1. copy the complete set (three installers + `desktop-release.json`) to the host and check it against its manifest;
+  2. `python3 stage-release.py stage <set-dir> /var/www/tala-download/desktop` writes the immutable
+     `<release>/<commit>/` directory (an identical retry is accepted; different bytes at an existing identity are
+     refused). The tool creates it private: `chmod 755` the new directories and `chmod 644` the files;
+  3. `python3 stage-release.py promote /var/www/tala-download/desktop/<release>/<commit> /var/www/tala-download/desktop
+     --base-url https://tala.hiraia.org/download/desktop --expected-latest-sha256 <sha256 of the current pointer, or absent>`
+     reads every file back over public HTTPS, then atomically replaces the pointer; `chmod 644` the pointer afterwards.
+- A failed platform produces no complete set, so the published set stays as it is. Roll back by promoting the previous
+  immutable directory (same command, the current pointer's digest). Withdraw entirely by moving the pointer away: the
+  section disappears and the files stay.
+- nginx serves only `<release>/<40-hex commit>/Tala-<version>-{win-x64.exe,mac-arm64.dmg,mac-x64.dmg}`, each set's
+  `desktop-release.json` and the pointer. Everything else under `/download/desktop/` is a 404.
+
 Backups (not automated yet): `sqlite3 /var/lib/tala/tala.db ".backup '/path/tala-$(date +%F).db'"`.
 
 ## Teaching packs data
