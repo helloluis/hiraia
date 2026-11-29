@@ -31,6 +31,7 @@ class EntrypointTests(unittest.TestCase):
                 stub.write_text('#!/bin/sh\ntouch "$TEST_MUTATION_MARKER"\nexit 99\n')
                 stub.chmod(0o755)
             env = {**os.environ, 'PATH': str(bin_dir) + os.pathsep + os.environ['PATH'],
+                   'HIRAIA_BUILD_ID': 'isolated-fixture',
                    'HIRAIA_CHECKIN_OUTPUT': str(base / 'receipt.json'), 'TEST_MUTATION_MARKER': str(marker)}
             for script in ['deploy/update.sh', 'deploy/voice-demo/install.sh',
                            'deploy/crm/install.sh', 'deploy/vps-monitor/install.sh']:

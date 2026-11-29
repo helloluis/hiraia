@@ -265,6 +265,8 @@ def main():
         root = Path(__file__).resolve().parents[1]
         manifest = json.loads(a.release.read_text()) if a.release else None
         checked_in = checkin_gate.verify(root, manifest['gitCommit'] if manifest else None)
+        if not checked_in.get('buildId'):
+            ap.error('Set HIRAIA_BUILD_ID for this publication')
         receipt_path = os.environ.get('HIRAIA_CHECKIN_OUTPUT')
         if not receipt_path or checkin_gate.external(root, receipt_path).exists():
             ap.error('HIRAIA_CHECKIN_OUTPUT must name a new external publication receipt')

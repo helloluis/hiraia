@@ -3,6 +3,10 @@
 checkin_begin() {
   CHECKIN_ROOT="$1"
   : "${HIRAIA_CHECKIN_OUTPUT:?Set a new external check-in receipt filename}"
+  if [ -z "${HIRAIA_BUILD_ID:-${GITHUB_RUN_ID:-}}" ]; then
+    echo 'Set HIRAIA_BUILD_ID for this operation (CI supplies GITHUB_RUN_ID).' >&2
+    return 1
+  fi
   if [ -e "$HIRAIA_CHECKIN_OUTPUT" ] || [ -e "$HIRAIA_CHECKIN_OUTPUT.before.json" ]; then
     echo 'Check-in receipt exists; inspect the prior attempt before retrying.' >&2
     return 1

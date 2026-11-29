@@ -311,7 +311,7 @@ class RollbackGuardTests(unittest.TestCase):
     def run_main(self, argv):
         FakeBucket.writes = []
         with tempfile.NamedTemporaryFile(suffix='.pem') as key, \
-                patch('checkin_gate.verify', return_value={'commit': 'abc123'}), \
+                patch('checkin_gate.verify', return_value={'commit': 'abc123', 'buildId': 'fixture'}), \
                 patch('checkin_gate.external', return_value=Path(key.name + '.receipt')), \
                 patch.dict('os.environ', {'HIRAIA_CHECKIN_OUTPUT': key.name + '.receipt'}), \
                 patch.object(ota, 'Bucket', FakeBucket), \

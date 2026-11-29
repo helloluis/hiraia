@@ -842,6 +842,8 @@ def main():
     ap.add_argument('--dry-run', action='store_true', help='everything local; upload and flip nothing')
     args = ap.parse_args()
     checked_in = checkin_gate.verify(ROOT)
+    if not checked_in.get('buildId'):
+        ap.error('Set HIRAIA_BUILD_ID for this OTA operation')
     receipt_path = os.environ.get('HIRAIA_CHECKIN_OUTPUT')
     if not args.dry_run and (not receipt_path or checkin_gate.external(ROOT, receipt_path).exists()):
         ap.error('HIRAIA_CHECKIN_OUTPUT must name a new external OTA receipt')

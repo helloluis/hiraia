@@ -8,6 +8,8 @@ root=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(root/'deploy'))
 import checkin_gate,os
 checked_in=checkin_gate.verify(root)
+if not checked_in.get('buildId'):
+ raise SystemExit('Set HIRAIA_BUILD_ID for this publication')
 receipt_path=os.environ.get('HIRAIA_CHECKIN_OUTPUT')
 if not receipt_path or checkin_gate.external(root,receipt_path).exists():
  raise SystemExit('HIRAIA_CHECKIN_OUTPUT must name a new external receipt')

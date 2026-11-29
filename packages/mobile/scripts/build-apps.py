@@ -50,6 +50,8 @@ def run(command, log, env, cwd=MOBILE):
 
 def build(directory, env):
     checked_in = checkin_gate.verify(ROOT)
+    if not checked_in.get('buildId'):
+        raise checkin_gate.GateError('Set HIRAIA_BUILD_ID for this build')
     directory.mkdir(parents=True, exist_ok=False)
     # One formal model gate per pair, before either APK. No skip-gate release mode.
     initial = source_digest()
