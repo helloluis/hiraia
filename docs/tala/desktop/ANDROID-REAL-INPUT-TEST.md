@@ -237,3 +237,41 @@ package only. It never applies to the signed candidate, another package or
 production accounts; no reinstall or rebuild is requested. The driver itself
 still never clears data. Attempt 3 remains held for the corrected source's
 review, preservation, gate, original-build APK binding and readiness evidence.
+
+Attempt 3 used preserved host source `a09c5c98c`, the original 475f6763 test APK
+and the verified fresh disposable state after that one reset. It was refused
+before any native JSON report: the current focus became null during the test's
+own non-focusable startup splash. Owner report `5cd07f3b` records null at +3.71,
++5.26, +7.15 and +8.43 seconds, with the exact current `mFocusedApp` component
+`org.hiraia.tala.offline.test/org.hiraia.tala.offline.OfflineActivity` and current
+`Window #8` titled `Splash Screen org.hiraia.tala.offline.test`. No reader window,
+ANR, keyguard or foreign blocker appeared. The generic three-second bound stopped
+the cold first WebView launch before it could draw. The device again retains
+partial setup state; no material-save or cold-reopen result passed. Complete
+process maps showed x86_64 library paths and zero ARM library paths, so this run
+is native x86_64 emulator evidence, not translated ARM execution.
+
+Before another attempt, the three distinct failures are retained: (1) stale
+no-SIM data preference, (2) SystemUI ANR plus report-format mismatch, and (3) own
+cold-start splash longer than the generic focus grace. No unchanged retry or
+successful Android material test is inferred from any of them.
+
+Coordinator decision `e91ee0a0` permits only a host-driver launch correction:
+null focus must have **both** the exact current activity component above and
+the test's own current splash entry, before the reader is first observed. One
+30-second limit is anchored to the instrumentation launch; successive splash
+samples or a return to Home cannot renew it. Once the reader has appeared, that
+allowance cannot return. Other null states retain the three-second bound, Home
+after the reader retains ten seconds, and the overall phase retains 480 seconds.
+Live blockers and malformed focus still refuse before this classification.
+Historical `LAST ANR` content cannot establish ownership. Neither null nor Home
+dispatches input or exports. Evidence records the launch/deadline timestamps
+and the ownership observation at each poll, with full dumps when it changes.
+
+The scoped fixtures cover the recorded sequence followed by reader focus,
+exact deadline expiry, missing/wrong/historical ownership, positive blockers,
+no grace after reader focus and no export/input during owned splash. These are
+host-only controls. Binder, Kotlin, reader, runtime and APK remain unchanged.
+Attempt 4 and any further disposable reset remain held for the exact source
+review and the coordinator's separate execution decision; the driver itself
+still performs no clear, install, overlay dismissal or forced focus.

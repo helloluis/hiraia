@@ -32,6 +32,15 @@ def focus(package):
     return window_dump('  mCurrentFocus=Window{abc u0 ' + package + '/.ReaderActivity}')
 
 
+def launch_dump():
+    # Exact relevant lines in owner-retained attempt-3 excerpts 002/003;
+    # names/hashes of the full dumps remain in the handoff evidence.
+    return window_dump(
+        'mCurrentFocus=null\n'
+        'mFocusedApp=ActivityRecord{219495721 u0 org.hiraia.tala.offline.test/org.hiraia.tala.offline.OfflineActivity t7}',
+        '  Window #8 Window{eb6b1ba u0 Splash Screen org.hiraia.tala.offline.test}:')
+
+
 class RecordedDriver(Driver):
     def __init__(self, output):
         self.output = output
@@ -179,6 +188,92 @@ class DriverContract(unittest.TestCase):
             self.driver.window = window
             with self.assertRaisesRegex(ValueError, 'live window sections'):
                 self.driver.focus('save')
+
+    def test_recorded_owned_splash_sequence_waits_then_reaches_reader(self):
+        monitor = MODULE['FocusWindow'](launch_at=0)
+        self.driver.window = launch_dump()
+        for now in (3.71, 5.26, 7.15, 8.43):
+            with patch.object(MODULE['time'], 'monotonic', return_value=now):
+                package = self.driver.focus('save')
+            self.assertIsNone(package); self.assertTrue(self.driver.own_splash)
+            monitor.observe(package, 'home', now, own_splash=self.driver.own_splash)
+        self.driver.window = focus(PACKAGE)
+        self.assertEqual(self.driver.focus('save'), PACKAGE)
+        self.assertFalse(self.driver.own_splash)
+        monitor.observe(PACKAGE, 'home', 10)
+        self.assertTrue(monitor.reader_seen)
+
+    def test_launch_deadline_is_anchored_once_and_expires_at_thirty_seconds(self):
+        monitor = MODULE['FocusWindow'](launch_at=100)
+        monitor.observe(None, 'home', 103.71, own_splash=True)
+        monitor.observe('home', 'home', 110)
+        monitor.observe(None, 'home', 129.99, own_splash=True)
+        with self.assertRaisesRegex(ValueError, 'within 30 seconds'):
+            monitor.observe(None, 'home', 130, own_splash=True)
+
+    def test_owned_splash_after_reader_cannot_renew_launch_grace(self):
+        monitor = MODULE['FocusWindow'](launch_at=0)
+        monitor.observe(None, 'home', 3.71, own_splash=True)
+        monitor.observe(PACKAGE, 'home', 10)
+        monitor.observe(None, 'home', 20, own_splash=True)
+        with self.assertRaisesRegex(ValueError, '3 seconds'):
+            monitor.observe(None, 'home', 23, own_splash=True)
+
+    def test_launch_ownership_requires_both_exact_current_entries(self):
+        owned = launch_dump()
+        app = 'mFocusedApp=ActivityRecord{219495721 u0 org.hiraia.tala.offline.test/org.hiraia.tala.offline.OfflineActivity t7}'
+        splash = '  Window #8 Window{eb6b1ba u0 Splash Screen org.hiraia.tala.offline.test}:'
+        variants = [owned.replace(app, ''), owned.replace(splash, ''),
+                    owned.replace(app, app.replace('OfflineActivity', 'OtherActivity')),
+                    owned.replace(app, app.replace('org.hiraia.tala.offline.test/', 'com.other.app/')),
+                    owned.replace(splash, splash.replace('offline.test}', 'offline.test.other}')),
+                    owned.replace(app, app + '\n' + app),
+                    window_dump('mCurrentFocus=null', history=app + '\n' + splash),
+                    window_dump('mCurrentFocus=null\n' + app, history=splash)]
+        for window in variants:
+            with self.subTest(window=window):
+                self.driver.window = window
+                self.assertIsNone(self.driver.focus('save')); self.assertFalse(self.driver.own_splash)
+                monitor = MODULE['FocusWindow'](launch_at=0)
+                monitor.observe(None, 'home', 1, own_splash=self.driver.own_splash)
+                with self.assertRaisesRegex(ValueError, '3 seconds'):
+                    monitor.observe(None, 'home', 4, own_splash=self.driver.own_splash)
+
+    def test_positive_blockers_and_malformed_focus_override_owned_splash(self):
+        for window, policy, error in [
+                (launch_dump(), 'mKeyguardShowing=true', 'Keyguard'),
+                (launch_dump().replace('WINDOW MANAGER TRACE',
+                 '  Window #0 Window{anr u0 Application Not Responding: com.android.systemui}:\nWINDOW MANAGER TRACE'), '', 'ANR'),
+                (launch_dump().replace('mCurrentFocus=null', 'mCurrentFocus=Window{other u0 com.other.app/.Activity}'), '', 'Foreign'),
+                (launch_dump().replace('mCurrentFocus=null', 'mCurrentFocus=malformed'), '', 'verified package')]:
+            self.driver.window, self.driver.policy = window, policy
+            with self.assertRaisesRegex(ValueError, error):
+                self.driver.focus('save')
+
+    def test_actual_phase_owned_splash_with_pending_marker_dispatches_no_input(self):
+        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        request = {'id': '12345678-1234-1234-1234-123456789abc'}
+        clock = [0]
+        observations = iter([(0, focus('com.android.launcher3')),
+                             *((now, launch_dump()) for now in (3.71, 5.26, 7.15, 8.43)),
+                             (9, focus('com.android.launcher3'))])
+        def observed(phase, **kwargs):
+            clock[0], self.driver.window = next(observations)
+            return Driver.focus(self.driver, phase, **kwargs)
+        def popen(command, stdout, **kwargs):
+            stdout.write(stream(report).encode()); stdout.flush()
+            polls = iter([None, None, None, None, 0])
+            return type('Process', (), {'returncode': 0, 'poll': lambda self: next(polls)})()
+        with patch.object(subprocess, 'Popen', popen), patch.object(MODULE['time'], 'sleep'), \
+             patch.object(MODULE['time'], 'monotonic', side_effect=lambda: clock[0]), \
+             patch.object(self.driver, 'private', return_value=request), \
+             patch.object(self.driver, 'focus', side_effect=observed), \
+             patch.object(self.driver, 'export') as export, patch.object(self.driver, 'shell') as shell:
+            self.assertEqual(self.driver.phase('cold'), report)
+        export.assert_not_called(); shell.assert_not_called(); self.assertEqual(self.driver.seen, set())
+        timing = json.loads((self.output / 'cold-timing.json').read_text())
+        self.assertEqual(timing, {'instrumentationLaunchMonotonic': 0, 'ownedSplashDeadlineMonotonic': 30,
+                                  'phaseDeadlineMonotonic': 480})
 
     def test_malformed_and_ambiguous_focus_never_receive_transition_grace(self):
         for window in ('mCurrentFocus=unparseable', 'mCurrentFocus=null\nmCurrentFocus=null'):

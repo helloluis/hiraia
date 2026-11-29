@@ -48,9 +48,7 @@ def native_report(text):
     return report, int(tail.rsplit(':', 1)[1])
 
 
-def focused_package(window, policy):
-    if re.search(r'\b(?:mShowingLockscreen|mKeyguardShowing|isStatusBarKeyguard|showing|showingAndNotOccluded)=true\b', policy):
-        raise ValueError('Keyguard blocks test input')
+def live_window_sections(window):
     # The dedicated AVD's full dump has explicit top-level sections. LAST ANR
     # may contain an old focus/window dump; it is never current blocker evidence.
     headers = list(re.finditer(r'^WINDOW MANAGER [^\r\n]+ \(dumpsys window ([a-z]+)\)[ \t]*\r?$',
@@ -62,7 +60,13 @@ def focused_package(window, policy):
             sections[header[1]].append(window[header.end():end])
     if any(len(parts) != 1 for parts in sections.values()):
         raise ValueError('Cannot verify live window sections')
-    displays, windows = sections['displays'][0], sections['windows'][0]
+    return sections['displays'][0], sections['windows'][0]
+
+
+def focused_package(window, policy):
+    if re.search(r'\b(?:mShowingLockscreen|mKeyguardShowing|isStatusBarKeyguard|showing|showingAndNotOccluded)=true\b', policy):
+        raise ValueError('Keyguard blocks test input')
+    displays, windows = live_window_sections(window)
     live_focus = re.findall(r'^\s*m(?:CurrentFocus|FocusedWindow)=(.*)$', displays, re.MULTILINE)
     live_windows = re.findall(r'^\s*Window #[0-9]+ (Window\{[^\r\n]*\})', windows, re.MULTILINE)
     if any('Application Not Responding:' in title for title in live_focus + live_windows):
@@ -78,15 +82,39 @@ def focused_package(window, policy):
     return match.group(1)
 
 
+def own_launch_splash(window):
+    # Optional evidence for the one launch grace, never a substitute for the
+    # current-focus/positive-blocker checks. Historical sections are excluded.
+    displays, windows = live_window_sections(window)
+    apps = re.findall(r'^\s*mFocusedApp\s*=\s*(.*)$', displays, re.MULTILINE)
+    component = PACKAGE + '/org.hiraia.tala.offline.OfflineActivity'
+    if len(apps) != 1 or not re.fullmatch(r'ActivityRecord\{[^{}\r\n]*\}', apps[0]):
+        return False
+    if re.findall(r'[a-zA-Z0-9_.]+/[a-zA-Z0-9_.$]+', apps[0]) != [component]:
+        return False
+    splash = re.findall(r'^\s*Window #[0-9]+ Window\{[^{}\r\n]*\sSplash Screen '
+                        + re.escape(PACKAGE) + r'\}:?[ \t]*$', windows, re.MULTILINE)
+    return len(splash) == 1
+
+
 class FocusWindow:
     """Only observed transient states receive time; no input is synthesized."""
-    def __init__(self):
+    def __init__(self, launch_at=None):
         self.reader_seen = False
         self.missing_since = None
         self.home_since = None
+        self.launch_at = launch_at
+        self.launch_grace_used = False
 
-    def observe(self, package, home, now):
-        if package is None:
+    def observe(self, package, home, now, *, own_splash=False):
+        launch = package is None and own_splash and not self.reader_seen and self.launch_at is not None
+        if launch:
+            self.launch_grace_used = True
+        if self.launch_grace_used and not self.reader_seen and now - self.launch_at >= 30:
+            raise ValueError('Owned splash launch did not reach the reader within 30 seconds')
+        if launch:
+            self.missing_since = None
+        elif package is None:
             if self.missing_since is None:
                 self.missing_since = now
             if now - self.missing_since >= 3:
@@ -212,14 +240,17 @@ class Driver:
         # not atomic with Kotlin input: Android's UID input guard remains final.
         window = self.text('dumpsys', 'window')
         policy = self.text('dumpsys', 'window', 'policy')
+        self.own_splash = False
         def retain(state, required=False):
             now = time.monotonic()
             with (self.output / 'focus-observations.jsonl').open('a') as observations:
                 observations.write(json.dumps({'atMonotonic': now, 'phase': phase, 'focus': state,
-                                               'readerSeen': reader_seen, 'documentPending': document_pending}) + '\n')
-            if not force and not required and state == self.focus_log_state and now - self.focus_log_at < 15:
+                                               'readerSeen': reader_seen, 'documentPending': document_pending,
+                                               'ownLaunchSplash': self.own_splash}) + '\n')
+            signature = (state, self.own_splash)
+            if not force and not required and signature == self.focus_log_state and now - self.focus_log_at < 15:
                 return None
-            self.focus_log_state, self.focus_log_at = state, now
+            self.focus_log_state, self.focus_log_at = signature, now
             self.focus_sequence += 1
             stem = f'focus-{self.focus_sequence:03}-{phase}'
             (self.output / (stem + '-windows.txt')).write_text(window + '\n')
@@ -234,6 +265,7 @@ class Driver:
             self.home_package = matches[0]
         try:
             package = focused_package(window, policy)
+            self.own_splash = package is None and own_launch_splash(window)
             allowed = package is None or package in (PACKAGE, self.home_package)
             if document_pending and package and package.endswith('.documentsui'):
                 allowed = True
@@ -328,9 +360,13 @@ class Driver:
             time.sleep(0.2)
         command = [self.adb, '-s', self.serial, 'shell', shlex.join(instrumentation_args(phase))]
         with log.open('xb') as stream:
+            launched = time.monotonic()
             process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT)
-            deadline = time.monotonic() + 480
-            monitor = FocusWindow()
+            deadline = launched + 480
+            (self.output / (phase + '-timing.json')).write_text(json.dumps({
+                'instrumentationLaunchMonotonic': launched, 'ownedSplashDeadlineMonotonic': launched + 30,
+                'phaseDeadlineMonotonic': deadline}) + '\n')
+            monitor = FocusWindow(launch_at=launched)
             try:
                 while process.poll() is None:
                     if time.monotonic() > deadline:
@@ -339,7 +375,8 @@ class Driver:
                     try:
                         focus = self.focus(phase, reader_seen=monitor.reader_seen,
                                            document_pending=bool(request and request.get('id') not in self.seen))
-                        monitor.observe(focus, self.home_package, time.monotonic())
+                        monitor.observe(focus, self.home_package, time.monotonic(),
+                                        own_splash=getattr(self, 'own_splash', False))
                     except ValueError:
                         if process.poll() is not None:
                             break  # Normal completion may already have returned to Home.
