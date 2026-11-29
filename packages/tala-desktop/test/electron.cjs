@@ -3,7 +3,8 @@
 const { _electron: electron } = require('playwright');
 const { httpsFixture } = require('./https-fixture.cjs');
 const { bounded, captureMacDesktop, closeElectron, linuxHeadlessArgs } = require('./harness.cjs');
-const { waitForNativeFullscreenEntry } = require('./fullscreen-trace.cjs');
+const { waitForNativeFullscreenEntry, installFullscreenTrace, collectFullscreenTrace, traceRendererFullscreen } = require('./fullscreen-trace.cjs');
+const { failureEvidence } = require('./native-evidence.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -15,14 +16,14 @@ const origin = 'https://tala.hiraia.org';
 const nonce = crypto.randomUUID();
 let app, fixture, offline = false;
 let negativeStatus, dnsFailure, tcpAttempts = 0, nonLoopbackConnections;
-const results = [], netlogs = [];
+const results = [], netlogs = [], fullscreenTraces = [];
 const output = path.join(root, 'test-output');
 let currentCheck = 'starting local HTTPS fixture', currentStep;
 const windowSteps = [];
 function progress(error) {
   fs.mkdirSync(output, { recursive: true });
   fs.writeFileSync(path.join(output, `progress-shell-${process.platform}-${process.arch}.json`), JSON.stringify({
-    currentCheck, currentStep, windowSteps, results, ...(error ? { error: error.name + ': ' + error.message.split('\n')[0] } : {}),
+    currentCheck, currentStep, windowSteps, results, ...(error ? { error: failureEvidence(error) } : {}),
   }, null, 2));
 }
 function serve(req, res) {
@@ -40,13 +41,24 @@ async function launch() {
   app = await electron.launch({ chromiumSandbox: true,
     ...(process.env.TALA_DESKTOP_EXECUTABLE ? { executablePath: process.env.TALA_DESKTOP_EXECUTABLE, args } : { args: [...args, root] }),
     env: { ...process.env, TALA_DESKTOP_TEST: '1', TALA_DESKTOP_TEST_ORIGIN: origin, TALA_DESKTOP_TEST_PROFILE: profile } });
+  await installFullscreenTrace(app);
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000);
   await page.getByRole('heading', { name: 'Local fixture' }).waitFor();
+  // The first document may have loaded before addInitScript was installed.
+  // The observer is idempotent and uses the real methods, without changing input.
+  await page.evaluate(traceRendererFullscreen);
   const health = await page.evaluate(() => fetch('/fixture-health').then(r => r.json()));
   assert.deepEqual(health, { environment: 'local', nonce });
   assert.ok(fixture.requests.some(r => r.path === '/fixture-health'));
   return page;
+}
+async function stop() {
+  if (!app) return;
+  fullscreenTraces.push(await collectFullscreenTrace(app, bounded));
+  fs.mkdirSync(output, { recursive: true });
+  fs.writeFileSync(path.join(output, `fullscreen-shell-${process.platform}-${process.arch}.json`), JSON.stringify(fullscreenTraces, null, 2));
+  await closeElectron(app); app = null;
 }
 async function check(name, fn) {
   currentCheck = name; currentStep = undefined; progress();
@@ -55,12 +67,14 @@ async function check(name, fn) {
 }
 async function windowStep(name, fn) {
   currentStep = name; progress(); console.log('STEP', name);
-  await bounded(fn(), 15000, name);
+  const observation = await bounded(fn(), 15000, name);
   const state = await bounded(app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0];
-    return { events: global.__windowEvents || [], fullScreen: win.isFullScreen(), size: win.getSize() };
+    return { events: global.__windowEvents || [], fullScreen: win.isFullScreen(),
+      simpleFullscreen: process.platform === 'darwin' ? win.isSimpleFullScreen() : null,
+      bounds: win.getBounds(), size: win.getSize() };
   }), 2000, name + ' diagnostics');
-  windowSteps.push({ name, status: 'passed', ...state }); progress();
+  windowSteps.push({ name, status: 'passed', ...state, ...(observation ? { observation } : {}) }); progress();
 }
 async function waitWindowEvent(name) {
   // Poll the recorded event, not a raw unbounded event Promise in app.evaluate.
@@ -144,24 +158,30 @@ async function waitWindowEvent(name) {
       if (process.platform === 'darwin') {
         const actual = await waitForNativeFullscreenEntry(app, page.url());
         assert.equal(actual.mode, 'simple-current-desktop');
+        return actual;
       }
     });
     await windowStep('exit HTML fullscreen and restore the macOS presentation mode', async () => {
       await page.evaluate(() => document.exitFullscreen());
       await page.waitForFunction(() => !document.fullscreenElement, null, { polling: 100 });
-      if (process.platform === 'darwin') assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isSimpleFullScreen()), false);
+      if (process.platform === 'darwin') assert.deepEqual(await app.evaluate(({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows()[0];
+        return { simple: win.isSimpleFullScreen(), native: win.isFullScreen() };
+      }), { simple: false, native: false });
     });
     if (process.platform === 'darwin') await windowStep('ordinary native window fullscreen remains available and owned by the teacher', async () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(true));
       await waitWindowEvent('enter-full-screen');
       await page.getByRole('button', { name: 'Present' }).click();
       await page.waitForFunction(() => !!document.fullscreenElement);
+      const actual = await waitForNativeFullscreenEntry(app, page.url(), { expectedMode: 'existing-native-fullscreen' });
       assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isSimpleFullScreen()), false);
       await page.evaluate(() => document.exitFullscreen());
       await page.waitForFunction(() => !document.fullscreenElement);
       assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), true);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false));
       await waitWindowEvent('leave-full-screen');
+      return actual;
     });
     await windowStep('resize after fullscreen exit and verify resulting bounds', async () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 600));
@@ -172,7 +192,7 @@ async function waitWindowEvent(name) {
   await check('persistent secure cookie reaches fixture after relaunch', async () => {
     await page.evaluate(() => fetch('/set-session'));
     await app.evaluate(async ({ session }) => session.fromPartition('persist:tala').cookies.flushStore());
-    await closeElectron(app); app = null; page = await launch();
+    await stop(); page = await launch();
     assert.equal(await page.evaluate(() => fetch('/check-session').then(r => r.text())), 'present');
   });
   await check('network loss recovery and retry stays local', async () => {
@@ -183,7 +203,7 @@ async function waitWindowEvent(name) {
     await page.getByRole('link', { name: 'Try again' }).click();
     await page.getByRole('heading', { name: 'Local fixture' }).waitFor();
   });
-  await closeElectron(app); app = null;
+  await stop();
   await check('network log contains no non-loopback TCP connection', async () => {
     const connections = [];
     for (const file of netlogs) {
@@ -207,5 +227,5 @@ async function waitWindowEvent(name) {
   progress(error); captureMacDesktop(output);
   console.error(error.name + ': ' + error.message.split('\n')[0]); process.exitCode = 1;
 }).finally(async () => {
-  await closeElectron(app); await fixture?.close(); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  await stop(); await fixture?.close(); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });

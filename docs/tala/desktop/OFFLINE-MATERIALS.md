@@ -642,3 +642,37 @@ runs the moved test. This is local source/test evidence only. Workflow, package,
 locks, app runtime, shared Presenter and Android remain unchanged from f743.
 New native acceptance still requires the next reviewed preview; no new release
 or publication is claimed.
+
+### Offline-8 results and the macOS observation correction
+
+Release-owner results for run `46304473485`, source `6b0395fe1`: Windows
+passed shell 10/10 and the offline walk 22/22. All three interrupted updates
+resumed at byte 65536 with the previous copy retained after cold restart. Both
+decks passed ordinary exit and two rapid reopens with usable controls. This is
+native Windows evidence for the account-verification fix; it does not establish
+macOS behavior.
+
+Both Macs stopped in the shell fullscreen check, before the offline walk.
+The test chose a legacy native-Space event wait because it inferred the mode
+from `getLastWebPreferences().disableHtmlFullscreenWindowResize`. The error
+identifies that branch; the preference readback is not an observation of the
+window mode. The screenshots are consistent with simple fullscreen, but do not
+establish a Mac pass. All earlier attempts remain recorded.
+
+The test now observes `isSimpleFullScreen`, `isFullScreen`, the actual display
+bounds and the DOM fullscreen element, under a bounded deadline. Normal HTML
+presentation must be in current-desktop simple fullscreen and cover the whole
+display; a large ordinary window is refused. The separate teacher-owned native
+fullscreen control explicitly selects that expected mode and checks that HTML
+exit leaves it intact. Missing/ambiguous windows, incomplete bounds, absent DOM
+fullscreen, a wrong mode and stalled observations refuse. No preference readback
+or native entry event is used to select the mode.
+
+The shell walk now records the same observation-only fullscreen traces as the
+feature and offline walks, including display bounds, plus full failure details.
+It saves traces before relaunch and on failure, and checks that ordinary exit
+restores both mode flags. The focused fixture controls exercise the actual
+serialized observer with fake windows; they are not native Mac evidence. App
+runtime, Presenter, Android, workflow, packages and locks are unchanged. Both
+Macs still require the subsequent reviewed native shell, feature and offline
+walks before integration or any publication decision.
