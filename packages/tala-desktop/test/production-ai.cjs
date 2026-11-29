@@ -14,7 +14,8 @@ const { installProductionGuard } = require('./production-guard.cjs');
 const { preflight } = require('./linux-preflight.cjs');
 const { readOwnerResume } = require('./owner-resume.cjs');
 const root = path.resolve(__dirname, '..');
-const web = path.resolve(root, '../tala-web');
+const fixturePaths = require('../scripts/checkin.cjs').fixturePaths();
+const web = fixturePaths.web;
 const webRequire = createRequire(path.join(web, 'package.json'));
 const [mode, base] = process.argv.slice(2);
 assert.equal(process.env.TALA_DESKTOP_PRODUCTION_TEST_APPROVAL, 'rq_czqd79ie');
@@ -118,8 +119,8 @@ async function waitMacPresentation(event) {
   throw new Error('Native presentation transition deadline');
 }
 async function runChecks() {
-  execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), path.join(__dirname, 'production-seed.mts'), '--validate-only'], { cwd: web, stdio: 'pipe', timeout: 15000 });
-  execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), path.join(__dirname, 'production-fixture-check.mts')], { cwd: web, stdio: 'pipe', timeout: 15000 });
+  execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), path.join(fixturePaths.tests, 'production-seed.mts'), '--validate-only'], { cwd: web, stdio: 'pipe', timeout: 15000 });
+  execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), path.join(fixturePaths.tests, 'production-fixture-check.mts')], { cwd: web, stdio: 'pipe', timeout: 15000 });
   active();
   const args = [...(native ? [] : linuxHeadlessArgs()), '--user-data-dir=' + profile];
   app = await electron.launch({ chromiumSandbox: true,
@@ -162,7 +163,7 @@ async function runChecks() {
   await page.waitForURL(u => !['/register', '/sign-in'].includes(u.pathname));
   const me = await identity();
   active();
-  execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), path.join(__dirname, 'production-seed.mts'), base, seedPath, me.id, mode], {
+  execFileSync(process.execPath, [webRequire.resolve('tsx/cli'), path.join(fixturePaths.tests, 'production-seed.mts'), base, seedPath, me.id, mode], {
     cwd: web, stdio: 'pipe', timeout: 60000,
     env: { ...process.env, TALA_TEST_EMAIL: email, TALA_TEST_PASSWORD: password },
   });

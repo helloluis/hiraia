@@ -677,3 +677,31 @@ using the fixed function passes. No new promotion, deployment or native rebuild 
 Permanent links, exact hashes, current pipeline behavior and evidence are in
 [PUBLICATION-20261129.md](PUBLICATION-20261129.md). The old candidate remains a dated
 historical record with a prominent link to the publication report.
+# 29 November 2026 — separate source-preservation integration candidate
+
+- Luis authorized scoped preservation commits and ordinary branch pushes after trigger
+  review. No product tag, native build, deployment or publication was run for this patch.
+- Three retention-doc corrections are preserved in `49aca3779`; the five old synthetic
+  accounts remain by Luis's decision. No cleanup question is open.
+- Full isolated worktree `desktop-checkin`, branch `audit/tala-desktop-checkin-20261129`,
+  starts at demo.21 `3e5147553` and merges the accepted desktop follow-up/retention docs.
+  The main/shared checkout and published artifacts are untouched.
+- Coordinator-owned common gate v2 is copied with its exact hashes; the updated common
+  fixture quotes Windows Python executable paths. Build, collection and publication
+  entrypoints bind clean reviewed full source to a freshly read GitHub ref. Historical
+  installer tags are checked independently of the publisher's current source.
+- CI consumes explicit owner review JSON from the annotated tag. It never grants rights
+  or trigger approval itself. A byte-verified temporary Git snapshot supplies only the
+  isolated web fixture because the unrelated full-workspace mobile lock mismatch remains.
+- Fixture results: common 12/12; Python desktop/publication 17/17; Node 18/18, on Linux.
+  Real loopback HTTPS rollback remains covered. No native evidence for the NEW hooks.
+  The first Node run failed before the Linux dependency negative control because this
+  new worktree had no package dependencies; reusing dependencies with the identical npm
+  lock made that fixture pass. No production access or unchanged retry occurred.
+- [CHECKIN.md](CHECKIN.md) describes adoption, exact scope, review/tag format, full-tool
+  host prerequisite, append-only receipts, failure reconciliation and retention limits.
+- Raw CI preservation remains pending with the release owner; permanent published
+  installer URLs/hashes and the earlier native evidence remain as previously recorded.
+- The confirmed offline-materials brief (`rq_mak6xtbp`, `rq_48hghuan`) is a separate
+  implementation lane. It changes the future product scope but is not mixed into this
+  preservation patch and does not authorize a new production release.

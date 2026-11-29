@@ -1,4 +1,5 @@
 module.exports = {
+  beforePack: require('./scripts/checkin.cjs').beforePack,
   appId: 'org.hiraia.tala.desktop', productName: 'Tala', asar: true,
   directories: { output: 'dist', buildResources: 'assets' },
   files: ['src/**', 'assets/icon.png', 'build-meta.json', 'package.json'],

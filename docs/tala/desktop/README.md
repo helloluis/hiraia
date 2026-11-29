@@ -13,6 +13,10 @@ links, exact hashes, source commits, independent public checks and the remaining
 
 Node 24 and npm; dependencies are pinned in the package's own `package-lock.json`.
 The workspace exclusion prevents changes to the web/Android dependency lock.
+For this candidate's new source-preservation gate, first follow [CHECKIN.md](CHECKIN.md):
+full clean checkout, named external source review, freshly verified remote ref and
+external operation receipts. This gate patch has not been deployed or exercised in
+a new native CI run; it leaves the published previews unchanged.
 
 ```
 cd packages/tala-desktop
@@ -33,7 +37,9 @@ is explicitly ad-hoc signed, **not Developer ID signed or notarized**.
 
 Release-tag versions are `0.1.N`, matching `tala-v1-demo.N`; preview versions are 0.1.0.
 Each installer manifest records release tag, full source commit, dirty flag, platform,
-architecture, Electron version, bytes and SHA256. CI refuses dirty package sources.
+architecture, Electron version, bytes and SHA256. The gate refuses dirty full source,
+unreviewed commits and remote ref mismatches, then records installer hashes separately
+from native test evidence.
 
 ## Pipeline and failure behavior
 

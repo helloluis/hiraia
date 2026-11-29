@@ -45,7 +45,32 @@ test('complete-set gate rejects missing/tampered/mixed builds before writing a r
     assert.throws(() => collect(dir, output), /Missing native local-server feature/);
     assert.equal(fs.existsSync(output), false, 'Passed checks cannot hide a teardown failure');
     fs.writeFileSync(featurePath, JSON.stringify(features));
-    assert.equal(collect(dir, output).artifacts.length, 3);
+    const proof = { commit: 'a'.repeat(40), tree: 'c'.repeat(40),
+      remote: { commit: 'a'.repeat(40), ref: 'refs/tags/test', repository: 'https://github.com/fixture/fixture' },
+      review: { sha256: 'd'.repeat(64) } };
+    assert.throws(() => collect(dir, output, proof), /ENOENT/);
+    assert.equal(fs.existsSync(output), false, 'native checks alone cannot replace source preservation evidence');
+    for (const key of required) {
+      const manifestFile = path.join(dir, `manifest-${key}.json`);
+      const manifestBytes = fs.readFileSync(manifestFile);
+      const metadata = JSON.parse(manifestBytes);
+      fs.writeFileSync(path.join(dir, `checkin-build-${key}.json`), JSON.stringify({ ...proof,
+        operation: `tala-desktop-build-${key}`, preflight: { commit: proof.commit },
+        completedAt: 'fixture', verification: 'synthetic test only', artifacts: [
+          { name: metadata.file, bytes: metadata.bytes, sha256: metadata.sha256 },
+          { name: path.basename(manifestFile), bytes: manifestBytes.length, sha256: hash(manifestBytes) },
+        ] }));
+    }
+    assert.throws(() => collect(dir, output, { ...proof, commit: 'b'.repeat(40) }), /source\/tag mismatch/);
+    const receiptFile = path.join(dir, 'checkin-build-win32-x64.json');
+    const receipt = JSON.parse(fs.readFileSync(receiptFile));
+    for (const change of [{ tree: 'f'.repeat(40) }, { artifacts: [] }, { review: { sha256: '0'.repeat(64) } }]) {
+      fs.writeFileSync(receiptFile, JSON.stringify({ ...receipt, ...change }));
+      assert.throws(() => collect(dir, output, proof), /source build receipt/);
+      assert.equal(fs.existsSync(output), false);
+    }
+    fs.writeFileSync(receiptFile, JSON.stringify(receipt));
+    assert.equal(collect(dir, output, proof).artifacts.length, 3);
     assert.throws(() => collect(dir, output), /EEXIST/);
     fs.rmSync(output, { recursive: true });
     const release = 'tala-desktop-preview-production-1';

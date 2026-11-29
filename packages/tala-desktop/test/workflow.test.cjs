@@ -21,3 +21,15 @@ for (const eol of ['LF', 'CRLF']) test(`production tag and prior native-local su
   assert.equal(eligible('tala-desktop-preview-production-1'), true);
   assert.match(yaml, /retention-days: 3/);
 });
+test('both jobs gate full source on explicit annotated owner review; fixture projection stays separate', () => {
+  const yaml = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/tala-desktop.yml'), 'utf8').replace(/\r\n/g, '\n');
+  assert.doesNotMatch(yaml, /sparse-checkout|--rights-reviewed|--triggers-reviewed|workflow_dispatch:|pull_request:/);
+  assert.equal((yaml.match(/fetch-depth: 0/g) || []).length, 2);
+  assert.equal((yaml.match(/checkin.py tag-review --ref/g) || []).length, 2);
+  assert.ok(yaml.indexOf('checkin.py tag-review') < yaml.indexOf('npm ci'));
+  assert.match(yaml, /working-directory: \$\{\{ runner.temp \}\}\/tala-desktop-web/);
+  assert.match(yaml, /checkin.py fixture-workspace/);
+  assert.match(yaml, /checkin-build-\*\.json/);
+  assert.match(yaml, /scripts\/collect.cjs "\$RUNNER_TEMP\/tala-flat" "\$RUNNER_TEMP\/tala-complete"/);
+  assert.doesNotMatch(yaml, /git push|scripts\/stage-release.py|continue-on-error/);
+});
