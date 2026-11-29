@@ -1,11 +1,15 @@
-"""Tala's check-in hooks, end to end in a sandbox: a fixture repository carrying the real deploy kit and the frozen
-gate, a local bare remote standing in for GitHub (through a URL rewrite in a throwaway Git config), a fake host root,
-and fake pnpm/systemctl/curl/chown/journalctl that only log. No network, no root, nothing outside a temporary folder.
+"""Tala's check-in hooks, end to end in a sandbox: a fixture repository laid out like the real one (host set, mobile
+package, docs) carrying the real deploy kit and the frozen gate, a local bare remote standing in for GitHub (through a
+URL rewrite in a throwaway Git config), a fake host root, fake pnpm/systemctl/curl/chown/journalctl/node that only
+log, fake mobile build scripts, and a local HTTPS server for read-backs (real /usr/bin/curl, a throwaway certificate).
+No network, no root, no real build, nothing outside a temporary folder.
 
     python3 -I -B packages/tala-server/deploy/checkin/test_tala_checkin.py
 """
+import argparse
 import hashlib
 import http.server
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -15,31 +19,54 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[4]
 HOOK = 'packages/tala-server/deploy/checkin/tala_checkin.py'
 KIT = ['deploy/checkin_gate.py', 'deploy/checkin-policy.json', 'deploy/test_checkin_gate.py',
-       'packages/tala-server/deploy/deploy.sh', HOOK]
+       'packages/tala-server/deploy/deploy.sh', HOOK, 'packages/tala-server/deploy/checkin/projection-check.sh']
 CANONICAL = 'https://github.com/helloluis/hiraia'
+RECORDS = ['build-manifest.json', 'lock-record.json', 'source-manifest.json']
 
 FAKES = {
     'pnpm': r'''echo "pnpm $*" >> "$FAKE_LOG"
-if [ "${1:-}" = build ]; then
-  mkdir -p .next/server .next/cache
-  id="build-$(date +%s%N)"; echo "$id" > .next/BUILD_ID
-  echo "page $id" > .next/server/page.js; echo runtime > .next/cache/fetch
-  [ -z "${FAKE_DIRTY_BUILD:-}" ] || echo touched >> package.json
-  [ -z "${FAKE_TAMPER:-}" ] || echo tampered >> "$FAKE_TAMPER"
-fi''',
+case "${1:-}" in
+  --version) echo "${FAKE_PNPM_VERSION:-9.15.9}" ;;
+  install) mkdir -p node_modules/.pnpm; echo "lockfileVersion: '9.0'" > node_modules/.pnpm/lock.yaml
+           echo "layoutVersion: 5" > node_modules/.modules.yaml ;;
+  build) mkdir -p .next/server .next/cache; id="build-$(date +%s%N)"; echo "$id" > .next/BUILD_ID
+         echo "page $id" > .next/server/page.js; echo runtime > .next/cache/fetch
+         [ -z "${FAKE_DIRTY_BUILD:-}" ] || echo touched >> package.json
+         [ -z "${FAKE_STRAY:-}" ] || echo stray > stray.txt
+         [ -z "${FAKE_TAMPER:-}" ] || echo tampered >> "$FAKE_TAMPER" ;;
+esac''',
+    'node': 'echo "${FAKE_NODE_VERSION:-v22.23.4}"',
     'systemctl': 'echo "systemctl $*" >> "$FAKE_LOG"',
     'journalctl': 'echo "journalctl $*" >> "$FAKE_LOG"',
     'chown': 'echo "chown $*" >> "$FAKE_LOG"',
+    # The server's GET /api/v1/health: {"ok":true,"version":"<SERVER_VERSION>+<TALA_BUILD_ID>",...}
     'curl': r'''echo "curl $*" >> "$FAKE_LOG"
 live="$(basename "$(readlink -f "$TALA_ROOT/current")")"
 case " ${FAKE_UNHEALTHY:-} " in *" $live "*) exit 7;; esac
+build="$(sed -n 's/^TALA_BUILD_ID=//p' "$TALA_ROOT/build.env")"
 out=/dev/stdout; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
-printf '{"ok":true,"build":"%s"}\n' "$live" > "$out"''',
+case " ${FAKE_OLD_LABEL:-} " in *" $live "*) build=tala-v1-demo.0;; esac
+case " ${FAKE_NOT_JSON:-} " in *" $live "*) echo '<html>502 Bad Gateway</html>' > "$out"; exit 0;; esac
+printf '{"ok":true,"version":"0.1.0+%s","environment":"production"}\n' "$build" > "$out"''',
 }
+
+MOBILE_BUILD = r'''#!/usr/bin/env bash
+# Fixture stand-in for the package's build script: writes an APK and its manifest the way the real one does.
+set -euo pipefail
+variant="$1"; echo "$(basename "$0") TALA_QVAC=${TALA_QVAC:-unset}" >> "$FAKE_LOG"
+[ -z "${FAKE_MOBILE_FAIL:-}" ] || exit 3
+[ -z "${FAKE_DIRTY_MOBILE:-}" ] || echo stray > "$(dirname "$0")/../stray.txt"
+apk="$FAKE_APK_OUT/$variant.apk"; mkdir -p "$FAKE_APK_OUT"
+head -c 4096 /dev/urandom > "$apk"; printf '%s' "${FAKE_APK_VERSION:-1.0.0-demo.2}" >> "$apk"
+sha="$(sha256sum "$apk" | cut -d' ' -f1)"; [ -z "${FAKE_BAD_MANIFEST:-}" ] || sha=0000
+printf '{"file":"/download/%s.apk","version":"%s","versionCode":2,"buildDate":"2026-11-29T00:00:00Z","sha256":"%s","bytes":%s,"minAndroid":"7.0 (API 24)","applicationId":"com.hiraia.tala.next"}\n' \
+  "$variant" "${FAKE_APK_VERSION:-1.0.0-demo.2}" "$sha" "$(stat -c %s "$apk")" > "$FAKE_APK_OUT/$variant-apk.json"
+'''
 
 
 class Sandbox:
@@ -59,31 +86,47 @@ class Sandbox:
         self.base_env = {'PATH': f'{self.bin}:/usr/local/bin:/usr/bin:/bin', 'HOME': str(t / 'home'),
                          'LANG': 'C.UTF-8', 'GIT_CONFIG_GLOBAL': str(t / 'gitconfig'), 'GIT_CONFIG_NOSYSTEM': '1',
                          'TALA_ROOT': str(self.root), 'TALA_RELEASE_EVIDENCE': str(self.evidence),
-                         'TALA_HEALTH_TRIES': '2', 'FAKE_LOG': str(self.log)}
-        # History: base -> tala-v1-demo.1 (the kit) -> tala-v1-demo.2 (a web change); main is at demo.2.
+                         'TALA_HEALTH_TRIES': '2', 'FAKE_LOG': str(self.log), 'FAKE_APK_OUT': str(t / 'apk-out')}
+        # History: base -> tala-v1-demo.1 (the kit, laid out like the repository) -> tala-v1-demo.2 (a web change).
         self.git(self.upstream, 'init', '-q')
-        (self.upstream / 'README.txt').write_text('fixture\n')
+        self.write('README.txt', 'fixture\n')
         self.base = self.commit('base')
         for rel in KIT:
             (self.upstream / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(REPO / rel, self.upstream / rel)
-        (self.upstream / '.gitignore').write_text('node_modules/\n__pycache__/\n')
-        web = self.upstream / 'packages/tala-web'
-        web.mkdir(parents=True)
-        (web / '.gitignore').write_text('.next/\n')
-        (web / 'package.json').write_text('{"name": "@hiraia/tala-web"}\n')
-        (self.upstream / 'docs').mkdir()
-        (self.upstream / 'docs/notes.txt').write_text('notes\n')
+        self.write('.gitignore', 'node_modules/\n__pycache__/\n')
+        self.write('package.json', '{"name": "fixture-root", "private": true}\n')
+        self.write('pnpm-lock.yaml', "lockfileVersion: '9.0'\n")
+        self.write('patches/fixture.patch', 'patch\n')
+        self.write('scripts/fix-qvac-win32.mjs', '// host set\n')
+        self.write('scripts/other.mjs', '// not in the host set\n')
+        self.write('packages/tala-core/index.ts', 'export {};\n')
+        self.write('packages/tala-server/src/modules/core/version.ts', "export const SERVER_VERSION = '0.1.0';\n")
+        self.write('packages/tala-web/.gitignore', '.next/\n')
+        self.write('packages/tala-web/package.json', '{"name": "@hiraia/tala-web"}\n')
+        os.symlink('package.json', self.upstream / 'packages/tala-web/package-link.json')
+        self.write('packages/brand/logo.svg', '<svg/>\n')
+        for script in ('build-demo.sh', 'build-variant.sh'):
+            self.write(f'packages/tala-mobile/scripts/{script}', MOBILE_BUILD.replace(
+                'variant="$1"', 'variant=tala' if script == 'build-demo.sh' else
+                'variant=tala-$([ "${TALA_QVAC:-0}" = 1 ] && echo with-qvac || echo standard-check)'), mode=0o755)
+        self.write('docs/notes.txt', 'notes\n')
         self.demo1 = self.commit('tala-v1-demo.1', tag='tala-v1-demo.1')
-        (web / 'package.json').write_text('{"name": "@hiraia/tala-web", "version": "2"}\n')
+        self.write('packages/tala-web/package.json', '{"name": "@hiraia/tala-web", "version": "2"}\n')
         self.demo2 = self.commit('tala-v1-demo.2', tag='tala-v1-demo.2')
         self.git(t, 'init', '-q', '--bare', str(self.remote))
         self.push()
         self.git(t, 'clone', '-q', CANONICAL, str(self.checkout))
 
-    def git(self, cwd, *args):
-        return subprocess.run(['git', '-C', str(cwd), *args], env=self.base_env, check=True, capture_output=True,
-                              text=True).stdout.strip()
+    def write(self, rel, text, mode=0o644):
+        path = self.upstream / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        path.chmod(mode)
+
+    def git(self, cwd, *args, env=None):
+        return subprocess.run(['git', '-C', str(cwd), *args], env=env or self.base_env, check=True,
+                              capture_output=True, text=True).stdout.strip()
 
     def commit(self, message, tag=None):
         self.git(self.upstream, 'add', '-A')
@@ -102,6 +145,9 @@ class Sandbox:
     def py(self, script, *args, env=None, check=False):
         return subprocess.run(['python3', '-I', '-B', str(script), *args], env=env or self.base_env, check=check,
                               capture_output=True, text=True, timeout=300)
+
+    def hook(self, *args, env):
+        return self.py(self.checkout / HOOK, *args, env=env)
 
     def review(self, tag, base):
         """The owner's review of the checkout at the tag, kept outside every checkout."""
@@ -145,6 +191,20 @@ class Sandbox:
         assert len(found) == 1, found
         return json.loads(found[0].read_text())
 
+    def git_tree_of_host_set(self, commit):
+        """The projection's tree as Git itself computes it: an index holding only the host-set files."""
+        index = self.t / f'index-{commit[:8]}'
+        env = dict(self.base_env, GIT_INDEX_FILE=str(index))
+        listing = self.git(self.upstream, 'ls-tree', '-r', '--full-tree', commit)
+        keep = [row for row in listing.splitlines() if
+                '/' not in row.split('\t', 1)[1] or row.split('\t', 1)[1] == 'scripts/fix-qvac-win32.mjs' or
+                row.split('\t', 1)[1].startswith(('patches/', 'packages/tala-core/', 'packages/tala-server/',
+                                                  'packages/tala-web/', 'packages/brand/'))]
+        subprocess.run(['git', '-C', str(self.upstream), 'update-index', '--index-info'],
+                       input='\n'.join(f"{r.split()[0]} {r.split()[2]}\t{r.split(chr(9), 1)[1]}" for r in keep) + '\n',
+                       env=env, check=True, capture_output=True, text=True)
+        return self.git(self.upstream, 'write-tree', env=env)
+
 
 class WebDeploy(unittest.TestCase):
     def setUp(self):
@@ -157,30 +217,38 @@ class WebDeploy(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.s.log.write_text('')  # only what follows counts
 
-    def assert_nothing_staged(self, r, *, says):
+    def assert_nothing_staged(self, r, *, says, release='tala-v1-demo.2'):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn(says, r.stderr)
-        self.assertFalse((self.s.root / 'releases/tala-v1-demo.2').exists(), 'no release staged')
-        self.assertEqual(self.s.calls(), [], 'no build, chown, restart or health call')
+        self.assertFalse((self.s.root / 'releases' / release).exists(), 'no release staged')
+        self.assertEqual(self.s.calls(), [], 'no install, build, chown, restart or health call')
         self.assertEqual(self.s.live(), 'tala-v1-demo.1', 'current unchanged')
         self.assertEqual((self.s.root / 'build.env').read_text(), 'TALA_BUILD_ID=tala-v1-demo.1\n')
 
-    def test_deploys_the_reviewed_tag_and_writes_a_receipt(self):
+    def test_deploys_an_exact_projection_of_the_reviewed_tag(self):
         self.first_release()
         r, _ = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.s.live(), 'tala-v1-demo.2')
+        rel = self.s.root / 'releases/tala-v1-demo.2'
+        for absent in ('packages/tala-mobile', 'docs', 'deploy', 'scripts/other.mjs', '.git'):
+            self.assertFalse((rel / absent).exists(), f'{absent} is not in the host set')
+        self.assertEqual(os.readlink(rel / 'packages/tala-web/package-link.json'), 'package.json')
+        self.assertTrue(os.access(rel / 'packages/tala-server/deploy/deploy.sh', os.X_OK))
         receipt = self.s.record('tala-v1-demo.2', 'receipt.json')
         self.assertEqual((receipt['commit'], receipt['remote']['ref']), (self.s.demo2, 'refs/tags/tala-v1-demo.2'))
-        self.assertEqual(receipt['operation'],
-                         f"tala-web-deploy tag=tala-v1-demo.2 release={self.s.root / 'releases/tala-v1-demo.2'}")
-        self.assertEqual([c.split()[0] for c in self.s.calls()][:4], ['pnpm', 'pnpm', 'chown', 'systemctl'])
+        self.assertEqual(sorted(x['name'] for x in receipt['artifacts']), RECORDS)
+        self.assertIn('version 0.1.0+tala-v1-demo.2', receipt['verification'])
+        source = self.s.record('tala-v1-demo.2', 'source-manifest.json')
+        self.assertEqual(source['tree'], self.s.git_tree_of_host_set(self.s.demo2), 'tree id as Git computes it')
+        self.assertEqual([c.split()[:2] for c in self.s.calls()][:4],
+                         [['pnpm', 'install'], ['pnpm', 'build'], ['chown', '-R'], ['systemctl', 'restart']])
 
     def test_refuses_without_a_review(self):
         self.first_release()
         self.s.at('tala-v1-demo.2')
-        r = self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2'))
-        self.assert_nothing_staged(r, says='HIRAIA_CHECKIN_REVIEW')
+        self.assert_nothing_staged(self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2')),
+                                   says='HIRAIA_CHECKIN_REVIEW')
 
     def test_refuses_a_ref_other_than_the_tag(self):
         self.first_release()
@@ -198,8 +266,8 @@ class WebDeploy(unittest.TestCase):
         self.first_release()
         review = self.s.review('tala-v1-demo.2', self.s.demo1)
         self.s.at('tala-v1-demo.1')
-        r = self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', review))
-        self.assert_nothing_staged(r, says='not at tala-v1-demo.2')
+        self.assert_nothing_staged(self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', review)),
+                                   says='not at tala-v1-demo.2')
 
     def test_refuses_dirty_trees(self):
         self.first_release()
@@ -216,23 +284,23 @@ class WebDeploy(unittest.TestCase):
         self.first_release()
         review = self.s.review('tala-v1-demo.2', self.s.demo1)
         self.s.git(self.s.checkout, 'sparse-checkout', 'set', '--no-cone', '/*', '!/docs/')
-        r = self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', review))
-        self.assert_nothing_staged(r, says='skip-worktree')
+        self.assert_nothing_staged(self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', review)),
+                                   says='skip-worktree')
 
     def test_refuses_when_the_remote_tag_moved(self):
         self.first_release()
         review = self.s.review('tala-v1-demo.2', self.s.demo1)
         self.s.push(f'{self.s.demo1}:refs/tags/tala-v1-demo.2')
-        r = self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', review))
-        self.assert_nothing_staged(r, says='mismatch')
+        self.assert_nothing_staged(self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', review)),
+                                   says='mismatch')
 
     def test_refuses_a_review_kept_inside_the_checkout(self):
         self.first_release()
         review = self.s.review('tala-v1-demo.2', self.s.demo1)
         inside = self.s.checkout / '.git' / 'review.json'
         shutil.copy(review, inside)
-        r = self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', inside))
-        self.assert_nothing_staged(r, says='outside the source checkout')
+        self.assert_nothing_staged(self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', inside)),
+                                   says='outside the source checkout')
 
     def test_refuses_a_copied_script(self):
         self.first_release()
@@ -243,8 +311,7 @@ class WebDeploy(unittest.TestCase):
         shutil.copy2(self.s.checkout / HOOK, copy / 'checkin/tala_checkin.py')
         r = self.s.deploy('tala-v1-demo.2', env=self.s.env('tala-v1-demo.2', review), script=copy / 'deploy.sh')
         self.assert_nothing_staged(r, says='not a copy')
-        r = self.s.py(copy / 'checkin/tala_checkin.py', 'finish', '--run', str(self.s.t / 'x'))
-        self.assertIn('not a copy', r.stderr)
+        self.assertIn('not a copy', self.s.py(copy / 'checkin/tala_checkin.py', 'finish', '--run', 'x').stderr)
 
     def test_refuses_a_gate_other_than_the_frozen_one(self):
         self.first_release()
@@ -253,37 +320,44 @@ class WebDeploy(unittest.TestCase):
         self.s.commit('changed gate', tag='tala-v1-demo.3')
         self.s.push()
         r, _ = self.s.deploy_tag('tala-v1-demo.3', self.s.demo1)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn('not the frozen shared gate', r.stderr)
-        self.assertFalse((self.s.root / 'releases/tala-v1-demo.3').exists())
-        self.assertEqual((self.s.calls(), self.s.live()), ([], 'tala-v1-demo.1'))
+        self.assert_nothing_staged(r, says='not the frozen shared gate', release='tala-v1-demo.3')
 
-    def test_refuses_to_rebuild_the_live_release(self):
+    def test_never_rebuilds_a_live_or_retained_release(self):
         self.first_release()
         r = self.s.deploy('tala-v1-demo.1', env=self.s.env('tala-v1-demo.1', self.s.reviews / 'tala-v1-demo.1.json'))
-        self.assertNotEqual(r.returncode, 0)
         self.assertIn('already live', r.stderr)
+        (self.s.root / 'releases/tala-v1-demo.2').mkdir()
+        r, _ = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('never rebuilt in place', r.stderr)
         self.assertEqual(self.s.calls(), [])
 
-    def test_a_build_that_changes_source_is_never_switched_to(self):
-        self.first_release()
-        r, _ = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1, FAKE_DIRTY_BUILD=1)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn('Dirty', r.stderr)
-        self.assertEqual(self.s.live(), 'tala-v1-demo.1')
-        self.assertIn('pnpm build', self.s.calls())
-        self.assertNotIn('systemctl restart tala', self.s.calls())
+    def test_a_build_that_changes_or_adds_source_is_never_switched_to(self):
+        for fault, says in (('FAKE_DIRTY_BUILD', 'differs from the commit'), ('FAKE_STRAY', 'outside the commit')):
+            with self.subTest(fault):
+                self.setUp()
+                self.first_release()
+                r, _ = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1, **{fault: 1})
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(says, r.stderr)
+                self.assertEqual(self.s.live(), 'tala-v1-demo.1')
+                self.assertIn('pnpm build', self.s.calls())
+                self.assertNotIn('systemctl restart tala', self.s.calls())
 
-    def test_an_unhealthy_release_puts_back_exactly_the_previous_one(self):
-        self.first_release()
-        r, _ = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1, FAKE_UNHEALTHY='tala-v1-demo.2')
-        self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertEqual(self.s.live(), 'tala-v1-demo.1')
-        self.assertEqual((self.s.root / 'build.env').read_text(), 'TALA_BUILD_ID=tala-v1-demo.1\n')
-        recovery = self.s.record('tala-v1-demo.2', 'recovery.json')
-        self.assertTrue(recovery['healthy'])
-        self.assertEqual(Path(recovery['restored']['path']).name, 'tala-v1-demo.1')
-        self.assertEqual(self.s.records('tala-v1-demo.2', 'receipt.json'), [], 'no receipt for an abandoned release')
+    def test_unhealthy_wrong_label_or_not_json_puts_back_exactly_the_previous_release(self):
+        for fault in ('FAKE_UNHEALTHY', 'FAKE_OLD_LABEL', 'FAKE_NOT_JSON'):
+            with self.subTest(fault):
+                self.setUp()
+                self.first_release()
+                r, _ = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1, **{fault: 'tala-v1-demo.2'})
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertEqual(self.s.live(), 'tala-v1-demo.1')
+                self.assertEqual((self.s.root / 'build.env').read_text(), 'TALA_BUILD_ID=tala-v1-demo.1\n')
+                self.assertEqual(len([c for c in self.s.calls() if c.startswith('curl')]), 2 + 1, 'bounded tries')
+                recovery = self.s.record('tala-v1-demo.2', 'recovery.json')
+                self.assertTrue(recovery['healthy'])
+                self.assertEqual(Path(recovery['restored']['path']).name, 'tala-v1-demo.1')
+                self.assertEqual(self.s.records('tala-v1-demo.2', 'receipt.json'), [], 'no receipt when abandoned')
 
     def test_a_failed_first_deploy_has_nothing_to_put_back(self):
         r, _ = self.s.deploy_tag('tala-v1-demo.1', self.s.base, FAKE_UNHEALTHY='tala-v1-demo.1')
@@ -300,7 +374,7 @@ class WebDeploy(unittest.TestCase):
         self.assertEqual(self.s.live(), 'tala-v1-demo.2', 'left for a human, not swapped for changed bytes')
         self.assertEqual(self.s.records('tala-v1-demo.2', 'recovery.json'), [])
 
-    def test_rollback_needs_the_matching_receipt_and_unchanged_bytes(self):
+    def test_rollback_needs_its_own_receipt_and_unchanged_bytes(self):
         self.first_release()
         receipt1 = self.s.records('tala-v1-demo.1', 'receipt.json')[0]
         r, review2 = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1)
@@ -310,15 +384,17 @@ class WebDeploy(unittest.TestCase):
         self.s.log.write_text('')
         self.assertEqual(self.s.deploy('--rollback', 'tala-v1-demo.1', env=env).returncode, 2, 'a receipt is required')
         r = self.s.deploy('--rollback', 'tala-v1-demo.1', '--recovery-receipt', str(receipt2), env=env)
-        self.assertEqual(r.returncode, 1)
         self.assertIn('not the validated deploy of this retained release', r.stderr)
-        page = self.s.root / 'releases/tala-v1-demo.1/packages/tala-web/.next/server/page.js'
-        original = page.read_bytes()
-        page.write_bytes(original + b'changed')
-        r = self.s.deploy('--rollback', 'tala-v1-demo.1', '--recovery-receipt', str(receipt1), env=env)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn('not byte-identical', r.stderr)
-        page.write_bytes(original)
+        rel1 = self.s.root / 'releases/tala-v1-demo.1'
+        for target, says in ((rel1 / 'packages/tala-web/.next/server/page.js', 'web build is not byte-identical'),
+                             (rel1 / 'packages/tala-core/index.ts', 'differs from the commit'),
+                             (rel1 / 'node_modules/.modules.yaml', 'lock integrity')):
+            original = target.read_bytes()
+            target.write_bytes(original + b'changed')
+            r = self.s.deploy('--rollback', 'tala-v1-demo.1', '--recovery-receipt', str(receipt1), env=env)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(says, r.stderr)
+            target.write_bytes(original)
         self.assertEqual((self.s.calls(), self.s.live()), ([], 'tala-v1-demo.2'), 'refusals switch nothing')
         r = self.s.deploy('--rollback', 'tala-v1-demo.1', '--recovery-receipt', str(receipt1), env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -326,15 +402,54 @@ class WebDeploy(unittest.TestCase):
         self.assertFalse([c for c in self.s.calls() if c.startswith('pnpm')], 'a rollback never builds')
         done = self.s.record('tala-v1-demo.1', 'receipt.json', rollback=True)
         self.assertTrue(done['operation'].startswith('tala-web-rollback tag=tala-v1-demo.1 '))
+        self.assertIn('version 0.1.0+tala-v1-demo.1', done['verification'])
         self.assertEqual(done['preflight']['tala']['recoveryReceipt']['sha256'],
                          hashlib.sha256(receipt1.read_bytes()).hexdigest())
 
 
+class ProjectionContract(unittest.TestCase):
+    """projection-check.sh, the contract a full clone elsewhere (b11-002) runs; here with fake node and pnpm."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.s = Sandbox(tmp.name)
+        self.s.at('tala-v1-demo.2')
+        self.script = self.s.checkout / 'packages/tala-server/deploy/checkin/projection-check.sh'
+
+    def run_contract(self, out, **extra):
+        return subprocess.run(['bash', str(self.script), 'tala-v1-demo.2', str(out)], env=self.s.env(**extra),
+                              capture_output=True, text=True, timeout=300)
+
+    def test_passes_and_reports_the_projection(self):
+        out = self.s.t / 'contract'
+        r = self.run_contract(out)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        summary = (out / 'summary.txt').read_text()
+        self.assertIn(f'projection tree {self.s.git_tree_of_host_set(self.s.demo2)}', summary)
+        self.assertIn('still byte-identical', summary)
+        self.assertIn('PASSED', summary)
+        self.assertEqual([c for c in self.s.calls() if c.startswith('pnpm i')],
+                         ['pnpm install --frozen-lockfile --filter @hiraia/tala-web...'])
+
+    def test_refuses_other_tool_versions_and_a_build_that_writes_outside(self):
+        r = self.run_contract(self.s.t / 'a', FAKE_PNPM_VERSION='9.15.4')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('pnpm is 9.15.4, not 9.15.9', r.stdout)
+        self.assertFalse((self.s.t / 'a/projection').exists(), 'stops before exporting')
+        r = self.run_contract(self.s.t / 'b', FAKE_NODE_VERSION='v24.21.0')
+        self.assertIn('node is v24.21.0, not v22.23.4', r.stdout)
+        r = self.run_contract(self.s.t / 'c', FAKE_STRAY=1)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('outside the commit', r.stdout)
+
+
 class Https:
-    """A local HTTPS server standing in for https://tala.hiraia.org/download (self-signed for localhost)."""
+    """A local HTTPS server standing in for https://tala.hiraia.org/download (self-signed for localhost). `stable`
+    serves requests without a query (the stable alias), `busted` those with one (a cache-bust)."""
 
     def __init__(self, tmp, served):
-        self.cert, key, self.served = tmp / 'cert.pem', tmp / 'key.pem', served
+        self.cert, key, self.stable, self.busted = tmp / 'cert.pem', tmp / 'key.pem', served, served
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes',
                         '-days', '1', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost',
                         '-keyout', str(key), '-out', str(self.cert)], check=True, capture_output=True)
@@ -342,7 +457,8 @@ class Https:
 
         class Handler(http.server.SimpleHTTPRequestHandler):
             def translate_path(self, path):
-                return str(outer.served / path.split('?', 1)[0].rsplit('/', 1)[-1])
+                folder = outer.busted if '?' in path else outer.stable
+                return str(folder / path.split('?', 1)[0].rsplit('/', 1)[-1])
 
             def log_message(self, *args):
                 pass
@@ -359,7 +475,7 @@ class Https:
         self.httpd.server_close()
 
 
-class AndroidPublication(unittest.TestCase):
+class Android(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -369,38 +485,29 @@ class AndroidPublication(unittest.TestCase):
         self.dest.mkdir(parents=True)
         self.https = Https(self.s.t, self.dest)
         self.addCleanup(self.https.close)
-        self.env = self.s.env('tala-v1-demo.2', self.review, SSL_CERT_FILE=self.https.cert)
+        self.env = self.s.env('tala-v1-demo.2', self.review, CURL_CA_BUNDLE=self.https.cert)
+        self.builds = 0
 
-    def build(self, version, ref='tala-v1-demo.2', describe=True):
-        """An APK built under the gate: verify before the build, finish with both files after it."""
-        out = self.s.t / f'apk-{version}'
-        out.mkdir()
-        apk, manifest = out / 'tala.apk', out / 'tala-apk.json'
-        apk.write_bytes(os.urandom(4096) + version.encode())
-        manifest.write_text(json.dumps({
-            'file': '/download/tala.apk', 'version': version, 'versionCode': 2, 'buildDate': '2026-11-29T00:00:00Z',
-            'sha256': hashlib.sha256(apk.read_bytes()).hexdigest() if describe else '0' * 64,
-            'bytes': apk.stat().st_size, 'minAndroid': '8.0', 'applicationId': 'com.hiraia.tala.next'}))
-        gate, env = self.s.checkout / 'deploy/checkin_gate.py', dict(self.env, HIRAIA_RELEASE_REF=self.s.env(ref)['HIRAIA_RELEASE_REF'])
-        root = ('--root', str(self.s.checkout))
-        self.s.py(gate, *root, 'verify', '--expected-commit', self.s.demo2, '--output', str(out / 'pre.json'),
-                  env=env, check=True)
-        self.s.py(gate, *root, 'finish', '--preflight', str(out / 'pre.json'), '--output', str(out / 'built.json'),
-                  '--artifact', str(apk), '--artifact', str(manifest), '--operation', f'tala-android-build {version}',
-                  '--verification', 'fixture build', env=env, check=True)
-        return apk, manifest, out / 'built.json'
+    def build(self, variant='demo', version='1.0.0-demo.2', ref='tala-v1-demo.2', **extra):
+        """build-apk around the (fixture) package build script; returns the two files and the build receipt."""
+        self.builds += 1
+        out = self.s.t / f'apk-{self.builds}'
+        env = dict(self.env, FAKE_APK_OUT=str(out), FAKE_APK_VERSION=version, **{k: str(v) for k, v in extra.items()})
+        env['HIRAIA_RELEASE_REF'] = self.s.env(ref)['HIRAIA_RELEASE_REF']
+        r = self.s.hook('build-apk', '--variant', variant, '--out', str(out), '--evidence', str(self.s.evidence), env=env)
+        name = {'demo': 'tala', 'with-qvac': 'tala-with-qvac', 'standard-check': 'tala-standard-check'}[variant]
+        return r, out / f'{name}.apk', out / f'{name}-apk.json', Path(r.stdout.strip() or '/nonexistent')
 
-    def places(self):
+    def places(self, expected):
         return ('--dest', str(self.dest), '--retained', str(self.s.t / 'evidence/apk'), '--evidence',
-                str(self.s.evidence), '--base-url', self.https.base)
+                str(self.s.evidence), '--base-url', self.https.base, '--expected-live-sha256', expected)
 
-    def publish(self, apk, manifest, built, env=None):
-        return self.s.py(self.s.checkout / HOOK, 'publish-apk', '--apk', str(apk), '--manifest', str(manifest),
-                         '--build-receipt', str(built), *self.places(), env=env or self.env)
+    def publish(self, apk, manifest, built, expected='absent', env=None):
+        return self.s.hook('publish-apk', '--apk', str(apk), '--manifest', str(manifest), '--build-receipt', str(built),
+                           *self.places(expected), env=env or self.env)
 
-    def rollback(self, receipt):
-        return self.s.py(self.s.checkout / HOOK, 'rollback-apk', '--recovery-receipt', str(receipt), *self.places(),
-                         env=self.env)
+    def rollback(self, receipt, expected):
+        return self.s.hook('rollback-apk', '--recovery-receipt', str(receipt), *self.places(expected), env=self.env)
 
     def latest(self, kind, name='receipt.json'):
         return sorted((self.s.evidence / 'android').glob(f'*-{kind}/{name}'))[-1]
@@ -408,61 +515,156 @@ class AndroidPublication(unittest.TestCase):
     def live(self):
         return [(self.dest / n).read_bytes() for n in ('tala.apk', 'tala-apk.json')]
 
-    def test_publishes_a_gated_build_and_rolls_back_to_a_retained_pair(self):
-        a = self.build('1.0.0-demo.2')
-        r = self.publish(*a)
+    @staticmethod
+    def sha(path):
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    def test_build_apk_guards_the_existing_routes(self):
+        r, apk, manifest, built = self.build()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.live(), [a[0].read_bytes(), a[1].read_bytes()])
+        receipt = json.loads(built.read_text())
+        self.assertTrue(receipt['operation'].startswith(f'tala-android-build demo version=1.0.0-demo.2 sha256={self.sha(apk)}'))
+        self.assertEqual(sorted(x['name'] for x in receipt['artifacts']), ['tala-apk.json', 'tala.apk'])
+        self.assertIn('build-demo.sh TALA_QVAC=unset', self.s.calls())
+        r, apk, _, built = self.build('with-qvac')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(json.loads(built.read_text())['operation'].startswith('tala-android-build with-qvac '))
+        self.assertIn('build-variant.sh TALA_QVAC=1', self.s.calls())
+        self.assertEqual(self.build('standard-check')[0].returncode, 0)
+        self.assertIn('build-variant.sh TALA_QVAC=0', self.s.calls())
+
+    def test_build_apk_refusals(self):
+        out = self.s.t / 'apk-stale'
+        out.mkdir()
+        (out / 'tala.apk').write_bytes(b'old')
+        env = dict(self.env, FAKE_APK_OUT=str(out))
+        r = self.s.hook('build-apk', '--variant', 'demo', '--out', str(out), '--evidence', str(self.s.evidence), env=env)
+        self.assertIn('still holds an earlier', r.stderr)
+        self.assertEqual(self.s.calls(), [], 'the build script never ran')
+        for extra, says in (({'FAKE_MOBILE_FAIL': 1}, 'exited with 3'), ({'FAKE_BAD_MANIFEST': 1}, 'does not describe'),
+                            ({'FAKE_DIRTY_MOBILE': 1}, 'Dirty')):
+            r = self.build(**extra)[0]
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(says, r.stderr)
+            (self.s.checkout / 'packages/tala-mobile/stray.txt').unlink(missing_ok=True)
+        env = dict(self.env, FAKE_APK_OUT=str(self.s.t / 'apk-none'))
+        del env['HIRAIA_CHECKIN_REVIEW']
+        r = self.s.hook('build-apk', '--variant', 'demo', '--out', str(self.s.t / 'apk-none'), '--evidence',
+                        str(self.s.evidence), env=env)
+        self.assertIn('HIRAIA_CHECKIN_REVIEW', r.stderr)
+
+    def test_publishes_reads_back_both_addresses_and_rolls_back_to_a_retained_pair(self):
+        _, a_apk, a_manifest, a_built = self.build()
+        r = self.publish(a_apk, a_manifest, a_built)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.live(), [a_apk.read_bytes(), a_manifest.read_bytes()])
         receipt_a = self.latest('publish')
         done = json.loads(receipt_a.read_text())
-        self.assertEqual([x['verification'] for x in done['artifacts']], ['https-full-readback'] * 2)
-        self.assertEqual(done['preflight']['tala']['source']['commit'], self.s.demo2)
-        b = self.build('1.0.0-demo.3')
-        self.assertEqual(self.publish(*b).returncode, 0)
+        proof = done['artifacts'][0]['readBack']
+        self.assertEqual((proof['stableAlias']['url'], proof['cacheBust']['url']),
+                         (f'{self.https.base}/tala.apk', f'{self.https.base}/tala.apk?sha256={self.sha(a_apk)}'))
+        self.assertTrue(proof['stableAlias']['tlsVerified'] and 'curl' in proof['stableAlias']['client'])
+        self.assertEqual(done['preflight']['tala']['beforeSwap']['source']['commit'], self.s.demo2)
+        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        self.assertIn('not the expected absent', self.publish(b_apk, b_manifest, b_built).stderr, 'compare-and-swap')
+        self.assertEqual(self.publish(b_apk, b_manifest, b_built, expected=self.sha(a_apk)).returncode, 0)
         receipt_b = self.latest('publish')
-        self.assertEqual(self.live(), [b[0].read_bytes(), b[1].read_bytes()])
-        r = self.rollback(receipt_a)
+        self.assertEqual(self.live(), [b_apk.read_bytes(), b_manifest.read_bytes()])
+        r = self.rollback(receipt_a, self.sha(b_apk))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.live(), [a[0].read_bytes(), a[1].read_bytes()], 'exactly the retained bytes')
-        kept = next((self.s.t / 'evidence/apk').glob(hashlib.sha256(b[0].read_bytes()).hexdigest() + '.*'))
+        self.assertEqual(self.live(), [a_apk.read_bytes(), a_manifest.read_bytes()], 'exactly the retained bytes')
+        kept = next((self.s.t / 'evidence/apk').glob(self.sha(b_apk) + '.*'))
         (kept / 'tala.apk').chmod(0o644)
         (kept / 'tala.apk').write_bytes(b'changed')
-        r = self.rollback(receipt_b)
-        self.assertEqual(r.returncode, 1)
+        r = self.rollback(receipt_b, self.sha(a_apk))
         self.assertIn('not byte-identical', r.stderr)
-        self.assertEqual(self.live(), [a[0].read_bytes(), a[1].read_bytes()], 'nothing moved')
+        (self.dest / '.promotion-lock').mkdir()
+        self.assertIn('Another publication holds', self.rollback(receipt_a, self.sha(a_apk)).stderr)
+        self.assertEqual(self.live(), [a_apk.read_bytes(), a_manifest.read_bytes()], 'nothing moved')
 
     def test_refuses_what_the_gate_or_the_build_receipt_does_not_cover(self):
-        apk, manifest, built = self.build('1.0.0-demo.2', ref='refs/heads/main')
+        _, apk, manifest, built = self.build(ref='refs/heads/main')
         other = self.s.t / 'other'
         other.mkdir()
         shutil.copy(manifest, other / 'tala-apk.json')
         (other / 'tala.apk').write_bytes(b'not the build')
-        r = self.publish(other / 'tala.apk', other / 'tala-apk.json', built)
-        self.assertIn('not the file its build receipt recorded', r.stderr)
+        self.assertIn('not the file its build receipt recorded', self.publish(other / 'tala.apk', other / 'tala-apk.json', built).stderr)
         env = dict(self.env)
         del env['HIRAIA_CHECKIN_REVIEW']
         self.assertIn('HIRAIA_CHECKIN_REVIEW', self.publish(apk, manifest, built, env=env).stderr)
-        self.assertIn('does not describe', self.publish(*self.build('1.0.0-demo.9', describe=False)).stderr)
+        _, q_apk, q_manifest, q_built = self.build('with-qvac')
+        self.assertIn('Not a build receipt of the Tala Android demo build', self.publish(apk, manifest, q_built).stderr)
         (self.s.upstream / 'later.txt').write_text('later\n')
         self.s.commit('later')
         self.s.push('main')  # the APK's source ref moved on: a historic build no longer matches it
         r = self.publish(apk, manifest, built)
         self.assertEqual(r.returncode, 1)
         self.assertIn('mismatch', r.stderr)
-        self.assertEqual(list(self.dest.iterdir()), [], 'nothing published')
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), [], 'nothing published')
 
-    def test_a_failed_read_back_puts_back_the_previous_pair(self):
-        a = self.build('1.0.0-demo.2')
-        self.assertEqual(self.publish(*a).returncode, 0)
+    def test_a_stale_stable_alias_puts_back_the_previous_pair(self):
+        _, a_apk, a_manifest, a_built = self.build()
+        self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
         stale = self.s.t / 'stale'
         shutil.copytree(self.dest, stale)
-        self.https.served = stale  # a cache still serving the old files
-        r = self.publish(*self.build('1.0.0-demo.3'))
+        self.https.stable = stale  # a cache still serving the old files at /download/tala.apk; the cache-bust is fresh
+        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        r = self.publish(b_apk, b_manifest, b_built, expected=self.sha(a_apk))
         self.assertEqual(r.returncode, 1)
+        self.assertIn('does not serve the published tala.apk', r.stderr)
         self.assertIn('the files that were live before are back', r.stderr)
-        self.assertEqual(self.live(), [a[0].read_bytes(), a[1].read_bytes()])
+        self.assertEqual(self.live(), [a_apk.read_bytes(), a_manifest.read_bytes()])
         self.assertTrue(json.loads(self.latest('publish', 'recovery.json').read_text())['restored'])
+
+    def in_process(self, apk, manifest, built, expected):
+        """The adapter loaded from the fixture checkout, for fault injection inside one publication."""
+        spec = importlib.util.spec_from_file_location('tala_checkin_fixture', self.s.checkout / HOOK)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        a = argparse.Namespace(apk=str(apk), manifest=str(manifest), build_receipt=str(built), dest=str(self.dest),
+                               retained=str(self.s.t / 'evidence/apk'), evidence=str(self.s.evidence),
+                               base_url=self.https.base, expected_live_sha256=expected, root=self.s.checkout,
+                               run_dir=None)
+        return mod, mod.load_gate(self.s.checkout), a
+
+    def test_a_failed_second_write_puts_back_the_previous_pair(self):
+        _, a_apk, a_manifest, a_built = self.build()
+        self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
+        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        mod, gate, a = self.in_process(b_apk, b_manifest, b_built, self.sha(a_apk))
+        real, writes = mod.put, []
+
+        def flaky(src, dst):
+            writes.append(dst.name)
+            if len(writes) == 2:
+                raise OSError('disk full (injected on the second write)')
+            real(src, dst)
+
+        with patch.dict(os.environ, self.env, clear=True), patch.object(mod, 'put', flaky):
+            with self.assertRaises(mod.Refused) as caught:
+                mod.publish_apk(gate, self.s.checkout, a)
+        self.assertIn('the files that were live before are back', str(caught.exception))
+        self.assertEqual(writes[:2], ['tala.apk', 'tala-apk.json'])
+        self.assertEqual(self.live(), [a_apk.read_bytes(), a_manifest.read_bytes()], 'the half-new pair was undone')
+
+    def test_a_pair_changed_after_preflight_is_not_replaced(self):
+        _, a_apk, a_manifest, a_built = self.build()
+        self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
+        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        mod, gate, a = self.in_process(b_apk, b_manifest, b_built, self.sha(a_apk))
+        real = mod.retain
+
+        def meanwhile(store, apk, manifest):
+            kept = real(store, apk, manifest)
+            (self.dest / 'tala.apk').write_bytes(b'written by someone else meanwhile')
+            return kept
+
+        with patch.dict(os.environ, self.env, clear=True), patch.object(mod, 'retain', meanwhile):
+            with self.assertRaises(mod.Refused) as caught:
+                mod.publish_apk(gate, self.s.checkout, a)
+        self.assertIn('changed since preflight', str(caught.exception))
+        self.assertEqual((self.dest / 'tala.apk').read_bytes(), b'written by someone else meanwhile', 'not ours')
+        self.assertFalse((self.dest / '.promotion-lock').exists(), 'the lock is released')
 
 
 if __name__ == '__main__':

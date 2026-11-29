@@ -5,12 +5,14 @@
 # Roll back to a retained release that a deploy receipt validated (no build, no new source):
 #   HIRAIA_RELEASE_REF=<the checkout's exact ref> HIRAIA_CHECKIN_REVIEW=<its review> \
 #     <checkout>/packages/tala-server/deploy/deploy.sh --rollback <tag> --recovery-receipt <that deploy's receipt.json>
-# Layout: <checkout> (full clone) · /opt/tala/releases/<tag> (git worktree of the checkout) · /opt/tala/current ->
-#         release · /var/lib/tala-release/receipts (evidence, outside every checkout) · /etc/tala/tala.env (secrets,
-#         600) · /var/lib/tala (SQLite + download dir) · systemd unit `tala`
+# Layout: <checkout> (full clone, the gate's authority) · /opt/tala/releases/<tag> (an exact projection of the
+#         supported host set of that commit, never a checkout) · /opt/tala/current -> release ·
+#         /var/lib/tala-release/receipts (evidence, outside every checkout) · /etc/tala/tala.env (secrets, 600) ·
+#         /var/lib/tala (SQLite + download dir) · systemd unit `tala`
 # Nothing is staged, switched or restarted until the gate (checkin/tala_checkin.py over deploy/checkin_gate.py) has
-# passed. Builds the new release beside the running one, checks it again, switches the symlink, restarts, checks
-# health and writes a receipt; if the new release does not come up, puts back exactly the release that was live.
+# passed. Projects the verified commit beside the running release (checkin/PROJECTION-CONTRACT.md), installs frozen
+# and builds there, checks the projection again, switches the symlink, restarts, waits for the exact health label
+# and writes a receipt; if the new release does not come up, puts back exactly the release that was live.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 CHECKOUT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null)" ||
@@ -28,9 +30,10 @@ switch_to() { # <release dir> <build id>
   printf 'TALA_BUILD_ID=%s\n' "$2" > "$ROOT/build.env"
   systemctl restart tala
 }
-healthy() { # <file for the response>
+healthy() { # <file for the response> <new|previous>: JSON, ok true and that release's exact version label
   for _ in $(seq 1 "$TRIES"); do
-    if curl -fsS -m 3 -o "$1" http://127.0.0.1:3220/api/v1/health 2>/dev/null; then return 0; fi
+    if curl -fsS -m 3 -o "$1" http://127.0.0.1:3220/api/v1/health 2>/dev/null &&
+      "${GATE[@]}" health --run "$RUN" --file "$1" --which "$2"; then return 0; fi
     sleep 1
   done
   return 1
@@ -39,7 +42,7 @@ put_back() { # <abandoned release>: only the release that was live at preflight,
   journalctl -u tala -n 30 --no-pager >&2 || true
   if [ -n "$PREV" ] && [ -d "$PREV" ] && [ "$PREV" != "$1" ] && "${GATE[@]}" restore-check --run "$RUN" --release "$PREV"; then
     switch_to "$PREV" "$(basename "$PREV")"
-    if healthy "$RUN/restore-health.json"; then ok=1; else ok=0; fi
+    if healthy "$RUN/restore-health.json" previous; then ok=1; else ok=0; fi
     "${GATE[@]}" restore-receipt --run "$RUN" --release "$PREV" --healthy "$ok" || true
     echo "!! put back $PREV (healthy=$ok); record $RUN/recovery.json" >&2
   fi
@@ -52,7 +55,7 @@ if [ "${1:-}" = --rollback ]; then
   # The gate first: the tooling checkout passes it, and the target is exactly the retained set its receipt validated.
   "${GATE[@]}" rollback-check --tag "$TAG" --release "$REL" --recovery-receipt "$4" --run "$RUN" --previous "$PREV"
   switch_to "$REL" "$TAG"
-  if healthy "$RUN/health.json" && "${GATE[@]}" rollback-receipt --run "$RUN"; then
+  if healthy "$RUN/health.json" new && "${GATE[@]}" rollback-receipt --run "$RUN"; then
     echo "==> rolled back to $TAG; receipt $RUN/receipt.json"; exit 0
   fi
   echo "!! rollback to $TAG did not become healthy or its receipt failed" >&2
@@ -63,22 +66,20 @@ fi
 TAG="$1"; REL="$ROOT/releases/$TAG"; RUN="$EVIDENCE/$TAG/$STAMP"
 # 1. The gate, before anything is staged: this checkout is full, clean, reviewed and exactly the remote tag.
 COMMIT="$("${GATE[@]}" preflight --tag "$TAG" --release "$REL" --run "$RUN" --previous "$PREV")"
-# 2. Stage beside the running release: a worktree of the verified checkout at that commit, verified again.
-if [ ! -d "$REL" ]; then
-  GIT_LFS_SKIP_SMUDGE=1 git -C "$CHECKOUT" worktree add --quiet --detach "$REL" "$COMMIT"
-fi
-"${GATE[@]}" verify-tree --run "$RUN" --release "$REL" --phase before-build
+# 2. Stage beside the running release: the supported host set of that commit, written from Git's objects into a new
+#    directory and byte-verified against the commit (the full checkout cannot install frozen: packages/tala-mobile).
+"${GATE[@]}" project --run "$RUN" --release "$REL"
 cd "$REL"
-echo "==> $(git log --oneline -1)"
+echo "==> $TAG at $COMMIT (projection of the supported host set)"
 CI=true pnpm install --frozen-lockfile --filter "@hiraia/tala-web..."
 ( cd packages/tala-web && NODE_ENV=production pnpm build )
 mkdir -p packages/tala-web/.next/cache && chown -R tala:tala packages/tala-web/.next/cache
 chmod -R o+rX "$REL" 2>/dev/null || true
-# 3. Before the switch: the build left the reviewed source untouched; record exactly what was built.
-"${GATE[@]}" verify-tree --run "$RUN" --release "$REL" --phase before-switch
+# 3. Before the switch: the projection is still exactly the commit; record the web build and the lock integrity.
+"${GATE[@]}" verify-release --run "$RUN"
 # 4. Switch, restart, check, receipt.
 switch_to "$REL" "$TAG"
-if healthy "$RUN/health.json" && "${GATE[@]}" finish --run "$RUN"; then
+if healthy "$RUN/health.json" new && "${GATE[@]}" finish --run "$RUN"; then
   echo "==> healthy on $TAG; receipt $RUN/receipt.json"; exit 0
 fi
 echo "!! $TAG did not become healthy or its receipt failed" >&2
