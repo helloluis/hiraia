@@ -1,0 +1,183 @@
+{
+  "kind": "local source verification; not Windows/macOS native acceptance",
+  "base": "a46982e9361340becb9cb7985d3018de9918a4be",
+  "platform": "Linux x64",
+  "node": "v24.21.0",
+  "checks": {
+    "desktopNode": 63,
+    "vaultRuntime": 10,
+    "macWindowPolicySimulated": 4,
+    "desktopPython": 19,
+    "web": 210,
+    "actualComponentSimulatedFullscreen": 14,
+    "linuxShell": 10,
+    "linuxFeatures": 14,
+    "realCohortBrowser": 27,
+    "syntheticBrowser": 28,
+    "typeCheck": "passed",
+    "nextBuild": "passed",
+    "readerBuild": "passed"
+  },
+  "browserIsolation": [
+    {
+      "kind": "real-cohort",
+      "nonLoopbackConnections": 0,
+      "expectedInjectedPageError": "Synthetic unavailable storage"
+    },
+    {
+      "kind": "synthetic",
+      "nonLoopbackConnections": 0,
+      "expectedInjectedPageError": "Synthetic unavailable storage"
+    }
+  ],
+  "sharedAuthorizations": [
+    "5516403b0cb54b7395b44b8e2d9e0a2e",
+    "f77d53e26bf748dfa4b9085471099992"
+  ],
+  "negativeControls": {
+    "neverEntryBefore": "first observed-state proposal fails; authorized follow-on passes",
+    "logoutDuringDiskLockBefore": "old epoch captured after await allows old verification; capture-before-await passes",
+    "transientPublicScope": "no_pending reproduced with private job retained; Windows cause remains native-unconfirmed"
+  },
+  "records": [
+    {
+      "file": "offline7-applied-interactions.json",
+      "bytes": 3425,
+      "sha256": "c9c35194f4fb61f75b6f82be57257a33574524dbab487c90173a2dd82be97a80"
+    },
+    {
+      "file": "offline7-node-tests-final.log",
+      "bytes": 7019,
+      "sha256": "ac3354d9aa73ac2f327e347ccb9a9f1682b7708541d589f427842e1da4ddbbde"
+    },
+    {
+      "file": "offline7-vault-tests.log",
+      "bytes": 1236,
+      "sha256": "85b44362b22a091f6ebd9de313c3017071dd36d8862886bd1e0baef23fe1c332"
+    },
+    {
+      "file": "offline7-vault-epoch-before.log",
+      "bytes": 920,
+      "sha256": "bd32008501d992dda0b40fca7c39f796c1f118a850c082ec632fbe0930ed0b24"
+    },
+    {
+      "file": "offline7-never-entry-before.json",
+      "bytes": 3599,
+      "sha256": "46e690af641d6933a10266e151e394f4163f223c50217f9cf8f69886e29f7db3"
+    },
+    {
+      "file": "offline7-python-tests.log",
+      "bytes": 118,
+      "sha256": "abeabe24b6522f75ac9dccc6804da49b2f2ba043c6926a3a34ec1196c9e97194"
+    },
+    {
+      "file": "offline7-web-tests.log",
+      "bytes": 19634,
+      "sha256": "ccc10d0829c3113a0c541a220b9905bcb6418d5e1adf5d4121ca2531589032e4"
+    },
+    {
+      "file": "offline7-web-typecheck.log",
+      "bytes": 53,
+      "sha256": "433d902e17cd08fbb4c829b8649d06a3287e8b00c36f17e064f5fee61af90c3f"
+    },
+    {
+      "file": "offline7-web-build.log",
+      "bytes": 3131,
+      "sha256": "8c14e69aec1cdb742ad23c261457dc9ff8d225c7b4ddcabac3c21688292fe96d"
+    },
+    {
+      "file": "offline7-reader-build.log",
+      "bytes": 866,
+      "sha256": "ce6c6e74821550ef23b20560e28c547ed7cc7472400319be85d401863847d66c"
+    },
+    {
+      "file": "offline7-linux-shell.log",
+      "bytes": 826,
+      "sha256": "c5530b137a12e97dcf6a09cd60ea7e1af4dc1552bb2f02185534d1623500801c"
+    },
+    {
+      "file": "offline7-linux-local-walk.log",
+      "bytes": 821,
+      "sha256": "1bc6c5ec629669a07277c2e6ad64cb1116fe7c4e58d4fc02e1a6014af959b8ee"
+    },
+    {
+      "file": "offline7-real-browser/report.json",
+      "bytes": 66373,
+      "sha256": "99a3cfd68068f3ceb30083fbecab73974e0015baba80c4e87087799651a7bd28"
+    },
+    {
+      "file": "offline7-synthetic-browser/report.json",
+      "bytes": 35821,
+      "sha256": "f3bb74b10fe272ed4f2741cb735662cc5556dd3f4867c90802894ad111d74e3f"
+    }
+  ],
+  "sources": [
+    {
+      "file": "packages/tala-desktop/src/main.cjs",
+      "bytes": 9995,
+      "sha256": "2c12560b7103fa900d6a1874ff01c3c4eea74ef4b6a4178199ec1bc016710250"
+    },
+    {
+      "file": "packages/tala-desktop/src/presentation-window.cjs",
+      "bytes": 1401,
+      "sha256": "be2d33c8391a930c08455de8cde0951fbdfb595ef45fe7f1751e862fb1400a23"
+    },
+    {
+      "file": "packages/tala-desktop/src/offline/session-gate.cjs",
+      "bytes": 1745,
+      "sha256": "833bbbddb10bfdb61ab5530017cb368487771adac86ef0862140ce4828127a03"
+    },
+    {
+      "file": "packages/tala-desktop/src/offline/runtime.cjs",
+      "bytes": 13353,
+      "sha256": "e5f685791f101b97e07ca2365bf13c7e9f74a79b7bb29279e3a53c41a507d7bd"
+    },
+    {
+      "file": "packages/tala-desktop/src/offline/vault.cjs",
+      "bytes": 4034,
+      "sha256": "b1c17b836916efbb31190cbaa1fce2476d6b58fb7f4df2ce2e23e68cc030f5ac"
+    },
+    {
+      "file": "packages/tala-desktop/test/fullscreen-trace.cjs",
+      "bytes": 5433,
+      "sha256": "070a809a7d0412bf517111ec3f3dccb57eac6417168a2b419dd3844b3b300912"
+    },
+    {
+      "file": "packages/tala-desktop/test/offline-native.cjs",
+      "bytes": 27825,
+      "sha256": "1672074342ba4d8a15cdc47da4fb3e23d6975ea4140b3d535588cf0cbc5b70d9"
+    },
+    {
+      "file": "packages/tala-desktop/test/electron.cjs",
+      "bytes": 13830,
+      "sha256": "f7dcae7411c9dabf35082262b091d4bc2ef49a369f7162c35352613548c1b3ca"
+    },
+    {
+      "file": "packages/tala-desktop/test/local-walk.cjs",
+      "bytes": 25772,
+      "sha256": "15cc74aeedf3367b94290c029ab8af4d1cb0966d5a5bac21d3e7bde7d7aee22e"
+    },
+    {
+      "file": "packages/tala-desktop/test/offline-vault.test.cjs",
+      "bytes": 11051,
+      "sha256": "3ef50b25aa08d17b6ec30a30ef28ee92ca03996b2e464bdd02895e76ccadfb06"
+    },
+    {
+      "file": "packages/tala-desktop/test/presentation-window.test.cjs",
+      "bytes": 2916,
+      "sha256": "daf9aeff243d41677b1c0e7affe6dc1f7bb57b29e1ff8d482a8dabdd0161c08a"
+    },
+    {
+      "file": "packages/tala-web/src/features/slides/Presenter.tsx",
+      "bytes": 15423,
+      "sha256": "e5653946d00f6bd306233cd1c0166a426c36535538400688b37af34e17659fbe"
+    }
+  ],
+  "native": {
+    "latestRun": 46296144572,
+    "status": "failed all three; complete-set skipped",
+    "currentSource": "not run on Windows/macOS"
+  },
+  "android": "separate test branch; signed candidate e3/05b2447a and test APK475/1163dc88 unchanged",
+  "publicationApproved": false
+}

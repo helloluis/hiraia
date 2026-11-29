@@ -5,6 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const policy = require('./policy.cjs');
 const {createOfflineRuntime, localUrl, LOCAL}=require('./offline/runtime.cjs');
+const {presentationPreferences,attachPresentationWindow}=require('./presentation-window.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'tala-offline',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 
 // Packaged apps have no origin override or test IPC. Their narrow preload exposes
@@ -41,6 +42,7 @@ function attach(win) {
   windows.add(win);
   win.on('closed', () => windows.delete(win));
   const wc = win.webContents;
+  attachPresentationWindow(win,{trusted:url=>policy.internal(url,origin)||localUrl(url)});
   // about:blank is needed by Tala's same-origin print iframe, never top-level.
   wc.on('will-frame-navigate', (event) => {
     if (policy.internal(event.url, origin)) return;
@@ -74,7 +76,7 @@ function windowOptions() {
   return { width: 1280, height: 850, minWidth: 480, minHeight: 480,
     title: 'Tala', backgroundColor: '#F5ECD6',
     icon: path.join(__dirname, '../assets/icon.png'),
-    webPreferences: { ...policy.preferences(partition), preload:path.join(__dirname,'offline/preload.cjs') } };
+    webPreferences: { ...policy.preferences(partition), ...presentationPreferences(), preload:path.join(__dirname,'offline/preload.cjs') } };
 }
 function createWindow() {
   mainWindow = attach(new BrowserWindow(windowOptions()));

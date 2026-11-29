@@ -21,6 +21,7 @@ const fixtureRoot=path.join(__dirname,'fixtures/offline-synthetic'),origin='http
 const nonce='native-offline-'+crypto.randomBytes(8).toString('hex'),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const report={kind:'native Electron; SYNTHETIC local fixtures only',platform:process.platform,arch:process.arch,results:[],isolation:{},teardown:'pending',dialogLimits:'Save chooser is replaced with a test-owned destination; no interactive OS dialog claim.'};
 let app,page,onlinePage,server,fixture,base,step='startup';const fault={hash:null,mode:'unavailable',used:false};const netlogs=[],requests=[];report.assetRequests=requests;
+report.accountRequests=[];report.resumeStates=[];
 const write=()=>fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
 async function check(name,fn){step=name;write();await bounded(fn(),90000,name);report.results.push({name,status:'passed'});console.log('PASS',name);write();}
 async function stop(){
@@ -65,6 +66,18 @@ async function inventory(p){return app.evaluate(async({session},{origin,id})=>{
   if(!r.ok)throw new Error('Local inventory unavailable');return r.json();
 },{origin,id:p.id});}
 const invoke=(action,input)=>page.evaluate(({action,input})=>window.talaOffline.invoke(action,input),{action,input});
+async function resumeState(kind,phase,id){
+  const evidence={kind,phase,at:Date.now()};report.resumeStates.push(evidence);write();
+  try{
+    evidence.identity=await invoke('identity');
+    const job=await invoke('progress'),material=await invoke('inspect',{id});
+    evidence.job=job?{state:job.state,bytes:job.bytes,totalBytes:job.totalBytes,failedCount:job.failed.length}:null;
+    evidence.material={state:material.state,saved:!!material.saved,pending:!!material.pending,
+      document:material.saved?.document??null};
+    write();assert.equal(evidence.identity.account,true,'retained account must be ready before a private resume');
+    assert.ok(evidence.job,'persisted interrupted job must be visible to its account');
+  }catch(error){evidence.failure=failureEvidence(error,secrets);write();throw error;}
+}
 async function register(){
   page=onlinePage;
   const email=`native-offline.${crypto.randomUUID()}@example.com`,password=crypto.randomBytes(18).toString('base64url')+'Aa1!';
@@ -132,6 +145,11 @@ async function exportKind(p,kind,first){
   fixture=await httpsFixture((req,res)=>{
     const u=new URL(req.url,origin),hash=/\/assets\/([a-f0-9]{64})$/.exec(u.pathname)?.[1];
     if(req.headers.host!=='tala.hiraia.org'){res.writeHead(403);res.end();return;}
+    if(u.pathname==='/api/v1/auth/me'){
+      const row={phase:step,start:Date.now(),status:null,completion:'pending'};report.accountRequests.push(row);
+      res.once('finish',()=>{row.end=Date.now();row.status=res.statusCode;row.completion='finished';});
+      res.once('close',()=>{if(row.completion==='pending'){row.end=Date.now();row.status=res.headersSent?res.statusCode:null;row.completion='closed-before-finish';}});
+    }
     if(hash){
       const request={hash,offset:Number(u.searchParams.get('offset')||0),encoding:u.searchParams.get('encoding')||'identity',
         attempt:requests.filter(r=>r.hash===hash).length+1,phase:step,status:null,completion:'pending'};
@@ -207,9 +225,12 @@ async function exportKind(p,kind,first){
     await invoke('prepare',{selection:[{packId:p.id,language:'en'}],kinds:[kind]});
     assert.equal((await invoke('start')).state,'failed');assert.ok(fault.used);
     assert.equal((await invoke('open',{id})).material.document,old.material.document);
+    await resumeState(kind,'failed-before-close',id);
     await stop();await launch(true);
     assert.equal((await invoke('open',{id})).material.document,old.material.document);
+    await resumeState(kind,'cold-offline',id);
     await stop();await launch();await localLibrary();
+    await resumeState(kind,'online-relaunch-before-resume',id);
     const before=requests.length;await invoke('resume');assert.equal((await invoke('start')).state,'saved');
     assert.ok(requests.slice(before).some(r=>r.hash===fault.hash&&r.offset===65536));
     assert.equal((await invoke('open',{id})).detail.content.title,change.after);

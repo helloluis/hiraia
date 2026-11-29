@@ -10,7 +10,7 @@ function traceRendererFullscreen() {
       ...detail, ...(error ? { error: error.name || 'Error' } : {}) });
     if (rows.length > 200) rows.shift();
   };
-  for (const [prototype, method] of [[Element.prototype, 'requestFullscreen'], [Document.prototype, 'exitFullscreen'], [HTMLDialogElement.prototype, 'close']]) {
+  for (const [prototype, method] of [[Element.prototype, 'requestFullscreen'], [Document.prototype, 'exitFullscreen'], [HTMLDialogElement.prototype, 'close'], [HTMLDialogElement.prototype, 'showModal']]) {
     const original = prototype[method];
     if (typeof original !== 'function') continue;
     prototype[method] = function (...args) {
@@ -39,7 +39,9 @@ async function installFullscreenTrace(application) {
     const attach = win => {
       const record = event => {
         rows.push({ at: Date.now(), event, window: win.id,
-          fullscreen: win.isDestroyed() ? null : win.isFullScreen() });
+          fullscreen: win.isDestroyed() ? null : win.isFullScreen(),
+          simpleFullscreen: win.isDestroyed() || process.platform !== 'darwin' ? null : win.isSimpleFullScreen(),
+          bounds: win.isDestroyed() ? null : win.getBounds() });
         if (rows.length > 200) rows.shift();
       };
       for (const event of ['enter-full-screen', 'leave-full-screen', 'enter-html-full-screen', 'leave-html-full-screen']) win.on(event, () => record(event));
@@ -61,10 +63,17 @@ async function collectFullscreenTrace(application, bounded) {
   return { native, renderers };
 }
 async function waitForNativeFullscreenEntry(application, url) {
-  return application.evaluate(({ BrowserWindow }, url) => {
+  return application.evaluate(({ BrowserWindow, screen }, url) => {
     if (process.platform !== 'darwin') return { platform: process.platform };
     const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL() === url);
     if (!win) throw new Error('Missing presentation window');
+    if (win.webContents.getLastWebPreferences().disableHtmlFullscreenWindowResize) {
+      const simple = win.isSimpleFullScreen(), native = win.isFullScreen();
+      if (!simple && !native) throw new Error('HTML presentation did not enter actual screen-sized mode');
+      const bounds = win.getBounds(), display = screen.getDisplayMatching(bounds).bounds;
+      if (['x', 'y', 'width', 'height'].some(key => Math.abs(bounds[key] - display[key]) > 1)) throw new Error('Presentation does not cover the actual display');
+      return { mode: simple ? 'simple-current-desktop' : 'existing-native-fullscreen', bounds, display };
+    }
     const last = (globalThis.__talaNativeFullscreenTrace || []).filter(row => row.window === win.id &&
       ['enter-full-screen', 'leave-full-screen'].includes(row.event)).at(-1);
     if (last?.event === 'enter-full-screen') return { event: last.event, at: last.at };

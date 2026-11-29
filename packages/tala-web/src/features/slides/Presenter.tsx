@@ -26,20 +26,9 @@ interface WakeLockLike {
 
 const fullscreenElement = () => (typeof document === 'undefined' ? null : (document.fullscreenElement ?? (document as FsDocument).webkitFullscreenElement ?? null));
 
-// Fullscreen entry is asynchronous. Stop only this presenter's own stage, even
-// when its request finishes after the teacher has already closed the dialog.
-async function leaveStageFullscreen(element: Element | null): Promise<boolean> {
-  if (!element || fullscreenElement() !== element) return true;
-  const doc = document as FsDocument;
-  try {
-    // Keep the stage and dialog rendered until this asynchronous exit finishes.
-    // Closing the dialog first can strand a hidden fullscreen element on macOS.
-    await (doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.());
-  } catch {
-    // A refused exit must leave a usable presentation, not a hidden stage.
-  }
-  return fullscreenElement() !== element;
-}
+// Observe DOM state as well as promises: an Electron/macOS transition may emit
+// fullscreenchange without settling its exit promise. Never hide a full stage.
+const EXIT_RECOVERY_MS = 3000;
 
 export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: (index: number) => void }>(function Presenter({ view, onExit }, ref) {
   const { t } = useT();
@@ -57,9 +46,10 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wake = useRef<WakeLockLike | null>(null);
-  const closing = useRef(false);
-  const entry = useRef<Promise<void> | null>(null);
+  const closing = useRef<{ progress: () => void; cancel: () => void } | null>(null);
+  const entry = useRef<{ generation: number } | null>(null);
   const presentation = useRef(0);
+  const exitReported = useRef(-1);
   const swipe = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   const showChrome = useCallback(() => {
@@ -69,11 +59,22 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
   }, []);
 
   const exit = useCallback(() => {
-    if (!live.current.active) return;
+    if (!live.current.active || closing.current) return;
     live.current.active = false;
     const generation = presentation.current;
+    let observedFullscreen = fullscreenElement() === stage.current;
+    let requested = false;
+    let ended = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const current = () => !ended && generation === presentation.current && !live.current.active;
+    const cancel = () => {
+      ended = true;
+      if (timer) clearTimeout(timer);
+    };
     const finish = () => {
-      if (live.current.active || generation !== presentation.current) return; // A new presentation owns the stage.
+      if (!current() || fullscreenElement() === stage.current) return;
+      cancel();
+      closing.current = null;
       live.current.wentFull = false;
       setActive(false);
       setHint(false);
@@ -82,26 +83,49 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
       if (dialog.current?.open) dialog.current.close();
       wake.current?.release().catch(() => {});
       wake.current = null;
-      onExit?.(Math.min(live.current.index, Math.max(0, live.current.total - 1)));
-    };
-    const pendingEntry = entry.current;
-    if (fullscreenElement() !== stage.current && !pendingEntry) return finish();
-    closing.current = true;
-    // Escape can arrive before entry finishes. Retain the same rendered stage
-    // through both transitions; never close an older request over a new start.
-    void Promise.resolve(pendingEntry).then(() => {
-      if (live.current.active || generation !== presentation.current) return true;
-      return leaveStageFullscreen(stage.current);
-    }).then((left) => {
-      if (generation !== presentation.current) return;
-      closing.current = false;
-      if (live.current.active) return;
-      if (left) finish();
-      else {
-        live.current.active = true;
-        live.current.wentFull = true; // Keep controls usable for an explicit retry.
+      if (exitReported.current !== generation) {
+        exitReported.current = generation;
+        onExit?.(Math.min(live.current.index, Math.max(0, live.current.total - 1)));
       }
-    });
+    };
+    const recover = () => {
+      if (!current()) return;
+      cancel();
+      closing.current = null;
+      // A failed/stalled browser exit must not freeze all presenter input.
+      // Keep its visible modal and slides, and allow an explicit retry.
+      live.current.active = true;
+      live.current.wentFull = fullscreenElement() === stage.current;
+    };
+    const progress = () => {
+      if (!current()) return;
+      if (fullscreenElement() !== stage.current) {
+        // An observed exit is sufficient even if either browser promise hangs.
+        // Before any entry, retain the stage until that request resolves/refuses.
+        if (observedFullscreen || !entry.current) finish();
+        return;
+      }
+      observedFullscreen = true;
+      if (requested) return;
+      requested = true;
+      const doc = document as FsDocument;
+      try {
+        const result = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.();
+        if (result && typeof result.then === 'function') {
+          void result.then(progress, () => {
+            if (fullscreenElement() !== stage.current) progress();
+            else recover();
+          });
+        }
+      } catch { recover(); }
+    };
+    closing.current = { progress, cancel };
+    timer = setTimeout(() => {
+      if (!current()) return;
+      if (fullscreenElement() !== stage.current) finish();
+      else recover();
+    }, EXIT_RECOVERY_MS);
+    progress();
   }, [onExit]);
 
   useImperativeHandle(
@@ -112,8 +136,10 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
         const s = stage.current as FsElement | null;
         if (!d || !s) return;
         const generation = ++presentation.current;
-        closing.current = false;
-        entry.current = null;
+        closing.current?.cancel();
+        closing.current = null;
+        const pending = { generation };
+        entry.current = pending;
         const at = Math.max(0, Math.min(i, live.current.total - 1));
         live.current.active = true;
         live.current.index = at;
@@ -125,20 +151,21 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
         hintTimer.current = setTimeout(() => setHint(false), 4500);
         if (!d.open) d.showModal();
         s.focus({ preventScroll: true });
+        const settled = () => {
+          if (generation !== presentation.current) return;
+          if (entry.current === pending) entry.current = null;
+          if (live.current.active) live.current.wentFull = fullscreenElement() === s;
+          closing.current?.progress();
+        };
         try {
-          const p = s.requestFullscreen ? s.requestFullscreen() : s.webkitRequestFullscreen?.();
-          if (p && typeof (p as Promise<void>).then === 'function') {
-            const pending = Promise.resolve(p).then(() => {
-              if (generation !== presentation.current) return;
-              if (live.current.active) live.current.wentFull = fullscreenElement() === s;
-              else if (!closing.current) void leaveStageFullscreen(s);
-            }).catch(() => {});
-            entry.current = pending;
-            void pending.then(() => { if (entry.current === pending) entry.current = null; });
+          const request = s.requestFullscreen ?? s.webkitRequestFullscreen;
+          if (!request) settled(); // Supported full-window dialog fallback.
+          else {
+            const p = request.call(s);
+            if (p && typeof p.then === 'function') void p.then(settled, settled);
+            // Legacy WebKit's void return is observed through its change/error event.
           }
-        } catch {
-          /* no full screen here: the dialog already covers the window */
-        }
+        } catch { settled(); }
         const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<WakeLockLike> } };
         nav.wakeLock
           ?.request('screen')
@@ -157,20 +184,41 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
   useEffect(() => {
     const onFs = () => {
       if (stage.current && fullscreenElement() === stage.current) {
+        entry.current = null; // Actual entry is authoritative, including void APIs.
+        if (!live.current.active && !closing.current) {
+          // A browser may enter after the bounded non-fullscreen close. Restore
+          // the visible stage before issuing one exit; never leave it hidden.
+          live.current.active = true;
+          setActive(true);
+          setChrome(true);
+          if (dialog.current && !dialog.current.open) dialog.current.showModal();
+          stage.current.focus({ preventScroll: true });
+          exit();
+          return;
+        }
         if (live.current.active) live.current.wentFull = true;
-        else if (!closing.current) void leaveStageFullscreen(stage.current);
       }
-      else if (live.current.wentFull && live.current.active) exit();
+      if (closing.current) closing.current.progress();
+      else if (live.current.wentFull && live.current.active && fullscreenElement() !== stage.current) exit();
+    };
+    const onError = (event: Event) => {
+      if (event.target !== stage.current) return;
+      entry.current = null; closing.current?.progress();
     };
     document.addEventListener('fullscreenchange', onFs);
     document.addEventListener('webkitfullscreenchange', onFs);
+    document.addEventListener('fullscreenerror', onError);
+    document.addEventListener('webkitfullscreenerror', onError);
     return () => {
       document.removeEventListener('fullscreenchange', onFs);
       document.removeEventListener('webkitfullscreenchange', onFs);
+      document.removeEventListener('fullscreenerror', onError);
+      document.removeEventListener('webkitfullscreenerror', onError);
     };
   }, [exit]);
   useEffect(
     () => () => {
+      closing.current?.cancel();
       if (hideTimer.current) clearTimeout(hideTimer.current);
       if (hintTimer.current) clearTimeout(hintTimer.current);
       wake.current?.release().catch(() => {});
@@ -180,6 +228,7 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
 
   const go = useCallback(
     (to: number) => {
+      if (closing.current) return;
       const t0 = live.current.total;
       if (to > t0) return exit();
       setIndex(Math.max(0, Math.min(to, t0)));
@@ -225,7 +274,7 @@ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: 
   const onUp = (e: ReactPointerEvent) => {
     const s = swipe.current;
     swipe.current = null;
-    if (!s || !active) return;
+    if (!s || !active || closing.current) return;
     if ((e.target as HTMLElement).closest('[data-presenter-controls]')) return;
     const dx = e.clientX - s.x;
     const dy = e.clientY - s.y;

@@ -10,6 +10,7 @@ const KINDS=['plans','guide','slides','exercises','solutions','diagrams','templa
 const LOCAL='tala-offline://app/';
 const localUrl=value=>{try{const u=new URL(value);return u.protocol==='tala-offline:'&&u.hostname==='app'&&!u.port&&!u.username&&!u.password;}catch{return false;}};
 const REMOTE_ACTIONS=new Set(['identity','catalogue','prepare','prepareFile','start','pause','resume','progress','saved','inspect','session']);
+const {sessionGate}=require('./session-gate.cjs');
 const senderCanInvoke=(url,origin,action)=>localUrl(url)||policy.internal(url,origin)&&REMOTE_ACTIONS.has(action);
 const id=value=>{if(typeof value!=='string'||!/^pack:(sci26|math26)-g(3|4|5|6|7|8|9|10)-t[1-3]-w\d{2}:(en|fil):(plan|guide|slides|file:(plans|guide|slides|exercises|solutions|diagrams|templates))$/.test(value))throw new MaterialError('invalid_selection');return value;};
 function validate(action,input){
@@ -36,6 +37,7 @@ function createOfflineRuntime({electron,origin,session,windows,openLibrary,openO
   // existing locked zod; the desktop package never adds a phantom dependency.
   const {OfflinePack,PackIndex,PackDetail}=require('./generated/contracts.cjs');
   const notify=value=>{for(const win of windows)if(!win.isDestroyed()&&(policy.internal(win.webContents.getURL(),origin)||localUrl(win.webContents.getURL())))win.webContents.send('tala-offline:progress',value);};
+  const verification=sessionGate({changed:()=>notify(null)});
   let manager;
   const osAvailable=async()=>{
     if(process.platform==='linux'&&safeStorage.getSelectedStorageBackend()==='basic_text')throw new MaterialError('storage_unavailable');
@@ -74,13 +76,15 @@ function createOfflineRuntime({electron,origin,session,windows,openLibrary,openO
   }
   async function invoke(action,input){
     validate(action,input);
-    if(action==='session'&&input.event==='lock'){await vault.lock();return true;}
+    if(action==='session'&&input.event==='lock'){verification.cancel();await vault.lock();return true;}
     await ready;
-    if(action==='identity')return{account:vault.scope()!=='public'};
     if(action==='session'){
-      const controller=new AbortController(),timer=setTimeout(()=>{controller.abort();void vault.lock().catch(()=>{});},1000);
-      try{return await vault.verify(async()=>{const r=await fetchLocal('/api/v1/auth/me',{signal:controller.signal});if(!r.ok)return null;return(await r.json()).user;});}catch{return false;}finally{clearTimeout(timer);}
+      const controller=new AbortController();
+      return verification.verify(()=>vault.verify(async()=>{const r=await fetchLocal('/api/v1/auth/me',{signal:controller.signal});if(!r.ok)return null;return(await r.json()).user;}),
+        ()=>{controller.abort();return vault.lock();});
     }
+    await verification.wait();
+    if(action==='identity')return{account:vault.scope()!=='public'};
     // A cookie change revokes the previous account before any read/list/export.
     await store.access(vault.scope());const scope=vault.scope();
     switch(action){
@@ -118,7 +122,7 @@ function createOfflineRuntime({electron,origin,session,windows,openLibrary,openO
   }));
   ipcMain.handle('tala-offline:export',wrap(async(event,materialId)=>{
     if(!localUrl(event.senderFrame.url))throw new MaterialError('access_denied');
-    id(materialId);await ready;const scope=vault.scope(),m=(await store.inspect(scope,materialId)).saved;
+    id(materialId);await ready;await verification.wait();const scope=vault.scope(),m=(await store.inspect(scope,materialId)).saved;
     if(!m||m.kind!=='file'||!/^.+\.(pdf|pptx)$/.test(m.title)||policy.filename(m.title)!==m.title)throw new MaterialError('invalid_selection');
     const bytes=await store.read(scope,m.id,m.document),owner=BrowserWindow.fromWebContents(event.sender);
     const selected=await dialog.showSaveDialog(owner,{title:'Save a separate copy',defaultPath:path.join(app.getPath('downloads'),m.title),buttonLabel:'Save a copy'});
@@ -145,6 +149,6 @@ function createOfflineRuntime({electron,origin,session,windows,openLibrary,openO
     if(!Object.hasOwn(types,name))return new Response('',{status:404});
     try{return new Response(await fs.readFile(path.join(__dirname,'generated',name)),{headers:{'Content-Type':types[name],'Content-Security-Policy':CSP,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});}catch{return new Response('',{status:503});}
   });
-  return{ready,lock:()=>vault.lock(),invoke,localUrl};
+  return{ready,lock:()=>{verification.cancel();return vault.lock();},invoke,localUrl};
 }
 module.exports={createOfflineRuntime,validate,localUrl,senderCanInvoke,LOCAL};

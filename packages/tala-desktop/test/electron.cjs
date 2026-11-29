@@ -3,6 +3,7 @@
 const { _electron: electron } = require('playwright');
 const { httpsFixture } = require('./https-fixture.cjs');
 const { bounded, captureMacDesktop, closeElectron, linuxHeadlessArgs } = require('./harness.cjs');
+const { waitForNativeFullscreenEntry } = require('./fullscreen-trace.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -137,17 +138,30 @@ async function waitWindowEvent(name) {
         }
       });
     });
-    await windowStep('enter HTML fullscreen and finish the macOS native transition', async () => {
+    await windowStep('enter HTML fullscreen and verify actual macOS display coverage', async () => {
       await page.getByRole('button', { name: 'Present' }).click();
       await page.waitForFunction(() => !!document.fullscreenElement, null, { polling: 100 });
-      // macOS uses a native Space animation. DOM fullscreen alone does not mean
-      // that transition has finished; exiting during it can strand Chromium's Promise.
-      if (process.platform === 'darwin') await waitWindowEvent('enter-full-screen');
+      if (process.platform === 'darwin') {
+        const actual = await waitForNativeFullscreenEntry(app, page.url());
+        assert.equal(actual.mode, 'simple-current-desktop');
+      }
     });
-    await windowStep('exit HTML fullscreen and finish the macOS native transition', async () => {
+    await windowStep('exit HTML fullscreen and restore the macOS presentation mode', async () => {
       await page.evaluate(() => document.exitFullscreen());
       await page.waitForFunction(() => !document.fullscreenElement, null, { polling: 100 });
-      if (process.platform === 'darwin') await waitWindowEvent('leave-full-screen');
+      if (process.platform === 'darwin') assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isSimpleFullScreen()), false);
+    });
+    if (process.platform === 'darwin') await windowStep('ordinary native window fullscreen remains available and owned by the teacher', async () => {
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(true));
+      await waitWindowEvent('enter-full-screen');
+      await page.getByRole('button', { name: 'Present' }).click();
+      await page.waitForFunction(() => !!document.fullscreenElement);
+      assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isSimpleFullScreen()), false);
+      await page.evaluate(() => document.exitFullscreen());
+      await page.waitForFunction(() => !document.fullscreenElement);
+      assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), true);
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false));
+      await waitWindowEvent('leave-full-screen');
     });
     await windowStep('resize after fullscreen exit and verify resulting bounds', async () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 600));

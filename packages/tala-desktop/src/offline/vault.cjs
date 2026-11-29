@@ -41,7 +41,10 @@ class AccountVault {
     await this.mutate(()=>fs.unlink(path.join(this.root,'active.tala')).catch(e=>{if(e.code!=='ENOENT')throw new MaterialError('storage_unavailable');}));
   }
   async verify(fetchMe){
-    await this.lock();const epoch=this.epoch;
+    // lock revokes synchronously. Capture that epoch before disk cleanup waits,
+    // so a later logout/switch cannot be mistaken for this verification's lock.
+    const locked=this.lock(),epoch=this.epoch;await locked;
+    if(epoch!==this.epoch)return false;
     const binding=await this.binding();if(!binding)return false;
     const user=await fetchMe();
     if(!user||!USER.test(user.id)||epoch!==this.epoch||await this.binding()!==binding)return false;

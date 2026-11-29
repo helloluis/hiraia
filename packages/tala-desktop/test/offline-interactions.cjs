@@ -13,7 +13,9 @@ const esbuild = createRequire(webRequire.resolve('tsx/package.json'))('esbuild')
 const output = process.argv[2];
 if (!output) throw new Error('Provide an external evidence JSON output path');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tala-interactions-'));
-const report = { kind: 'actual React components in Chromium; simulated IPC and fullscreen timing', results: [], pageErrors: [] };
+const proposal = process.env.TALA_PRESENTER_PROPOSAL;
+const report = { kind: 'actual React components in Chromium; simulated IPC and fullscreen timing', results: [], pageErrors: [],
+  ...(proposal ? { proposalOnly: true, presenterSha256: require('node:crypto').createHash('sha256').update(fs.readFileSync(proposal)).digest('hex') } : {}) };
 let browser, server;
 async function check(name, fn) {
   const evidence = await fn();
@@ -37,7 +39,9 @@ async function check(name, fn) {
     nodePaths: [path.join(dependencyWeb, 'node_modules'), path.resolve(dependencyWeb, '../../node_modules')],
     alias: { '@/data/session': path.join(temp, 'session.ts'), ...Object.fromEntries(Object.entries(core).map(([key, value]) =>
       ['@hiraia/tala-core' + (key === '.' ? '' : key.slice(1)), path.resolve(root, 'packages/tala-core', value)])) },
-    plugins: [{ name: 'unused-next', setup(build) { build.onResolve({ filter: /^next\/(link|navigation)$/ }, args => ({ path: webRequire.resolve(args.path), sideEffects: false })); } }] });
+    plugins: [{ name: 'reviewed-presenter-proposal', setup(build) {
+      if (proposal) build.onLoad({ filter: /\/slides\/Presenter\.tsx$/ }, args => ({ contents: fs.readFileSync(proposal, 'utf8'), loader: 'tsx', resolveDir: path.dirname(args.path) }));
+    } }, { name: 'unused-next', setup(build) { build.onResolve({ filter: /^next\/(link|navigation)$/ }, args => ({ path: webRequire.resolve(args.path), sideEffects: false })); } }] });
   server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(fs.readFileSync(path.join(temp, 'app.js'))); }
     else { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<!doctype html><html><body><div id="app"></div><script src="/app.js"></script></body></html>'); }
@@ -77,14 +81,16 @@ async function check(name, fn) {
     await page.evaluate(options => {
       let full = null; window.__exitCalls = 0; window.__entries = []; window.__exitNotifications = 0;
       Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
+      window.__observedExit = () => { full = null; document.dispatchEvent(new Event('fullscreenchange')); };
       document.exitFullscreen = async () => {
         window.__exitCalls++;
         if (options.rejectOnce && window.__exitCalls === 1) throw new DOMException('Synthetic exit refusal', 'NotAllowedError');
+        if (options.neverExitOnce && window.__exitCalls === 1) await new Promise(() => {});
         if (options.deferExit) await new Promise(resolve => { window.__completeExit = resolve; });
         full = null; document.dispatchEvent(new Event('fullscreenchange'));
       };
       HTMLElement.prototype.requestFullscreen = function () { return new Promise(resolve => {
-        window.__entries.push(() => { full = this; document.dispatchEvent(new Event('fullscreenchange')); resolve(); });
+        window.__entries.push(() => { full = this; document.dispatchEvent(new Event('fullscreenchange')); if (!options.neverEntryPromise) resolve(); });
       }); };
     }, options);
   }
@@ -149,6 +155,46 @@ async function check(name, fn) {
     const after = await stopped(1);
     assert.equal(await page.evaluate(() => window.__exitNotifications), 1);
     return after;
+  });
+  await check('observed fullscreen exit closes even when the exit promise never settles', async () => {
+    await presenter({ neverExitOnce: true }); await start(); await complete(0); await escape(false);
+    assert.deepEqual(await state(), { fullscreen: true, modal: true, exitCalls: 1 });
+    await page.evaluate(() => window.__observedExit());
+    const after = await stopped(1);
+    assert.equal(await page.evaluate(() => window.__exitNotifications), 1); return after;
+  });
+  await check('observed entry permits exit without waiting for an unsettled entry promise', async () => {
+    await presenter({ neverEntryPromise: true }); await start(); await complete(0); await escape();
+    return stopped(1);
+  });
+  await check('an unsettled exit returns usable presentation controls and permits explicit retry', async () => {
+    await presenter({ neverExitOnce: true }); await start(); await complete(0); await escape(false);
+    assert.deepEqual(await state(), { fullscreen: true, modal: true, exitCalls: 1 });
+    // Product recovery is bounded; this does not simulate a successful exit.
+    // Keep checking the real component's state until a subsequent real Escape works.
+    await page.waitForTimeout(3100);
+    assert.deepEqual(await state(), { fullscreen: true, modal: true, exitCalls: 1 });
+    assert.equal(await page.evaluate(() => window.__exitNotifications), 0);
+    await escape(); return stopped(2);
+  });
+  await check('entry with no promise or event completion can still close without hiding fullscreen', async () => {
+    await presenter({ deferExit: true }); await start(); await escape(false);
+    const after = await stopped(0);
+    assert.equal(await page.evaluate(() => window.__exitNotifications), 1);
+    return after;
+  });
+  await check('late entry after bounded close restores visible content until its observed exit', async () => {
+    await complete(0);
+    await page.waitForFunction(() => window.__exitCalls === 1);
+    const pending = await page.evaluate(() => ({
+      fullscreen: !!document.fullscreenElement, modal: !!document.querySelector('dialog:modal'),
+      content: document.querySelector('dialog > div')?.childElementCount > 0,
+    }));
+    assert.deepEqual(pending, { fullscreen: true, modal: true, content: true });
+    await page.evaluate(() => window.__completeExit());
+    const after = await stopped(1);
+    assert.equal(await page.evaluate(() => window.__exitNotifications), 1, 'one exit notification for the same presentation');
+    return { pending, after };
   });
   assert.deepEqual(report.pageErrors, []);
 })().catch(error => { report.failure = { name: error.name, message: error.message, stack: error.stack }; console.error(error); process.exitCode = 1; })

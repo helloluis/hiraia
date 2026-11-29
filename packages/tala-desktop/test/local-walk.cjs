@@ -4,6 +4,7 @@
 const { _electron: electron } = require('playwright');
 const { httpsFixture } = require('./https-fixture.cjs');
 const { bounded, captureMacDesktop, closeElectron, linuxHeadlessArgs } = require('./harness.cjs');
+const { installFullscreenTrace, collectFullscreenTrace } = require('./fullscreen-trace.cjs');
 const { startupError } = require('./startup-diagnostics.cjs');
 const { proxyLocal } = require('./local-proxy.cjs');
 const { spawn, execFileSync } = require('node:child_process');
@@ -27,6 +28,11 @@ const results = [];
 const apiStatuses = [];
 let server, app, base, page, fixture;
 const netlogs = [];
+const fullscreenTraces = [];
+async function stop() {
+  if (app) fullscreenTraces.push(await collectFullscreenTrace(app, bounded));
+  await closeElectron(app); app = null;
+}
 let healthVerified = false;
 let networkEvidence;
 let startupProbe;
@@ -45,6 +51,7 @@ async function launch() {
   app = await electron.launch({ chromiumSandbox: true,
     ...(process.env.TALA_DESKTOP_EXECUTABLE ? { executablePath: process.env.TALA_DESKTOP_EXECUTABLE, args } : { args: [...args, root] }),
     env: { ...process.env, TALA_DESKTOP_TEST: '1', TALA_DESKTOP_TEST_ORIGIN: origin, TALA_DESKTOP_TEST_PROFILE: profile } });
+  await installFullscreenTrace(app);
   const ctx = app.context();
   await ctx.addInitScript(() => localStorage.setItem('tala.lang', 'en'));
   page = await app.firstWindow();
@@ -136,7 +143,7 @@ async function startServer() {
   });
   await check('actual authenticated session survives relaunch', async () => {
     await app.evaluate(async ({ session }) => session.fromPartition('persist:tala').cookies.flushStore());
-    await closeElectron(app); app = null; await launch();
+    await stop(); await launch();
     await page.goto(origin + '/settings');
     await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
     assert.equal(await page.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 200);
@@ -351,7 +358,7 @@ async function startServer() {
     const pptx = readZip(fs.readFileSync(downloads[before].path));
     assert.ok(pptx.text('ppt/slides/slide1.xml').includes('Edited synthetic desktop plant lesson'));
   });
-  await closeElectron(app); app = null;
+  await stop();
   await check('actual feature walk made no non-loopback Chromium connection', async () => {
     const connections = [];
     for (const file of netlogs) {
@@ -374,6 +381,7 @@ async function startServer() {
   process.exitCode = 1;
 }).finally(async () => {
   const report = { platform: process.platform, arch: process.arch,
+    fullscreenTraces,
     teardown: 'pending',
     displayBackend: linuxHeadlessArgs().length ? 'ozone-headless' : 'system display',
     startup: startupProbe,
@@ -387,7 +395,7 @@ async function startServer() {
     fs.writeFileSync(path.join(root, 'test-output', `features-${process.platform}-${process.arch}.json`), JSON.stringify(report, null, 2));
   };
   saveReport();
-  await closeElectron(app);
+  await stop();
   await fixture?.close();
   if (server && server.exitCode === null) {
     await new Promise(resolve => {

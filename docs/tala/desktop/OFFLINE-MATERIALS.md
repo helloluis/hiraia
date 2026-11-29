@@ -543,3 +543,75 @@ will add real pointer/key input and system file-picker verification; its current
 JS-click harness does not meet those criteria. The owner retains all build/sign/
 AVD execution, and the full signed-app runtime result remains open. Publication
 of any offline candidate still needs one specific approval after verification.
+
+
+### Offline-6 failure and observed-state replacement — 30 November 2026
+
+Native run 46296144572 at a46982e9 failed on all three platforms, complete-set
+skipped. Intel's ordinary exit succeeded, but the first rapid cycle requested
+entry during the prior native Space transition. Its next exit promise never
+settled (10,885 ms observed); DOM remained DIV fullscreen with the dialog modal.
+Arm64 failed the ordinary lesson presentation in the earlier feature walk.
+Windows passed both decks' ordinary and rapid presentation cases, then failed
+slides-update resume with `no_pending_material` after restart. Its cold old-copy
+read had passed. This does not prove that retained private files were deleted.
+The old d0c82fe7/bc79befa patches are preserved as attempts and are NOT accepted
+for integration as they stood. Diagnostic manifest 8f9abde2 and eight selected
+reports/logs/images were independently read back and hashed.
+
+The shared replacement is exactly two reviewed patches on a46982e9:
+
+- `offline-presenter-observed-state-proposal.patch`, SHA-256 `650853e6bfb9a8b8bb95c365a97711b603ec9b7d02700b31ba5e633fc61650a3`, authorization `5516403b0cb54b7395b44b8e2d9e0a2e`;
+- `offline-presenter-entry-recovery-proposal.patch`, SHA-256 `37d32183ec339b3ba37c05b351f94ab91e42e600eb5b93b5b827b55e66acaa07`, authorization `f77d53e26bf748dfa4b9085471099992`.
+
+Actual fullscreenchange is authoritative even if an entry/exit promise remains
+pending. After three seconds, a still-fullscreen stage remains visible and input
+returns for explicit retry; outside fullscreen, a stalled entry can close. Late
+entry after that close restores the visible modal before one exit request. Exit
+notification is emitted once per presentation generation. A newer presentation
+is not closed by stale callbacks. Fourteen actual-component controls pass, with
+simulated fullscreen explicitly distinguished from native behavior. The new
+never-entered control failed against the first observed-state proposal before
+the authorized follow-on fixed it.
+
+The desktop's Mac-only policy sets `disableHtmlFullscreenWindowResize` and owns
+simple fullscreen only for trusted HTML presentations that were not already
+native/simple fullscreen. It releases only that owned mode. No new IPC/origin or
+permission exists. Tests leave Windows/Linux at their previous defaults and
+cover pre-existing teacher fullscreen ownership. Native previews must prove real
+display coverage, actual ordinary/rapid transitions and the pre-existing native
+fullscreen case. The feature walk now also records traces. `showModal` observation
+makes a late modal restoration visible in the evidence; it never changes input.
+Electron documentation: https://www.electronjs.org/docs/latest/api/structures/web-preferences
+and https://www.electronjs.org/docs/latest/api/base-window .
+
+Windows is a separate finding: a deterministic actual-vault/store reproducer
+gets `no_pending_material` in the temporary public scope during verification,
+then recovers the unchanged private job. The runtime now waits for the bounded
+account decision before material reads, publishes completion and cancels older
+checks. Another negative control reproduced logout during the initial async disk
+lock: capturing the epoch before that await prevents an old request adopting the
+newer logout epoch. Ten vault/runtime tests include delayed decisions, timeout,
+throwing/unavailable storage, overlap and logout. These are test OS-protector
+fixtures, not Keychain/DPAPI evidence. Native reports now capture account-ready
+booleans, retained-job bytes/state and auth-request timing at all three resume
+checkpoints, without credentials or account identities. The old Windows run is
+not reclassified as a proven cause or a pass.
+
+Local validation: 63 desktop Node tests, 19 desktop Python tests, 210 web tests,
+web type-check, Next build and standalone reader build pass. Linux Electron shell
+10/10 and feature walk 14/14 pass. Cold browser walks pass 27 real-cohort and 28
+synthetic checks with zero non-loopback connections. The expected injected
+unavailable-storage browser error remains explicitly recorded. New Windows/Mac
+results are pending; no complete set or publication claim follows. Root lock,
+common gate, Filipino strings, workflow and all Android source remain unchanged.
+
+The separate Android real-input branch preserves 475f6763 and its unchanged test
+APK, built by the owner with the existing debug key. Attempt 1 refused a stale
+emulator mobile-data setting before any phase. Attempt 2 passed only session
+setup; a SystemUI ANR intercepted the first actual tap, and default formatted
+instrumentation output exposed a host parsing defect. Host-only 53ffe3842 adds
+raw output, exact failed-report retention and focus observations; its transition
+follow-on has its own review. No Kotlin/runtime/reader rebuild is involved. The
+owner/coordinator retain execution of one new run after readiness, and whole-app
+acceptance stays open. Those changes are kept off this desktop product branch.

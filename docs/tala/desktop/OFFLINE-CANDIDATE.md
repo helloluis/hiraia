@@ -54,8 +54,8 @@ Luis. No offline AI, destructive merge or full offline account-sync work is adde
 | Storage failure | Browser quota/unavailable-storage faults; Windows per-type injected ENOSPC/EACCES preserving good files | Physical disk-full behavior; Mac/Android runtime |
 | Worker | Actual browser failed update, atomic successful update, cold runtime reload, kill switch; four lifecycle fixtures | Other browser engines |
 | Layout/copy | EN/FIL, 1366/390/344/717 widths, measured 44px controls, private screenshots | Assistive-technology and physical-device interaction |
-| Desktop | 52 Node tests; native offline-5 Windows 22/22, both Macs 7 passes; Linux refuses plaintext fallback | Mac presenter correction verified natively and a passing complete set |
-| Android | Six Kotlin runtime classes + instrumentation source compile; 51 JVM controls; owner reports signed demo.2 validation APK from exact e3efe2a8 | Real-input emulator/module checks and whole-app acceptance; no runtime result yet |
+| Desktop | Offline-5 Windows 22/22; offline-6 failed all three, exposing a hung Mac fullscreen exit and a separate Windows resume race; latest local controls below | All three native platforms on the new source and a passing complete set |
+| Android | Signed validation APK at e3efe2a8; disposable real-input test APK at 475f6763 compiled by owner; attempt 1 refused a prerequisite, attempt 2 stopped at a SystemUI ANR | Corrected host-driver run, actual cold read/present/system-save result, and whole-app acceptance |
 
 The current real-cohort browser walk passes **27/27**. The synthetic walk passes
 **28/28**, including the synthetic source-update scenario. Both record zero
@@ -75,24 +75,56 @@ Full private receipts/screens/video remain in the task handoff directory on
 b11-002. No signed-in-only teaching text/PDF/PPTX has been committed to the public
 repository or made accessible to a GitHub runner.
 
-The latest completed native run is [offline-5](https://github.com/helloluis/hiraia/actions/runs/46291536099),
-source fe7963fd8. Windows passes all 22 offline checks (48 TCP attempts, zero
-non-loopback connections, 325 fixture requests, teardown completed). Both Macs
-pass seven checks, then fail export after Science slides: the dialog is closed
-but its DIV remains fullscreen. Math saved-state reconciliation now passes on
-all three platforms. This is a real Mac UI defect; the earlier simulated late-entry
-control did not model native exit completion. A complete native set is still
-withheld. Earlier attempts remain recorded in OFFLINE-MATERIALS.md.
+The latest completed native run is [offline-6](https://github.com/helloluis/hiraia/actions/runs/46296144572),
+source a46982e9. All three jobs failed and the complete set was withheld. Intel's
+ordinary exit worked, but its first rapid cycle left `exitFullscreen()` unsettled
+for over ten seconds with a visible modal and DIV fullscreen. Arm64 failed the
+ordinary lesson presenter in the earlier feature walk. Windows passed both decks'
+ordinary and rapid presentation checks, then reported `no_pending_material` on a
+slides-update resume after restart. That does not establish loss of retained
+bytes: its cold old-copy read had already passed. The previous promise-only
+Presenter changes are not accepted for integration as they stood.
 
-The release owner separately built Android validation source
-e3efe2a83811587a3c2941f274b34c23c4b6cacd (fe7963 plus the reviewed build wrapper).
-The reported 23,232,971-byte APK has SHA-256
-`05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11`,
-keeps the existing demo signing identity, and contains no PDF/PPTX. It is not
-published or runtime-accepted. The disposable module harness currently uses
-synthetic DOM input and does not prove real taps or the system file chooser.
-A separate test-only revision is being prepared against the exact built runtime
-and its reader assets. No later Presenter fix is substituted into that APK.
+The replacement observes actual fullscreen state independently of promise
+completion. If exit stalls while fullscreen remains, it keeps the stage visible
+and restores input after three seconds for an explicit retry. If entry never
+reports any change, a bounded close is allowed only outside fullscreen; a later
+entry restores the modal/content before requesting one exit. On macOS the desktop
+window uses Electron's current-desktop simple fullscreen for HTML presentations,
+without queuing native Space transitions. A teacher's pre-existing native
+fullscreen remains theirs. This main-process change still requires native proof.
+Traces cover both feature and offline walks, including modal restoration,
+request/settle ordering, real window bounds and ordinary/rapid exits.
+
+Separately, a local reproducer shows that account verification temporarily locks
+the vault and can expose an empty public job view without deleting the private
+job. The desktop now waits for the bounded verification decision before reads,
+notifies views when it finishes, and cancels superseded checks. A reproduced
+initial-disk-lock race also fixes the verification epoch capture so a later
+logout cannot be absorbed into an older verification. Cookie and account guards
+remain mandatory. This is a reproduced mechanism consistent with the Windows
+failure, not a claim that the previous native trace proved its cause.
+
+Current local validation and exact limits are recorded in
+[evidence/offline-observed-state-20261130.json](evidence/offline-observed-state-20261130.json).
+Fourteen actual-component controls use simulated browser fullscreen; they do not
+prove macOS behavior. The next preview must pass both Macs, Windows, the complete
+set, and the release owner's review before any candidate integration decision.
+
+Android remains a separate exact-source validation. The owner built
+`e3efe2a83811587a3c2941f274b34c23c4b6cacd`, APK 23,232,971 bytes,
+SHA-256 `05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11`.
+All eight packaged reader assets were independently matched. Disposable real-input
+module source `475f6763` binds those exact bytes and runtime. Its compiled test
+APK is 86,228,008 bytes, SHA-256
+`1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0`.
+Attempt 1 stopped before a phase on a stale emulator setting. Attempt 2 passed the
+same-account session check, then a SystemUI ANR blocked its first real tap; the
+host also misparsed non-raw instrumentation output. Host-only correction
+`53ffe3842` requests raw output, retains failed JSON and adds focus checks.
+The existing APK is not rebuilt or relabelled as coming from that host commit.
+No newer Presenter is substituted into it. Module and full-app acceptance remain
+open; the release owner alone executes the next reviewed run.
 
 ## Security and platform design
 
