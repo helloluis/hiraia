@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shlex
 import sys
 import tempfile
 import unittest
@@ -34,7 +35,7 @@ class CheckinGateTests(unittest.TestCase):
         self.head = self.cmd('rev-parse', 'HEAD')
         self.evidence = self.base / 'review.json'
         gate.review(self.repo, self.initial, 'Fixture reviewer',
-                    [sys.executable + ' -c "assert 2 + 2 == 4"'], self.evidence, True, True)
+                    [shlex.quote(sys.executable) + ' -c "assert 2 + 2 == 4"'], self.evidence, True, True)
         self.env = patch.dict(os.environ, {'HIRAIA_CHECKIN_REVIEW': str(self.evidence),
                                           'HIRAIA_RELEASE_REF': 'refs/heads/release'})
         self.env.start()
@@ -114,7 +115,7 @@ class CheckinGateTests(unittest.TestCase):
     def test_failed_test_cannot_create_review(self):
         dest = self.base / 'failed.json'
         with self.assertRaisesRegex(gate.GateError, 'test failed'):
-            gate.review(self.repo, self.initial, 'Fixture', [sys.executable + ' -c "assert False"'], dest, True, True)
+            gate.review(self.repo, self.initial, 'Fixture', [shlex.quote(sys.executable) + ' -c "assert False"'], dest, True, True)
         self.assertFalse(dest.exists())
 
     def test_review_required(self):
