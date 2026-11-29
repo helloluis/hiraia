@@ -297,3 +297,25 @@ candidate.
   has occurred; these additional tests remain pending the owner's build route.
 - The initial committed local-verification receipt remains evidence for its
   original product/test hashes, not a native result or proof of these new tests.
+
+### Preview offline-1 and owner review, 30 November Manila
+
+- The owner reviewed and preserved `a95c438e2`, then `1ed558119`, on origin's
+  `tala-v1-offline-materials`. Normal preview `tala-desktop-preview-offline-1`
+  targets `a95c438e2`, with the owner's external review in its annotation.
+  Run `46281326602` failed on all three platforms before any build. Checkout's
+  tag-event fetch had replaced the local annotated tag with a lightweight ref;
+  the source gate correctly refused it. Complete-set was skipped, with no
+  installer or publication. This failed attempt is retained, not rerun blindly.
+- Both jobs now fetch the original tag by name immediately before tag-review.
+  The remote annotation/peeled SHA checks remain. A real local Git fixture
+  reproduces the replacement and verifies that the exact annotation is restored.
+- Owner finding F1: remove the redundant inner Android gate/receipt. The reviewed
+  deploy-kit `build-apk` remains the sole source gate and authoritative
+  `tala-android-build` receipt; `build-demo.sh` only adds the reader build.
+- Owner findings F2–F5 remain open before publication: remote-frame offline IPC
+  permissions, cached server inventories, unnecessary custom-scheme CORS, and
+  runtime-dependent acceptance of an extra empty gzip member. No new publication
+  approval is requested. Electron 45.5.0 was measured locally with Node 24.22.3,
+  Chromium 156.0.8078.109; Node 22 source checks must not claim the same decoder
+  rejection behavior without a separate test.

@@ -137,8 +137,10 @@ and original-guide contents/sample-link answers remain separate delivery items.
    A missing platform withholds the complete set; nothing changes `latest`.
 4. Android source/security review comes first. The owner builds/signs the standard
    demo.2 candidate on b11-dev with the existing demo key and full guarded source.
-   `build-demo.sh` verifies the common gate before generation/build and records
-   exact APK/descriptor hashes afterwards. No native key crosses the bridge.
+   The release owner's deploy-kit `tala_checkin.py build-apk --variant demo`
+   verifies the common gate and records the authoritative `tala-android-build`
+   receipt around `build-demo.sh`. The inner script builds the public reader
+   runtime without duplicating that gate or receipt. No key crosses the bridge.
 5. Only a concrete tested complete candidate returns for Luis's specific new
    publication approval. Demo.21 approval does not authorize this offline release.
 

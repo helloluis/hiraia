@@ -62,6 +62,9 @@ jobs:
           set -euo pipefail
           if [ "$RUNNER_OS" = Windows ]; then PYTHON=python; else PYTHON=python3; fi
           echo "PYTHON=$PYTHON" >> "$GITHUB_ENV"
+          # checkout's tag-event fetch may replace the annotation with a commit.
+          # Restore by ref name; tag-review still verifies the remote object/SHA.
+          git fetch --no-tags --force origin "+refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
           mkdir -p "$HIRAIA_CHECKIN_OUTPUT"
           "$PYTHON" scripts/checkin.py tag-review --ref "$HIRAIA_RELEASE_REF" --expected-commit "$GITHUB_SHA" --output "$HIRAIA_CHECKIN_REVIEW" > "$HIRAIA_CHECKIN_OUTPUT/source.json"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -216,6 +219,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git fetch --no-tags --force origin "+refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
           mkdir -p "$HIRAIA_CHECKIN_OUTPUT"
           python3 packages/tala-desktop/scripts/checkin.py tag-review --ref "$HIRAIA_RELEASE_REF" --expected-commit "$GITHUB_SHA" --output "$HIRAIA_CHECKIN_REVIEW" > "$HIRAIA_CHECKIN_OUTPUT/source.json"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020

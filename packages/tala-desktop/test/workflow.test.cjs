@@ -28,12 +28,41 @@ test('both jobs gate full source on explicit annotated owner review; fixture pro
   assert.doesNotMatch(yaml, /sparse-checkout|--rights-reviewed|--triggers-reviewed|workflow_dispatch:|pull_request:/);
   assert.equal((yaml.match(/fetch-depth: 0/g) || []).length, 2);
   assert.equal((yaml.match(/checkin.py tag-review --ref/g) || []).length, 2);
+  for (const job of [yaml.split('  complete-set:')[0], yaml.split('  complete-set:')[1]]) {
+    const restore = job.indexOf('git fetch --no-tags --force origin "+refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"');
+    assert.ok(restore >= 0 && restore < job.indexOf('checkin.py tag-review --ref'));
+  }
   assert.ok(yaml.indexOf('checkin.py tag-review') < yaml.indexOf('npm ci'));
   assert.match(yaml, /working-directory: \$\{\{ runner.temp \}\}\/tala-desktop-web/);
   assert.match(yaml, /checkin.py fixture-workspace/);
   assert.match(yaml, /checkin-build-\*\.json/);
   assert.match(yaml, /scripts\/collect.cjs "\$RUNNER_TEMP\/tala-flat" "\$RUNNER_TEMP\/tala-complete"/);
   assert.doesNotMatch(yaml, /git push|scripts\/stage-release.py|continue-on-error/);
+});
+test('the workflow restores the original annotated object after checkout overwrites the tag with a commit', () => {
+  const yaml = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/tala-desktop.yml'), 'utf8');
+  const command = yaml.match(/^\s*(git fetch --no-tags --force origin[^\r\n]+)$/m)?.[1];
+  assert.ok(command);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tala-tag-restore-')), source = path.join(dir, 'source'), target = path.join(dir, 'checkout');
+  const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  try {
+    fs.mkdirSync(source); fs.mkdirSync(target);
+    git(source, ['init']); fs.writeFileSync(path.join(source, 'fixture.txt'), 'synthetic annotated-tag fixture\n');
+    git(source, ['add', 'fixture.txt']);
+    git(source, ['-c', 'user.name=Tala fixture', '-c', 'user.email=noreply@hiraia.org', 'commit', '-m', 'fixture']);
+    const commit = git(source, ['rev-parse', 'HEAD']), name = 'tala-desktop-preview-fixture';
+    git(source, ['-c', 'user.name=Tala fixture', '-c', 'user.email=noreply@hiraia.org', 'tag', '-a', name, '-m', 'Synthetic review annotation']);
+    const annotation = git(source, ['rev-parse', 'refs/tags/' + name]);
+    git(target, ['init']); git(target, ['remote', 'add', 'origin', source]);
+    git(target, ['fetch', '--no-tags', 'origin', '+' + commit + ':refs/tags/' + name]);
+    assert.equal(git(target, ['cat-file', '-t', 'refs/tags/' + name]), 'commit');
+    execFileSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', command], {
+      cwd: target, env: { ...process.env, BASH_ENV: '', GITHUB_REF_NAME: name }, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    assert.equal(git(target, ['cat-file', '-t', 'refs/tags/' + name]), 'tag');
+    assert.equal(git(target, ['rev-parse', 'refs/tags/' + name]), annotation);
+    assert.equal(git(target, ['rev-parse', 'refs/tags/' + name + '^{}']), commit);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 test('runner paths initialize at step execution, never in unavailable job-level context', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/tala-desktop.yml'), 'utf8').replace(/\r\n/g, '\n');
