@@ -401,3 +401,34 @@ interactive/native gaps remain as previously recorded. waiting_for_user: none.
   The report omitted actual/expected values and stack; a separate harness fix
   is being prepared. No complete set, native offline completion or publication
   is claimed. Failed attempts remain retained; no unchanged retry is requested.
+
+### Offline-4 harness candidate — 30 November 2026
+
+The three failed preview attempts are distinct and retained: offline-1 lost the
+annotated tag in checkout; offline-2 exposed POSIX-only publisher fixtures and
+the missing global `require` in main evaluation; offline-3 passed those fixes
+and all 13 existing packaged checks, then stopped in offline harness assertions.
+There is no complete native offline set yet.
+
+The Windows selector incorrectly counted the three material cards **and** the
+batch status badge inside the same section. A Chromium regression fixture
+measures four aggregate saved badges versus the three settled card states. The
+test now scopes to the cards, waits for their state, follows the separate local
+reader window, and records both windows. Library navigation uses the actual
+native handoff instead of navigating the online page into the local scheme.
+
+The Mac `/var` versus `/private/var` explanation is still a hypothesis: old
+reports retained neither actual/expected paths nor stack. The revised preflight
+records both raw and canonical paths, then requires the exact same directory
+inside its owned temporary tree, matching runner ownership and a test-created
+regular-file marker. A replaced/sibling/unrelated profile, missing/wrong marker
+or profile symlink fails. It never sets the packaged app's path or enables test
+storage in application code. Five unit controls pass, including a canonical
+parent alias and redacted assertion details. Native Mac confirmation is pending.
+
+Failures now retain bounded stack, operator, actual/expected values and separate
+synthetic-window screenshots. In-run passwords, emails and marker values are
+redacted. Desktop source tests: 52/52 on Linux; syntax check passes. These are
+harness/regression results, not Windows/Mac offline coverage. The runtime,
+workflow, source gate, root lock, package manifests and security settings are
+unchanged by this follow-up. The next native tag remains with the release owner.

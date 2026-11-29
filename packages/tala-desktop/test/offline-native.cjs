@@ -10,8 +10,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn,execFileSync}=require('node:child_process');
 const {gzipSync,gunzipSync}=require('node:zlib');
 const {syntheticUpdate}=require('./synthetic-update.cjs');
+const {MARKER,profileEvidence,assertOwnedProfile,failureEvidence}=require('./native-evidence.cjs');
 const root=path.resolve(__dirname,'..'),web=require('../scripts/checkin.cjs').fixturePaths().web,webRequire=createRequire(path.join(web,'package.json'));
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'tala-native-offline-')),profile=path.join(temp,'profile');
+const profileOwner=crypto.randomBytes(24).toString('hex'),secrets=[profileOwner];
+fs.mkdirSync(profile,{mode:0o700});fs.writeFileSync(path.join(profile,MARKER),profileOwner,{flag:'wx',mode:0o600});
 const output=path.join(root,'test-output',`offline-${process.platform}-${process.arch}`);fs.mkdirSync(output,{recursive:true});
 const fixtureRoot=path.join(__dirname,'fixtures/offline-synthetic'),origin='https://tala.hiraia.org';
 const nonce='native-offline-'+crypto.randomBytes(8).toString('hex'),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -34,7 +37,9 @@ async function launch(offline=false){
   });assert.equal(source,report.sourceCommit);}
   await app.context().addInitScript(()=>localStorage.setItem('tala.lang','en'));
   page=onlinePage=await app.firstWindow();page.setDefaultTimeout(20000);
-  const userData=await app.evaluate(({app})=>app.getPath('userData'));assert.equal(path.resolve(userData).toLowerCase(),path.resolve(profile).toLowerCase(),'test must own the entire native profile');
+  const userData=await app.evaluate(({app})=>app.getPath('userData'));
+  const ownership=profileEvidence(temp,profile,userData,profileOwner);
+  (report.profiles??=[]).push(ownership);write();assertOwnedProfile(ownership);
   if(offline){
     await page.getByRole('link',{name:/Offline materials/}).waitFor();
     await app.evaluate(({session})=>session.fromPartition('persist:tala').enableNetworkEmulation({offline:true}));
@@ -43,7 +48,12 @@ async function launch(offline=false){
   }
 }
 async function localLibrary(){
-  await page.goto('tala-offline://app/');await page.locator('[data-offline-counts]').waitFor();
+  if(page.url().startsWith('tala-offline://app/'))await page.goto('tala-offline://app/');
+  else {
+    await page.evaluate(()=>window.talaOffline.openLibrary());
+    page=await eventually(()=>app.windows().find(w=>w.url()==='tala-offline://app/'),Boolean,'local library window');
+  }
+  page.setDefaultTimeout(20000);await page.locator('[data-offline-counts]').waitFor();
 }
 async function inventory(p){return app.evaluate(async({session},{origin,id})=>{
   const r=await session.fromPartition('persist:tala').fetch(origin+`/api/v1/packs/offline/${id}?lang=en`,{redirect:'error'});
@@ -53,6 +63,7 @@ const invoke=(action,input)=>page.evaluate(({action,input})=>window.talaOffline.
 async function register(){
   page=onlinePage;
   const email=`native-offline.${crypto.randomUUID()}@example.com`,password=crypto.randomBytes(18).toString('base64url')+'Aa1!';
+  secrets.push(email,password);
   await page.goto(origin+'/register');await page.getByRole('button',{name:'English',exact:true}).click();
   await page.locator('input[autocomplete=name]').fill('Synthetic Local Native Offline');await page.locator('input[type=email]').fill(email);await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();await page.waitForURL(u=>!['/register','/sign-in'].includes(u.pathname));
   await eventually(()=>invoke('identity'),value=>!!value.account,'verified native account');
@@ -72,11 +83,16 @@ async function savePack(p){
   }
   page=onlinePage;await page.goto(origin+`/library/${p.id}?lang=en`);
   const remote=page;
-  await remote.locator('[data-pack-local-materials] [data-local-state=saved]').first().waitFor({timeout:45000});
-  assert.equal(await remote.locator('[data-pack-local-materials] [data-local-state=saved]').count(),3);
+  // TransferStatus has its own fourth "saved" badge. Inspect the three cards,
+  // and await their settled states, before following the separate local window.
+  const cards=remote.locator('[data-pack-local-materials] h2').locator('..');
+  const states=await eventually(()=>cards.locator('[data-local-state]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-local-state'))),states=>states.length===3&&states.every(s=>s==='saved'),'three material cards saved',{timeout:45000});
+  assert.deepEqual(states,['saved','saved','saved']);
+  (report.saveWindows??=[]).push({pack:p.id,materialStates:states,allSavedBadges:await remote.locator('[data-pack-local-materials] [data-local-state=saved]').count(),remoteUrl:remote.url()});write();
   const target='tala-offline://app/#'+encodeURIComponent(`pack:${p.id}:en:plan`);
   page=await eventually(()=>app.windows().find(w=>w.url()===target),Boolean,'save opens the isolated local window',{timeout:45000});
   page.setDefaultTimeout(20000);await page.locator('[data-offline-reader]').waitFor();
+  report.saveWindows.at(-1).readerUrl=page.url();assert.notEqual(page,remote,'saved reader must use the separate local window');
   assert.equal(await remote.locator('[data-offline-reader]').count(),0,'hosted page receives no saved reader content');
 }
 async function exportKind(p,kind,first){
@@ -220,5 +236,15 @@ async function exportKind(p,kind,first){
   await check('no non-loopback native Chromium connection',async()=>{
     const addresses=netlogs.flatMap(log=>JSON.parse(fs.readFileSync(log)).events.filter(e=>Array.isArray(e.params?.address_list)).flatMap(e=>e.params.address_list));assert.ok(addresses.length);assert.deepEqual(addresses.filter(a=>!/^(127\.0\.0\.1:|\[::1\]:)/.test(a)),[]);Object.assign(report.isolation,{tcpAttempts:addresses.length,nonLoopbackConnections:0,fixtureRequests:fixture.requests.length});
   });
-})().catch(async e=>{report.results.push({name:step,status:'failed',error:e.name+': '+e.message.split('\n')[0]});process.exitCode=1;console.error('FAIL',step,e.message.split('\n')[0]);if(page&&!page.isClosed())await page.screenshot({path:path.join(output,'failure.png')}).catch(()=>{});captureMacDesktop(output);})
+})().catch(async e=>{
+  report.failure=failureEvidence(e,secrets);report.results.push({name:step,status:'failed',error:report.failure.name+': '+report.failure.message});process.exitCode=1;
+  console.error('FAIL',step,JSON.stringify(report.failure));
+  report.windows=[];
+  if(app)for(const [index,win]of app.windows().entries())if(!win.isClosed()){
+    report.windows.push({index,url:win.url(),current:win===page,online:win===onlinePage});
+    await bounded(win.screenshot({path:path.join(output,`failure-window-${index}.png`)}),3000,'failure window screenshot').catch(()=>{});
+  }
+  if(page&&!page.isClosed())await bounded(page.screenshot({path:path.join(output,'failure.png')}),3000,'failure screenshot').catch(()=>{});
+  captureMacDesktop(output);
+})
 .finally(async()=>{await stop();if(fixture)await fixture.close();if(server){server.kill();await bounded(new Promise(r=>server.exitCode!==null?r():server.once('exit',r)),5000,'local server teardown').catch(()=>{});}fs.rmSync(temp,{recursive:true,force:true});report.teardown='completed';write();fs.copyFileSync(path.join(output,'report.json'),path.join(root,'test-output',`offline-${process.platform}-${process.arch}.json`));});

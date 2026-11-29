@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "base": "ced5a037e41848e4e410b545bfa49c453215f8e8",
+  "nativeFailedRun": {
+    "run": 46284630824,
+    "sourceCommit": "b032bda978247949f86662b06fa9d80325258b3a",
+    "status": "failure",
+    "windowsJob": 141414348667,
+    "arm64Job": 141414348696,
+    "intelJob": 141414348441,
+    "source": "release-owner report 192c762ea096449896df1a04fe90ad40; diagnostics manifest independently read back",
+    "diagnosticsManifestSha256": "3022727f9b34ffb497cf26a7eb203c06b2a3f03f2eee6a1a97bbc25eae1fb56d",
+    "missingInOriginalEvidence": [
+      "stack",
+      "actual",
+      "expected",
+      "profile canonical paths"
+    ],
+    "completeSet": false
+  },
+  "sourceFiles": [
+    {
+      "path": "packages/tala-desktop/test/offline-native.cjs",
+      "bytes": 24276,
+      "sha256": "edfa07afd1d8cf8fcd292c750824603a5df8710db2fe2cce2730bfd9eb83973a"
+    },
+    {
+      "path": "packages/tala-desktop/test/native-evidence.cjs",
+      "bytes": 2710,
+      "sha256": "678fc21ca597f9ebab60765ebf84b1514afb0ce99427e3808c4b9a9cd09b6361"
+    },
+    {
+      "path": "packages/tala-desktop/test/native-evidence.test.cjs",
+      "bytes": 2694,
+      "sha256": "69c2d8ed1c6c3491282be23b6d44eb7f2489e50f1a3284dde01a2930b9f3646b"
+    }
+  ],
+  "localChecks": {
+    "os": "Linux x64",
+    "node": "v24.21.0",
+    "desktopUnitTests": {
+      "passed": 52,
+      "failed": 0,
+      "logSha256": "58aa09871f0ba9c006829acba50733f4773bde683e9bf2e3a6140cbdc6048f8a"
+    },
+    "controls": [
+      "canonical parent alias accepted only for exact owned directory",
+      "unrelated or sibling-prefix directory refused even with copied marker",
+      "missing/wrong marker refused",
+      "profile symlink escape refused",
+      "assertion actual/expected and stack retained, credentials redacted"
+    ],
+    "selector": {
+      "kind": "Chromium selector regression with synthetic DOM, not native application evidence",
+      "before": [
+        "downloading",
+        "downloading",
+        "downloading"
+      ],
+      "after": [
+        "saved",
+        "saved",
+        "saved"
+      ],
+      "aggregateSavedBadges": 4,
+      "network": "all DNS denied"
+    }
+  },
+  "nativeConfirmation": "pending owner-reviewed tagged run; no native pass inferred from Linux unit or Chromium DOM checks",
+  "productSourceChanged": false,
+  "rootLockSha256": "561eb926163ec08bcd719ec14cd98c01d6be5caaa890d3293022fd1dcb92ff45"
+}
