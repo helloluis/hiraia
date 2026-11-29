@@ -1,9 +1,11 @@
 package org.hiraia.tala.offline
 
 import android.app.Instrumentation
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.WindowInsets
 import android.webkit.WebView
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -16,6 +18,47 @@ internal class OfflineRealInput(
     private val read: (String) -> String,
     private val record: (JSONObject) -> Unit,
 ) {
+    private var attempt = 0
+    private data class Screen(val web: IntArray, val window: IntArray, val bars: IntArray,
+        val cutout: IntArray, val insetsAvailable: Boolean, val insetSource: String)
+    internal companion object {
+        fun pointInsideInset(x: Float, y: Float, frame: IntArray, edges: IntArray): Boolean =
+            x >= frame[0] && y >= frame[1] && x < frame[0] + frame[2] && y < frame[1] + frame[3] &&
+                (x < frame[0] + edges[0] || y < frame[1] + edges[1] ||
+                    x >= frame[0] + frame[2] - edges[2] || y >= frame[1] + frame[3] - edges[3])
+    }
+    @Suppress("DEPRECATION")
+    private fun screen(): Screen {
+        lateinit var result: Screen
+        test.runOnMainSync {
+            val web = view(); val root = web.rootView
+            fun bounds(v: android.view.View): IntArray {
+                val p = IntArray(2); v.getLocationOnScreen(p)
+                return intArrayOf(p[0], p[1], v.width, v.height)
+            }
+            val insets = web.rootWindowInsets
+            var bars = IntArray(4); var cutout = IntArray(4)
+            if (insets != null) {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val b = insets.getInsets(WindowInsets.Type.systemBars())
+                    val c = insets.getInsets(WindowInsets.Type.displayCutout())
+                    bars = intArrayOf(b.left, b.top, b.right, b.bottom)
+                    cutout = intArrayOf(c.left, c.top, c.right, c.bottom)
+                } else {
+                    bars = intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                        insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                    if (Build.VERSION.SDK_INT >= 28) insets.displayCutout?.let {
+                        cutout = intArrayOf(it.safeInsetLeft, it.safeInsetTop, it.safeInsetRight, it.safeInsetBottom)
+                    }
+                }
+            }
+            result = Screen(bounds(web), bounds(root), bars, cutout, insets != null,
+                if (Build.VERSION.SDK_INT >= 30) "typed systemBars and displayCutout" else "legacy systemWindow (may include IME) and displayCutout")
+        }
+        return result
+    }
+    private fun boundsJson(v: IntArray) = JSONObject().put("left", v[0]).put("top", v[1]).put("width", v[2]).put("height", v[3])
+    private fun edgesJson(v: IntArray) = JSONObject().put("left", v[0]).put("top", v[1]).put("right", v[2]).put("bottom", v[3])
     private fun geometry(expression: String): JSONObject {
         val query = """JSON.stringify((()=>{
           const e=($expression); if(!e) return {missing:true};
@@ -61,16 +104,43 @@ internal class OfflineRealInput(
                     check(++swipes <= 8) { "Real swipe limit: $label" }
                     scroll(g.getDouble("y") >= g.getDouble("viewportHeight"))
                 } else {
-                    check(g.getBoolean("hit")) { "Another element intercepts real input: $label" }
-                    val d = dimensions(); val scale = d[2] / g.getDouble("viewportWidth")
+                    val snapshot = screen(); val d = snapshot.web
+                    val scale = d[2] / g.getDouble("viewportWidth")
                     val x = (d[0] + g.getDouble("x") * scale).toFloat()
                     val y = (d[1] + g.getDouble("y") * scale).toFloat()
-                    check(x >= d[0] && x < d[0] + d[2] && y >= d[1] && y < d[1] + d[3]) { "Input outside reader: $label" }
-                    val start = SystemClock.uptimeMillis()
-                    pointer(start, MotionEvent.ACTION_DOWN, x, y)
-                    pointer(start, MotionEvent.ACTION_UP, x, y)
-                    record(JSONObject().put("input", "Instrumentation.sendPointerSync").put("label", label)
-                        .put("hitInside", true).put("atUptimeMs", start).put("swipes", swipes))
+                    val start = SystemClock.uptimeMillis(); val id = ++attempt
+                    val insideBars = pointInsideInset(x, y, snapshot.window, snapshot.bars)
+                    val insideCutout = pointInsideInset(x, y, snapshot.window, snapshot.cutout)
+                    // Persist the unchanged target before DOWN. A rejected UID
+                    // injection must retain its exact intent and geometry too.
+                    record(JSONObject().put("input", "Instrumentation.sendPointerSync").put("phase", "intent")
+                        .put("attempt", id).put("label", label).put("atUptimeMs", start).put("swipes", swipes)
+                        .put("css", g).put("screenPoint", JSONObject().put("x", x).put("y", y))
+                        .put("cssToScreenScale", scale).put("webViewBounds", boundsJson(d))
+                        .put("windowBounds", boundsJson(snapshot.window)).put("rootInsetsAvailable", snapshot.insetsAvailable)
+                        .put("insetSource", snapshot.insetSource).put("systemBars", edgesJson(snapshot.bars))
+                        .put("displayCutout", edgesJson(snapshot.cutout)).put("pointInsideSystemBarInset", insideBars)
+                        .put("pointInsideDisplayCutoutInset", insideCutout))
+                    var downSent = false; var upSent = false
+                    try {
+                        check(g.getBoolean("hit")) { "Another element intercepts real input: $label" }
+                        check(d[2] > 0 && d[3] > 0 && x.isFinite() && y.isFinite() &&
+                            x >= d[0] && x < d[0] + d[2] && y >= d[1] && y < d[1] + d[3]) { "Input outside reader: $label" }
+                        check(snapshot.insetsAvailable) { "Root window insets unavailable: $label" }
+                        check(!insideBars) { "Point obscured by system bar (point inside a system-bar inset): $label" }
+                        check(!insideCutout) { "Point inside a display-cutout inset: $label" }
+                        pointer(start, MotionEvent.ACTION_DOWN, x, y); downSent = true
+                        pointer(start, MotionEvent.ACTION_UP, x, y); upSent = true
+                        record(JSONObject().put("input", "Instrumentation.sendPointerSync").put("phase", "outcome")
+                            .put("attempt", id).put("label", label).put("outcome", "injected")
+                            .put("downSent", true).put("upSent", true).put("atUptimeMs", SystemClock.uptimeMillis()))
+                    } catch (error: Exception) {
+                        record(JSONObject().put("input", "Instrumentation.sendPointerSync").put("phase", "outcome")
+                            .put("attempt", id).put("label", label).put("outcome", "refused")
+                            .put("downSent", downSent).put("upSent", upSent).put("atUptimeMs", SystemClock.uptimeMillis())
+                            .put("errorType", error.javaClass.simpleName).put("message", error.message))
+                        throw error // no retry, forced focus, coordinate adjustment or UID-guard bypass
+                    }
                     if (waitIdle) test.waitForIdleSync()
                     return
                 }
