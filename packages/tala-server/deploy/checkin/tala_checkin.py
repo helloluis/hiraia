@@ -54,6 +54,18 @@ APK_VARIANTS = {
 }
 # sign-demo.sh, demo-manifest.cjs and variant-manifest.cjs always write here; the wrapper cannot move them.
 APK_OUT = Path('/tmp/tala-apk')
+# The Android build projection (docs/tala/desktop/ANDROID-BUILD-WORKSPACE.md): these trees and files of the verified
+# commit at their own paths, plus the reviewed build-workspace metadata as the projection's root install metadata.
+ANDROID_TREES = ('packages/tala-mobile/', 'packages/tala-core/', 'packages/tala-web/', 'packages/tala-server/',
+                 'packages/brand/')
+ANDROID_FILES = ('packages/tala-desktop/scripts/build-offline.cjs',  # the shared reader builder build-demo.sh runs
+                 'packages/tala-desktop/scripts/checkin.cjs',  # its only local require (fixturePaths, android mode)
+                 'tsconfig.base.json')  # extended by tala-web's tsconfig.json, which build-offline.cjs gives esbuild
+ANDROID_ROOT = {name: f'packages/tala-mobile/build-workspace/{name}'
+                for name in ('package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', '.npmrc')}
+ANDROID_LOCK_SHA256 = 'b7146d28e36abd584badb6e07d53265a5ffeb9ccbc572eb43bf016595d590405'  # reviewed build-workspace lock
+ANDROID_TOOLS = {'node': 'v22.23.4', 'pnpm': '9.15.9'}
+ANDROID_SCRIPT = 'packages/tala-mobile/scripts/build-demo.sh'
 CURL = '/usr/bin/curl'
 READBACK_UA = 'tala-checkin-readback/1'
 LOCK_DIR = '.promotion-lock'  # the publication lock convention of stage-release.py: mkdir, fail closed, removed after
@@ -253,9 +265,9 @@ def release_files(release):
     return sorted(found)
 
 
-def verify_projection(release, record):
-    """The release holds exactly the commit's host set: same bytes, modes and links, and nothing else outside the
-    build outputs."""
+def verify_projection(release, record, extras=True):
+    """The release holds exactly the commit's host set: same bytes, modes and links, and (unless `extras` is False,
+    after a build that writes its own outputs) nothing else outside the build outputs."""
     fmt, release, listed = record['objectFormat'], Path(release), set()
     for f in record['files']:
         p = release / f['path']
@@ -272,7 +284,7 @@ def verify_projection(release, record):
         if object_id(b'blob', data, fmt) != f['oid'] or digest_bytes(data) != {'bytes': f['bytes'], 'sha256': f['sha256']}:
             raise Refused(f"{f['path']} differs from the commit")
         listed.add(f['path'])
-    extra = [p for p in release_files(release) if p not in listed]
+    extra = [p for p in release_files(release) if p not in listed] if extras else []
     if extra:
         raise Refused(f'Files outside the commit in the release: {", ".join(extra[:5])}')
 
@@ -786,10 +798,77 @@ def rollback_apk(gate, root, a):
              {n: live[n] for n in names} if before else None)
 
 
+def android_rows(root, commit):
+    """(mode, object id, source path, projection path) of exactly the Android projection; each build-workspace file
+    appears twice: at its own path in the mobile tree and as root install metadata."""
+    wanted = set(ANDROID_FILES) | set(ANDROID_ROOT.values())
+    rows = []
+    for mode, oid, path in host_entries(root, commit, select=lambda p: p.startswith(ANDROID_TREES) or p in wanted):
+        if path.startswith(ANDROID_TREES) or path in ANDROID_FILES:
+            rows.append((mode, oid, path, path))
+        rows += [(mode, oid, path, name) for name, source in ANDROID_ROOT.items() if source == path]
+    missing = sorted(wanted - {r[2] for r in rows})
+    if missing:
+        raise Refused(f'The commit lacks {", ".join(missing)}')
+    return rows
+
+
+def export_android(root, commit, dest):
+    """Writes the Android projection into a NEW folder straight from Git's objects and returns its record, with every
+    file's source path, projection path, mode, object id and hashes, and the projection's tree id."""
+    fmt = git(root, 'rev-parse', '--show-object-format')
+    rows = android_rows(root, commit)
+    dest = Path(dest)
+    dest.mkdir(mode=0o755)
+    files = []
+    with subprocess.Popen(['git', '-C', str(root), 'cat-file', '--batch'], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE) as cat:
+        for mode, oid, source, path in rows:
+            cat.stdin.write(oid.encode() + b'\n')
+            cat.stdin.flush()
+            head = cat.stdout.readline().split()
+            if len(head) != 3 or head[0].decode() != oid or head[1] != b'blob':
+                raise Refused(f'Git did not return the blob for {source}')
+            data = cat.stdout.read(int(head[2]))
+            cat.stdout.read(1)
+            target = dest / path
+            target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            if mode == '120000':
+                os.symlink(os.fsdecode(data), target)
+            else:
+                with open(target, 'xb') as out:
+                    out.write(data)
+                os.chmod(target, 0o755 if mode == '100755' else 0o644)
+            files.append({'source': source, 'path': path, 'mode': mode, 'oid': oid, **digest_bytes(data)})
+        cat.stdin.close()
+    return {'schema': 1, 'kind': 'tala-android-build-projection', 'commit': commit, 'objectFormat': fmt,
+            'tree': tree_id([(m, o, p) for m, o, _, p in rows], fmt),
+            'selection': {'trees': list(ANDROID_TREES), 'files': list(ANDROID_FILES), 'rootMetadata': ANDROID_ROOT},
+            'files': files}
+
+
+def android_tools():
+    """Node and pnpm first on PATH at exactly the pinned versions (the dev box route: mise Node, corepack pnpm)."""
+    found = {}
+    for tool, want in ANDROID_TOOLS.items():
+        path = shutil.which(tool)
+        version = subprocess.run([path, '--version'], capture_output=True, text=True).stdout.strip() if path else ''
+        if version != want:
+            raise Refused(f'{tool} on PATH is {version or "missing"} ({path}), not {want}')
+        found[tool] = {'version': version, 'path': path}
+    return found
+
+
 def build_apk(gate, root, a):
-    """Guards the existing Android build route, unchanged: gate first, then the package's own script, then a receipt
-    of the two files it wrote. The checkout must still be clean afterwards (outputs are ignored or outside it)."""
-    script, extra, apk_name, manifest_name = APK_VARIANTS[a.variant]
+    """The standard Android demo, built from a byte-verified projection that installs the reviewed build-workspace
+    lock (docs/tala/desktop/ANDROID-BUILD-WORKSPACE.md). The full clean checkout at the reviewed ref stays the gate's
+    authority: verified first, again right before the build and again before the receipt. The package's own
+    build-demo.sh runs unchanged inside the projection. The wrapper never reads a signing key."""
+    if a.variant != 'demo':
+        raise Refused('Only the standard demo builds from the Android projection: build-variant.sh (with-qvac, '
+                      'standard-check) does not build the offline reader that build-demo.sh builds, and was never '
+                      'proven in this projection, so it is out of scope')
+    apk_name, manifest_name = 'tala.apk', 'tala-apk.json'
     # Before any script runs or any key is touched: the scripts write only to their fixed folder, so no other folder
     # is accepted, and that folder must be a real directory of this user (not a link planted in /tmp).
     if os.path.abspath(a.out) != str(APK_OUT):
@@ -803,25 +882,74 @@ def build_apk(gate, root, a):
     if any(p.exists() or p.is_symlink() for p in outputs):
         raise Refused(f'{out} still holds an earlier {apk_name} or {manifest_name}: move them away first, so the '
                       'receipt can only describe this build')
-    a.run_dir = new_run(gate, Path(a.evidence) / 'android-build' / f'{stamp()}-{a.variant}', root)
-    proof = gate.verify(root)
-    proof['tala'] = {'mode': 'android-build', 'variant': a.variant, 'script': script, 'environment': extra,
-                     'out': str(out)}
+    # Nothing outside the projection may supply modules.
+    for name in ('NODE_PATH', 'TALA_DESKTOP_FIXTURE_WORKSPACE'):
+        if os.environ.get(name):
+            raise Refused(f'{name} is set: nothing outside the projection may supply modules to the build')
+    projection = Path(a.projection or Path(tempfile.gettempdir()) / f'tala-android-projection-{stamp()}').resolve()
+    gate.external(root, projection)
+    if projection.exists() or projection.is_symlink():
+        raise Refused(f'{projection} exists: the projection always goes into a new folder')
+    for parent in projection.parents:
+        if (parent / 'node_modules').exists():
+            raise Refused(f'{parent / "node_modules"} would be visible to the build from {projection}')
+    tools = android_tools()
+    a.run_dir = new_run(gate, Path(a.evidence) / 'android-build' / f'{stamp()}-{a.variant}', root, projection)
+    proof = gate.verify(root)  # 1. the gate's authority: the full clean checkout, exactly the reviewed remote ref
+    commit = proof['commit']
+    proof['tala'] = {'mode': 'android-build', 'variant': 'demo', 'script': ANDROID_SCRIPT, 'out': str(out),
+                     'projection': str(projection), 'tools': tools}
     gate.write_json(a.run_dir / 'preflight.json', proof)
+    record = export_android(root, commit, projection)
+    verify_projection(projection, record)
+    lock = next({'bytes': f['bytes'], 'sha256': f['sha256']} for f in record['files'] if f['path'] == 'pnpm-lock.yaml')
+    if lock['sha256'] != ANDROID_LOCK_SHA256:
+        raise Refused(f"The build-workspace lock is {lock['sha256']}, not the reviewed {ANDROID_LOCK_SHA256}")
+    write_new(a.run_dir / 'android-projection.json', json_bytes(record))
+    with open(a.run_dir / 'install.log', 'xb') as log:
+        installed = subprocess.run([tools['pnpm']['path'], 'install', '--frozen-lockfile'], cwd=projection,
+                                   env={**os.environ, 'CI': 'true'}, stdout=log, stderr=subprocess.STDOUT)
+    if installed.returncode:
+        raise Refused(f"CI=true pnpm install --frozen-lockfile exited with {installed.returncode} "
+                      f"(see {a.run_dir / 'install.log'})")
+    if digest(projection / 'pnpm-lock.yaml') != lock:
+        raise Refused('The install changed pnpm-lock.yaml: the build-workspace lock must stay byte-identical')
+    verify_projection(projection, record)  # nothing missing, changed or added outside node_modules
+    # 2. Fresh, right before the build.
+    gate.write_json(a.run_dir / 'fresh-before-build.json', gate.verify(root, commit))
     started = now()
-    result = subprocess.run(['bash', str(root / script)], cwd=root, env={**os.environ, **extra})
+    result = subprocess.run(['bash', str(projection / ANDROID_SCRIPT)], cwd=projection, env=dict(os.environ))
     if result.returncode:
-        raise Refused(f'{script} exited with {result.returncode}; no receipt')
+        raise Refused(f'{ANDROID_SCRIPT} exited with {result.returncode}; no receipt')
     if not all(p.is_file() and not p.is_symlink() for p in outputs):
         raise Refused(f'The build did not leave {apk_name} and {manifest_name} in {out}')
-    fields, apk_digest = json.loads(outputs[1].read_text()), digest(outputs[0])
+    fields, apk_digest, manifest_digest = json.loads(outputs[1].read_text()), digest(outputs[0]), digest(outputs[1])
     if fields.get('sha256') != apk_digest['sha256'] or fields.get('bytes') != apk_digest['bytes']:
         raise Refused(f'{manifest_name} does not describe {apk_name}')
-    settings = ' '.join(f'{k}={v}' for k, v in extra.items())
-    gate.receipt(root, proof, a.run_dir / 'build-receipt.json', [gate.artifact(p) for p in outputs],
-                 operation=f"tala-android-build {a.variant} version={fields.get('version')} sha256={apk_digest['sha256']}",
-                 verification=f"{(settings + ' ') if settings else ''}bash {script}: exit 0 (started {started}); both "
-                              "outputs present and consistent; checkout still clean and at its ref")
+    verify_projection(projection, record, extras=False)  # the build changed no projected file (its outputs are new)
+    if digest(projection / 'pnpm-lock.yaml') != lock:
+        raise Refused('The build changed pnpm-lock.yaml')
+    root_lock = subprocess.run(['git', '-C', str(root), 'cat-file', 'blob', f'{commit}:pnpm-lock.yaml'],
+                               capture_output=True).stdout
+    write_new(a.run_dir / 'android-lock-record.json', json_bytes({
+        'schema': 1, 'install': 'CI=true pnpm install --frozen-lockfile', 'tools': tools,
+        'buildWorkspaceLock': {'source': ANDROID_ROOT['pnpm-lock.yaml'], 'projected': 'pnpm-lock.yaml', **lock,
+                               'byteIdenticalAfterInstallAndBuild': True},
+        'installedLock': digest(projection / 'node_modules/.pnpm/lock.yaml')
+        if (projection / 'node_modules/.pnpm/lock.yaml').is_file() else None,
+        'rootLockNotUsed': {'path': 'pnpm-lock.yaml', **digest_bytes(root_lock)}}))
+    # 3. Fresh again, before the receipt.
+    gate.write_json(a.run_dir / 'fresh-before-receipt.json', gate.verify(root, commit))
+    records = ('android-projection.json', 'android-lock-record.json', 'fresh-before-build.json', 'fresh-before-receipt.json')
+    gate.receipt(root, proof, a.run_dir / 'build-receipt.json',
+                 [gate.artifact(p) for p in outputs] + [gate.artifact(a.run_dir / n) for n in records],
+                 operation=f"tala-android-build demo version={fields.get('version')} sha256={apk_digest['sha256']}",
+                 verification=f"projection tree {record['tree']} of {commit}; build-workspace lock "
+                              f"{lock['sha256']} byte-identical after install and build (root lock "
+                              f"{hashlib.sha256(root_lock).hexdigest()} not used); bash {ANDROID_SCRIPT} in the "
+                              f"projection: exit 0 (started {started}); {apk_name} {apk_digest['sha256']}, "
+                              f"{manifest_name} {manifest_digest['sha256']}; checkout clean and at its ref before the "
+                              "build and before this receipt")
     print(a.run_dir / 'build-receipt.json')
 
 
@@ -858,6 +986,7 @@ def main(argv=None):
     command('check-projection', '--dest', '--record')
     command('build-apk', ('--variant', {'choices': tuple(APK_VARIANTS)}),
             ('--out', {'required': False, 'default': '/tmp/tala-apk'}),
+            ('--projection', {'required': False, 'default': ''}),
             ('--evidence', {'required': False, 'default': '/var/lib/tala-release/receipts'}))
     places = (('--dest', {'required': False, 'default': '/var/www/tala-download'}),
               ('--retained', {'required': False, 'default': '/var/lib/tala-release/apk'}),

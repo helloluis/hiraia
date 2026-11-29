@@ -101,19 +101,40 @@ recovery path stays manual:
 
 Then check `GET /api/v1/health` for `0.1.0+<tag>`.
 
-**Android build** (a full clean checkout at the release ref, on the dev box): `python3 -I -B
-packages/tala-server/deploy/checkin/tala_checkin.py build-apk --variant demo|with-qvac|standard-check`.
-- It runs the gate, then the package's own route unchanged: `packages/tala-mobile/scripts/build-demo.sh`, or
-  `build-variant.sh` with `TALA_QVAC=1` or `0`. Those scripts sign with the existing external demo key through
-  `sign-demo.sh`; the wrapper never reads a key.
-- It then writes `build-receipt.json` for the APK and its manifest in `/tmp/tala-apk`, the scripts' fixed folder.
-  Any other `--out` is refused before a script runs or a key is touched, and earlier outputs in `/tmp/tala-apk` must
-  be moved away first.
-- The checkout must still be clean afterwards.
-- **Coverage gap:** the mobile dependency install (`pnpm install --filter '@hiraia/tala-mobile...'`) cannot leave a
-  full checkout clean with today's lock, which has no importer for `packages/tala-mobile`. Frozen, it stops; unfrozen,
-  it rewrites `pnpm-lock.yaml`. So no real Android build can earn a receipt until the lock question is decided
-  separately. The wrapper is covered by fixture tests only; no native build was run.
+**Android build** (a full clean checkout at the release ref, on the dev box):
+
+    PATH=<Node v22.23.4 bin>:<pnpm 9.15.9>:$PATH HIRAIA_RELEASE_REF=<exact ref> HIRAIA_CHECKIN_REVIEW=<review> \
+      python3 -I -B packages/tala-server/deploy/checkin/tala_checkin.py build-apk --variant demo [--projection <new dir>]
+
+On b11-dev, Node v22.23.4 comes from mise (`~/.local/share/mise/installs/node/22.23.4/bin`) and pnpm 9.15.9 from the
+corepack cache (`~/.cache/node/corepack/v1/pnpm/9.15.9/bin/pnpm.cjs` behind a `pnpm` shim). This is the same route as
+the projection contract's real run. The steps (docs/tala/desktop/ANDROID-BUILD-WORKSPACE.md):
+
+1. Refusals before anything runs: any `--out` other than the scripts' fixed `/tmp/tala-apk`; stale outputs there;
+   `NODE_PATH` or `TALA_DESKTOP_FIXTURE_WORKSPACE` set; a projection folder that exists or has a `node_modules` in any
+   ancestor; tools that are not exactly the pinned versions.
+2. The gate on the full checkout: the authority.
+3. The Android projection is written from Git's objects into a new folder outside the repository:
+   - `packages/tala-mobile/` (with `modules/tala-offline`), `packages/tala-core/`, `packages/tala-web/`,
+     `packages/tala-server/` and `packages/brand/`;
+   - `packages/tala-desktop/scripts/build-offline.cjs` and `checkin.cjs`, its only local require in Android mode;
+   - `tsconfig.base.json`, which `tala-web/tsconfig.json` extends and esbuild reads;
+   - the four `packages/tala-mobile/build-workspace/` files as root install metadata.
+
+   It is byte-verified, and every source path → projection path with its hashes goes into `android-projection.json`.
+   The mini lock must be the reviewed `b7146d28…`.
+4. `CI=true pnpm install --frozen-lockfile` runs in the projection. The mini lock must still be byte-identical, and
+   nothing may be missing, changed or added outside `node_modules`.
+5. A fresh gate check, then the UNCHANGED `packages/tala-mobile/scripts/build-demo.sh` runs inside the projection.
+   It signs with the existing external demo key through `sign-demo.sh`; the wrapper never reads a key.
+6. The outputs are checked. No projected file may have changed, and the lock must be unchanged.
+7. Another fresh gate check, then `build-receipt.json` (operation `tala-android-build demo …`). It binds the APK and
+   descriptor hashes, the projection tree id, the projection record, `android-lock-record.json` (build-workspace lock
+   `b7146d28…`, the installed lock, and the root lock, recorded as not used) and both fresh checks.
+
+The QVAC and standard-check variants (`build-variant.sh`) are out of scope and refused: that script does not build the
+offline reader that `build-demo.sh` builds, and it was never proven in this projection. Coverage: fixture tests only.
+No real install, native build or signing has been run through the wrapper.
 
 **Android publication** (root on the host, after adoption):
 
