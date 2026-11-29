@@ -110,7 +110,17 @@ retry deduplication, and removes them afterwards. Python tests cover reporting a
 
 ## Deployment recipe (not executed)
 
+Follow [the source check-in sequence](../../deploy/CHECKIN.md) in a full isolated
+checkout first: scoped privacy/secret review and tests, commit, authorized push,
+then fresh exact-ref verification. Supply its external review and a new operation
+receipt path plus build ID. `build-server.sh` enforces this before the compiler and
+records the built bundle hash with a fresh source verification afterwards.
+
 1. Build the standalone artifact with `bash tools/pilot-telemetry/build-server.sh`.
+   Before any separately authorized host copy, re-run the exact source gate and
+   compare the bundle to that build receipt. Preserve the receipt with the host's
+   full byte readback and health check. The copy/service commands below remain
+   manual operations; the build guard does not technically intercept those commands.
    Ship `packages/web/.telemetry/server.cjs` alongside the web package's installed
    `better-sqlite3` dependency, compiled for the VPS architecture/Node version. Do not copy
    a macOS native module to Linux. The service requires Node 22 or later.

@@ -80,6 +80,7 @@ private repository. Do not use public Git or new public weights as an archive sh
 | `publish-image-packs.py` | same guard + existing image audit | full S3 pack readbacks + receipt |
 | `deploy/update.sh` | same guard; **no hard reset or implicit source update** | existing health checks + built manifest/BUILD_ID hashes |
 | `deploy/{voice-demo,crm,vps-monitor}/install.sh` | same guard before SSH/mutation | installer smoke checks + local payload hashes (not a full served-file equality claim) |
+| `tools/pilot-telemetry/build-server.sh` | same guard before compiling the separate collector | bundle hash + source/build receipt; manual host copy/restart still requires owner approval and full readback |
 | native/Windows workflows | full source history and owner-supplied review before private inputs | per-CI source/artifact receipts; existing native gates unchanged |
 
 `checkin.yml` runs only isolated source-gate fixtures on the audit branch/eligible PRs
@@ -96,6 +97,9 @@ not releasable alternatives. One-off historical stage scripts, service runtime l
 backup/restore/key-rotation utilities and data pipelines are not source deploy gates;
 new deployment entrypoints must use the common contract before any mutation. Inventory
 them with owners rather than silently assuming `deploy/update.sh` is the whole system.
+The standalone telemetry collector is built separately from the website. Its maintained
+build command is guarded, but its documented host copy/service commands remain manual;
+no copied host script or running collector was changed by this audit.
 
 The one-time `tools/cdn/upload-pilot-assets.py` migration is retired and refuses execution
 before loading credentials: its hard-coded historical APK/weight aliases must not be
