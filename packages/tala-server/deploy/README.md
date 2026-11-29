@@ -9,14 +9,86 @@ Cloudflare. SQLite file and the downloadable APK live in `/var/lib/tala`; secret
 | `tala.service` | `/etc/systemd/system/tala.service` |
 | `tala.hiraia.org.nginx.conf` | `/etc/nginx/sites-available/tala.hiraia.org` (+ symlink in `sites-enabled`) |
 | `tala.env.example` | template for `/etc/tala/tala.env` |
-| `deploy.sh` | `/opt/tala/deploy.sh` |
+| `deploy.sh` | runs from the full release checkout, never copied ("Check-in gate" below) |
 
-Release = a tag on the `tala-v1` branch (`tala-v1-demo.N`). Deploy: `/opt/tala/deploy.sh <tag>` — builds
-beside the running release, switches, restarts, checks `/api/v1/health`, rolls back if unhealthy.
-Roll back by hand: `/opt/tala/deploy.sh <previous tag>`.
+Release = a tag on the `tala-v1` branch (`tala-v1-demo.N`). Deploy, roll back and publish the APK only through the
+check-in gate (below): `deploy.sh` builds beside the running release, switches, restarts, checks `/api/v1/health`
+and puts back the previous release if the new one is unhealthy. Until the host is switched over (activation, below),
+it still has the pre-gate copy at `/opt/tala/deploy.sh`.
 
-Publishing an APK: copy `tala.apk` and `tala-apk.json` into `/var/www/tala-download/` (outside the service state directory, whose mode systemd resets to 0750 on every start, which nginx cannot traverse) (the `/download`
-page reads the manifest at request time; nginx serves the file).
+The APK and its manifest live in `/var/www/tala-download/` (outside the service state directory, whose mode systemd
+resets to 0750 on every start, which nginx cannot traverse); the `/download` page reads the manifest at request
+time and nginx serves the file. Publish them with `publish-apk` (below), not by hand.
+
+## Check-in gate (fail-closed; the host is not switched over yet)
+
+`deploy.sh`, its rollback and the Android publication (`checkin/tala_checkin.py`) stage, switch, restart or publish
+nothing until the shared check-in gate has passed: `deploy/checkin_gate.py` (frozen v2, sha256 `eddf0a48…`, pinned
+in `checkin/tala_checkin.py`) with `deploy/checkin-policy.json` (`https://github.com/helloluis/hiraia`), on a FULL
+clean release checkout that is exactly the remote ref in `HIRAIA_RELEASE_REF` and matches the owner's review in
+`HIRAIA_CHECKIN_REVIEW`. Refused, with nothing changed: a copied script (outside a Git checkout); a sparse checkout or
+skip-worktree flags; any tracked or untracked change; a review of other source or kept inside a checkout; a ref other
+than the tag being deployed; a remote tag that moved; any other gate. Evidence: `/var/lib/tala-release/receipts/
+<tag>/<UTC stamp>/` (each file created once, never replaced). Tests (sandboxed, no network):
+`python3 -I -B packages/tala-server/deploy/checkin/test_tala_checkin.py`.
+
+**Activation prerequisite (its own approved window; NOT done).** The host deploys today with the copied
+`/opt/tala/deploy.sh` from the sparse partial clone `/opt/tala/repo`, and the gate refuses both. Before the first
+gated release:
+1. a full clean clone used only for releases, e.g. `GIT_LFS_SKIP_SMUDGE=1 git clone --filter=blob:none
+   https://github.com/helloluis/hiraia /opt/tala/release-checkout` (blob-less is fine, sparse is not; no local
+   edits; no `url.*.insteadOf` in any Git config on the host, because the gate's remote check follows URL rewrites).
+   Measure its size on the rehearsal VM first;
+2. `install -d -m 700 /var/lib/tala-release /var/lib/tala-release/reviews` (root, outside every checkout);
+3. replace `/opt/tala/deploy.sh` with a stub that refuses and names the checkout; point the release-window scripts at
+   `<checkout>/packages/tala-server/deploy/deploy.sh`;
+4. rehearse on the rehearsal VM: a real `pnpm install` + `pnpm build` leaves `git status` clean, and the build
+   manifest is unchanged after the server has run (only `.next/cache` may change).
+
+Releases deployed before activation (up to `tala-v1-demo.21`) are sparse worktrees without a receipt, so the gated
+rollback refuses them. The first gated release is the first rollback target; until then only the automatic put-back
+inside a failing run returns to the pre-gate release that was live.
+
+**Review** (the release's owner, before the window, on a full clean checkout at the tag; it runs the named tests,
+scans the changed files for secrets, large blobs and restricted types, and records the rights/privacy and
+workflow-trigger review; copy the JSON to `/var/lib/tala-release/reviews/`):
+
+    python3 -I deploy/checkin_gate.py review --base <previous release tag> --reviewer "<name>" \
+      --test "python3 -I -B packages/tala-server/deploy/checkin/test_tala_checkin.py" --test "<other tests>" \
+      --rights-reviewed --triggers-reviewed --output <outside the checkout>/<tag>.json
+
+**Deploy** (root on the host):
+
+    git -C /opt/tala/release-checkout fetch --force origin refs/tags/<tag>:refs/tags/<tag>
+    git -C /opt/tala/release-checkout checkout --detach refs/tags/<tag>
+    HIRAIA_RELEASE_REF=refs/tags/<tag> HIRAIA_CHECKIN_REVIEW=/var/lib/tala-release/reviews/<tag>.json \
+      /opt/tala/release-checkout/packages/tala-server/deploy/deploy.sh <tag>
+
+Order: gate on the checkout → worktree `/opt/tala/releases/<tag>` of it → gate on the worktree → build → gate again
+(the build changed no source) + build manifest → switch, restart, health → `receipt.json`. The live tag is never
+rebuilt in place. If the new release is unhealthy or its receipt fails, the release that was live at preflight is
+put back only when it is unchanged since preflight (`recovery.json`); otherwise it is left for a human.
+
+**Roll back** to a retained release, without building:
+`HIRAIA_RELEASE_REF=<the checkout's exact ref> HIRAIA_CHECKIN_REVIEW=<its review> <checkout>/packages/tala-server/
+deploy/deploy.sh --rollback <tag> --recovery-receipt /var/lib/tala-release/receipts/<tag>/<stamp>/receipt.json`.
+The receipt must be that release's own deploy receipt, and the release must still be exactly its commit and tree,
+clean, with a byte-identical build. There is no exception for new source.
+
+**Android publication:**
+1. Build under the gate, from a full clean checkout at the release ref (the build itself:
+   `packages/tala-mobile/DEMO-APK.md`): `python3 -I deploy/checkin_gate.py verify --expected-commit <HEAD> --output
+   <out>/preflight.json`; build; then `python3 -I deploy/checkin_gate.py finish --preflight <out>/preflight.json
+   --output <out>/build-receipt.json --artifact /tmp/tala-apk/tala.apk --artifact /tmp/tala-apk/tala-apk.json
+   --operation "tala-android-build <version>" --verification "<apksigner + zipalign results>"`.
+2. Publish on the host: `python3 -I -B <checkout>/packages/tala-server/deploy/checkin/tala_checkin.py publish-apk
+   --apk <tala.apk> --manifest <tala-apk.json> --build-receipt <build-receipt.json>`. It checks the tooling checkout
+   (gate), the APK's source commit against its remote ref (a historic artifact), both files against the build
+   receipt and the manifest against the APK; keeps the pair in `/var/lib/tala-release/apk/<sha256>.<sha256>/`;
+   replaces both files atomically (APK first); reads both back over HTTPS; writes the receipt. A failed read-back
+   puts the previous pair back (`recovery.json`).
+3. Roll back: `… tala_checkin.py rollback-apk --recovery-receipt <an earlier publication receipt>` republishes the
+   retained pair only when it is byte-identical to that receipt.
 
 ## Desktop previews (Windows and Mac, from `tala-v1-demo.21`)
 

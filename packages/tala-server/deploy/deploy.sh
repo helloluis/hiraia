@@ -1,41 +1,85 @@
 #!/usr/bin/env bash
-# Deploy one tagged commit of tala-v1 on the apps host. Run as root ON THE HOST:
-#   /opt/tala/deploy.sh <tag>
-# Layout: /opt/tala/repo (sparse partial clone) · /opt/tala/releases/<tag> (git worktree) · /opt/tala/current -> release
-#         /etc/tala/tala.env (secrets, 600) · /var/lib/tala (SQLite + download dir) · systemd unit `tala`
-# Builds the new release beside the running one, switches the symlink, restarts, checks health, and
-# switches back automatically if the new release does not come up.
+# Deploy one tagged commit of tala-v1 on the apps host THROUGH THE CHECK-IN GATE. Run as root ON THE HOST, from the
+# FULL clean release checkout, already checked out (detached) at the tag; never from a copy of this script:
+#   HIRAIA_RELEASE_REF=refs/tags/<tag> HIRAIA_CHECKIN_REVIEW=<owner review .json> <checkout>/packages/tala-server/deploy/deploy.sh <tag>
+# Roll back to a retained release that a deploy receipt validated (no build, no new source):
+#   HIRAIA_RELEASE_REF=<the checkout's exact ref> HIRAIA_CHECKIN_REVIEW=<its review> \
+#     <checkout>/packages/tala-server/deploy/deploy.sh --rollback <tag> --recovery-receipt <that deploy's receipt.json>
+# Layout: <checkout> (full clone) · /opt/tala/releases/<tag> (git worktree of the checkout) · /opt/tala/current ->
+#         release · /var/lib/tala-release/receipts (evidence, outside every checkout) · /etc/tala/tala.env (secrets,
+#         600) · /var/lib/tala (SQLite + download dir) · systemd unit `tala`
+# Nothing is staged, switched or restarted until the gate (checkin/tala_checkin.py over deploy/checkin_gate.py) has
+# passed. Builds the new release beside the running one, checks it again, switches the symlink, restarts, checks
+# health and writes a receipt; if the new release does not come up, puts back exactly the release that was live.
 set -euo pipefail
-TAG="${1:?usage: deploy.sh <tag>}"
-ROOT=/opt/tala
-REL="$ROOT/releases/$TAG"
-PREV="$(readlink -f "$ROOT/current" 2>/dev/null || true)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+CHECKOUT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null)" ||
+  { echo "!! run deploy.sh from the full release checkout, not a copy (README: Check-in gate)" >&2; exit 2; }
+GATE=(python3 -I -B "$HERE/checkin/tala_checkin.py")
+ROOT="$(readlink -f "${TALA_ROOT:-/opt/tala}")"
+EVIDENCE="${TALA_RELEASE_EVIDENCE:-/var/lib/tala-release/receipts}"
+TRIES="${TALA_HEALTH_TRIES:-30}"
+STAMP="$(date -u +%Y%m%dT%H%M%S.%NZ)"
+PREV=""; if [ -d "$ROOT/current" ]; then PREV="$(readlink -f "$ROOT/current")"; fi
 
-git -C "$ROOT/repo" fetch --quiet --force origin "refs/tags/$TAG:refs/tags/$TAG"
-if [ ! -d "$REL" ]; then
-  GIT_LFS_SKIP_SMUDGE=1 git -C "$ROOT/repo" worktree add --quiet --detach "$REL" "$TAG"
+usage() { echo "usage: deploy.sh <tag> | deploy.sh --rollback <tag> --recovery-receipt <receipt.json>" >&2; exit 2; }
+switch_to() { # <release dir> <build id>
+  ln -sfn "$1" "$ROOT/current.new" && mv -Tf "$ROOT/current.new" "$ROOT/current"
+  printf 'TALA_BUILD_ID=%s\n' "$2" > "$ROOT/build.env"
+  systemctl restart tala
+}
+healthy() { # <file for the response>
+  for _ in $(seq 1 "$TRIES"); do
+    if curl -fsS -m 3 -o "$1" http://127.0.0.1:3220/api/v1/health 2>/dev/null; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+put_back() { # <abandoned release>: only the release that was live at preflight, checked against its record
+  journalctl -u tala -n 30 --no-pager >&2 || true
+  if [ -n "$PREV" ] && [ -d "$PREV" ] && [ "$PREV" != "$1" ] && "${GATE[@]}" restore-check --run "$RUN" --release "$PREV"; then
+    switch_to "$PREV" "$(basename "$PREV")"
+    if healthy "$RUN/restore-health.json"; then ok=1; else ok=0; fi
+    "${GATE[@]}" restore-receipt --run "$RUN" --release "$PREV" --healthy "$ok" || true
+    echo "!! put back $PREV (healthy=$ok); record $RUN/recovery.json" >&2
+  fi
+  exit 1
+}
+
+if [ "${1:-}" = --rollback ]; then
+  [ $# -eq 4 ] && [ "$3" = --recovery-receipt ] || usage
+  TAG="$2"; REL="$ROOT/releases/$TAG"; RUN="$EVIDENCE/$TAG/$STAMP-rollback"
+  # The gate first: the tooling checkout passes it, and the target is exactly the retained set its receipt validated.
+  "${GATE[@]}" rollback-check --tag "$TAG" --release "$REL" --recovery-receipt "$4" --run "$RUN" --previous "$PREV"
+  switch_to "$REL" "$TAG"
+  if healthy "$RUN/health.json" && "${GATE[@]}" rollback-receipt --run "$RUN"; then
+    echo "==> rolled back to $TAG; receipt $RUN/receipt.json"; exit 0
+  fi
+  echo "!! rollback to $TAG did not become healthy or its receipt failed" >&2
+  put_back "$REL"
 fi
+
+[ $# -eq 1 ] || usage
+TAG="$1"; REL="$ROOT/releases/$TAG"; RUN="$EVIDENCE/$TAG/$STAMP"
+# 1. The gate, before anything is staged: this checkout is full, clean, reviewed and exactly the remote tag.
+COMMIT="$("${GATE[@]}" preflight --tag "$TAG" --release "$REL" --run "$RUN" --previous "$PREV")"
+# 2. Stage beside the running release: a worktree of the verified checkout at that commit, verified again.
+if [ ! -d "$REL" ]; then
+  GIT_LFS_SKIP_SMUDGE=1 git -C "$CHECKOUT" worktree add --quiet --detach "$REL" "$COMMIT"
+fi
+"${GATE[@]}" verify-tree --run "$RUN" --release "$REL" --phase before-build
 cd "$REL"
 echo "==> $(git log --oneline -1)"
 CI=true pnpm install --frozen-lockfile --filter "@hiraia/tala-web..."
 ( cd packages/tala-web && NODE_ENV=production pnpm build )
 mkdir -p packages/tala-web/.next/cache && chown -R tala:tala packages/tala-web/.next/cache
 chmod -R o+rX "$REL" 2>/dev/null || true
-
-ln -sfn "$REL" "$ROOT/current.new" && mv -Tf "$ROOT/current.new" "$ROOT/current"
-printf 'TALA_BUILD_ID=%s\n' "$TAG" > "$ROOT/build.env"
-systemctl restart tala
-for i in $(seq 1 30); do
-  if curl -fsS -m 3 http://127.0.0.1:3220/api/v1/health >/dev/null 2>&1; then
-    echo "==> healthy on $TAG"; exit 0
-  fi
-  sleep 1
-done
-echo "!! $TAG did not become healthy" >&2
-journalctl -u tala -n 30 --no-pager >&2 || true
-if [ -n "$PREV" ] && [ -d "$PREV" ] && [ "$PREV" != "$REL" ]; then
-  ln -sfn "$PREV" "$ROOT/current.new" && mv -Tf "$ROOT/current.new" "$ROOT/current"
-  systemctl restart tala
-  echo "!! rolled back to $PREV" >&2
+# 3. Before the switch: the build left the reviewed source untouched; record exactly what was built.
+"${GATE[@]}" verify-tree --run "$RUN" --release "$REL" --phase before-switch
+# 4. Switch, restart, check, receipt.
+switch_to "$REL" "$TAG"
+if healthy "$RUN/health.json" && "${GATE[@]}" finish --run "$RUN"; then
+  echo "==> healthy on $TAG; receipt $RUN/receipt.json"; exit 0
 fi
-exit 1
+echo "!! $TAG did not become healthy or its receipt failed" >&2
+put_back "$REL"
