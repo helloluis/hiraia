@@ -19,7 +19,11 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = 'org.hiraia.tala.offline.test'
-RUNTIME = 'a74b15dc307b531f5798c1f11c80528d8b122609'
+RUNTIME = 'e70c6a91bee54e7f42e95fc685c5743947fc7201'
+OLD_TEST_APKS = frozenset({
+    '1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0',
+    '7c788da66977436545593924c446cdb7d9143bbd8eb55d5898603d0262c2cfb5',
+})
 READER_SOURCE = 'e3efe2a83811587a3c2941f274b34c23c4b6cacd'
 APK = '05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11'
 METHOD = 'DocumentsUI via UiAutomator; real input; adb pull SHA-256'
@@ -39,7 +43,7 @@ def verify_binding_receipt(value, expected):
     if (not isinstance(apk, dict) or set(apk) != {'bytes', 'sha256'} or type(apk['bytes']) is not int
             or apk['bytes'] <= 0 or not isinstance(apk['sha256'], str)
             or not re.fullmatch(r'[0-9a-f]{64}', apk['sha256'])
-            or apk['sha256'] == '1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0'):
+            or apk['sha256'] in OLD_TEST_APKS):
         raise ValueError('A newly built and verified test APK is required')
 
 

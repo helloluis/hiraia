@@ -14,9 +14,12 @@ ROOT = Path(__file__).resolve().parents[3]
 READER = {'sourceCommit': 'e3efe2a83811587a3c2941f274b34c23c4b6cacd', 'apkSha256': '05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11', 'apkBytes': 23232971, 'assets': [{'path': 'assets/tala-offline/app.css', 'bytes': 75229, 'sha256': 'c4c6b2ed75841b1b5c8ecb26b3a5517e3ebdb41832691b9219e49cc23bc437b8'}, {'path': 'assets/tala-offline/app.js', 'bytes': 627753, 'sha256': '666271995de1811407c3dab182dfd9d40ba3f1f91ca3a79149f6dfcbd266f654'}, {'path': 'assets/tala-offline/contracts.cjs', 'bytes': 69352, 'sha256': '7236e394150fe718ba106ecd5609d511c605433e3164393c9da8f2430c1942d8'}, {'path': 'assets/tala-offline/fraunces-semibold.woff2', 'bytes': 31216, 'sha256': 'ce173132ce695b30fcaef1f225aff52b0663dabacd0fe914504c37bf221fd2a1'}, {'path': 'assets/tala-offline/index.html', 'bytes': 317, 'sha256': 'fc3d3e00d761ceb63b1be6c72bc169272249d04e282a5dab17932822e4afd361'}, {'path': 'assets/tala-offline/tala-slide-sans-bold.woff2', 'bytes': 23428, 'sha256': 'c15445eacd39c43ad4d852c76df25ddd2b290f2e23b1895fb00401623fa4adc6'}, {'path': 'assets/tala-offline/tala-slide-sans-regular.woff2', 'bytes': 22672, 'sha256': 'a00c5e33459642754287bc506488518515d420bc86aa93d856ca692d075ed74c'}, {'path': 'assets/tala-offline/tala-slide-serif-bold.woff2', 'bytes': 14572, 'sha256': '67a4545fce15d6306af77c4dd20ab6ce8e1e3823a7c065b9b74bb94b4ffe819a'}]}
 MODULE = ROOT / 'packages/tala-mobile/modules/tala-offline'
 TEST_ASSETS = MODULE / 'android/src/androidTest/assets'
-RUNTIME = 'a74b15dc307b531f5798c1f11c80528d8b122609'
-TEST_BASE = 'e5b156130a9038c133b148647871922ed6f1dd3f'
-OLD_TEST_APK = '1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0'
+RUNTIME = 'e70c6a91bee54e7f42e95fc685c5743947fc7201'
+TEST_BASE = '53f458c13d3be8d4018dd4d844495e98b672db80'
+OLD_TEST_APKS = frozenset({
+    '1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0',
+    '7c788da66977436545593924c446cdb7d9143bbd8eb55d5898603d0262c2cfb5',
+})
 PREFIX = 'packages/tala-mobile/modules/tala-offline/'
 RUNTIME_PATHS = (
     'android/build.gradle', 'android/src/main/AndroidManifest.xml',
@@ -30,7 +33,6 @@ ALLOWED = {
     'packages/tala-mobile/scripts/run-offline-input-test.py',
     'packages/tala-mobile/scripts/test_offline_input_driver.py',
     'packages/tala-mobile/scripts/test_offline_input_binding.py',
-    'packages/tala-mobile/modules/tala-offline/android/src/androidTest/java/org/hiraia/tala/offline/OfflineInstrumentation.kt',
     'packages/tala-mobile/modules/tala-offline/android/src/androidTest/java/org/hiraia/tala/offline/OfflineMaterialWalk.kt',
     'docs/tala/desktop/ANDROID-REAL-INPUT-TEST.md',
 }
@@ -130,8 +132,8 @@ def put_exact(path, data):
 
 def verify_test_apk(apk, expected):
     whole = apk.read_bytes()
-    if sha(whole) == OLD_TEST_APK:
-        raise ValueError('Old 1163 test APK cannot validate the new runtime or diagnostics')
+    if sha(whole) in OLD_TEST_APKS:
+        raise ValueError('Historical 1163/7c788 test APK cannot validate the new runtime or diagnostics')
     with zipfile.ZipFile(io.BytesIO(whole)) as archive:
         if archive.testzip():
             raise ValueError('Test APK ZIP CRC failure')

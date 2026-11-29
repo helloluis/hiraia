@@ -115,6 +115,33 @@ class DriverContract(unittest.TestCase):
             self.execute(stream(report))
         self.assertEqual(json.loads((self.output / 'save.json').read_text()), report)
 
+    def test_both_historical_apk_receipts_are_rejected(self):
+        expected = {'schema': 2, 'runtimeSourceCommit': MODULE['RUNTIME'],
+                    'testSourceCommit': TEST_SOURCE, 'testSourceTree': 'b' * 40}
+        for old in ('1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0',
+                    '7c788da66977436545593924c446cdb7d9143bbd8eb55d5898603d0262c2cfb5'):
+            receipt = {'binding': expected, 'testCommit': TEST_SOURCE, 'testTree': 'b' * 40,
+                       'testApkBuildCommit': TEST_SOURCE, 'testApk': {'bytes': 123, 'sha256': old}}
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, 'newly built'):
+                MODULE['verify_binding_receipt'](receipt, expected)
+
+    def test_obsolete_native_runtime_and_mixed_source_report_stay_failed(self):
+        parent = self.output
+        for runtime in ('a74b15dc307b531f5798c1f11c80528d8b122609',
+                        'e3efe2a83811587a3c2941f274b34c23c4b6cacd'):
+            self.output = parent / runtime; self.output.mkdir()
+            self.driver = RecordedDriver(self.output)
+            report = {'passed': True, **identity(), 'runtimeSourceCommit': runtime}
+            with self.subTest(runtime=runtime), self.assertRaisesRegex(ValueError, 'Native phase failed'):
+                self.execute(stream(report))
+            self.assertEqual(json.loads((self.output / 'save.json').read_text()), report)
+        self.output = parent / 'old-test-source'; self.output.mkdir()
+        self.driver = RecordedDriver(self.output)
+        report = {'passed': True, **identity(), 'testSourceCommit': '5b06659a05caa0d7b67c382e3f2820bb74a11bee'}
+        with self.assertRaisesRegex(ValueError, 'Native phase failed'):
+            self.execute(stream(report))
+        self.assertEqual(json.loads((self.output / 'save.json').read_text()), report)
+
     def test_malformed_raw_report_retains_log(self):
         body = 'INSTRUMENTATION_RESULT: stream={bad\nINSTRUMENTATION_CODE: -1\n'
         with self.assertRaisesRegex(ValueError, 'Malformed native report'):

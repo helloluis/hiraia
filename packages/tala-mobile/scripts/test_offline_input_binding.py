@@ -204,11 +204,17 @@ class BindingControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.b.verify_test_apk(self.archive(expected, assets), expected)
 
-    def test_old_apk_and_reuse_option_refuse_before_output(self):
+    def test_both_historical_apks_refuse_before_zip_read(self):
         expected = self.binding(); p = self.archive(expected)
-        self.b.OLD_TEST_APK = self.b.sha(p.read_bytes())
-        with self.assertRaisesRegex(ValueError, 'Old 1163'):
-            self.b.verify_test_apk(p, expected)
+        for old in ('1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0',
+                    '7c788da66977436545593924c446cdb7d9143bbd8eb55d5898603d0262c2cfb5'):
+            with self.subTest(old=old), patch.object(self.b, 'sha', return_value=old), \
+                    patch.object(zipfile, 'ZipFile', side_effect=AssertionError('historical bytes must refuse before ZIP parse')):
+                with self.assertRaisesRegex(ValueError, 'Historical 1163/7c788'):
+                    self.b.verify_test_apk(p, expected)
+
+    def test_reuse_option_refuses_before_source_or_apk_read_and_output(self):
+        p = Path(self.temp.name) / 'not-read.apk'
         out = Path(self.temp.name) / 'must-not-exist.json'
         with patch.object(sys, 'argv', ['binder', 'verify-test-apk', '--apk', str(p), '--output', str(out),
                                       '--test-apk-build-commit', '475f6763d7e1cb367c057357b2115baff2a7214f']), \
@@ -216,6 +222,40 @@ class BindingControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'no prior APK reuse'):
                 self.b.main()
         self.assertFalse(out.exists())
+
+    def test_obsolete_runtime_or_previous_final_source_metadata_refuses(self):
+        expected = self.binding()
+        for field, stale in (
+                ('runtimeSourceCommit', 'a74b15dc307b531f5798c1f11c80528d8b122609'),
+                ('runtimeSourceCommit', 'e3efe2a83811587a3c2941f274b34c23c4b6cacd'),
+                ('testSourceCommit', '5b06659a05caa0d7b67c382e3f2820bb74a11bee'),
+                ('testSourceTree', '55ba2b569d2242a6982281cd38653198918ea92e')):
+            value = copy.deepcopy(expected); value[field] = stale
+            with self.subTest(field=field, stale=stale), self.assertRaisesRegex(ValueError, 'binding differs'):
+                self.b.verify_test_apk(self.archive(value), expected)
+
+    def test_runtime_byte_and_file_set_guards_are_independent_of_delta_allowlist(self):
+        self.write(self.b.PREFIX + self.b.RUNTIME_PATHS[0], 'mixed runtime bytes at reviewed test base')
+        self.commit(); self.b.TEST_BASE = self.git('rev-parse', 'HEAD')
+        with self.assertRaisesRegex(ValueError, 'Runtime differs from reviewed source'):
+            self.b.source_binding()
+        self.write(self.b.PREFIX + 'android/src/main/java/Extra.kt', 'unlisted runtime')
+        self.commit(); self.b.RUNTIME = self.b.TEST_BASE = self.git('rev-parse', 'HEAD')
+        with self.assertRaisesRegex(ValueError, 'Runtime file set differs'):
+            self.b.source_binding()
+
+    def test_prior_test_base_and_unreviewed_instrumentation_edits_refuse(self):
+        final = self.git('rev-parse', 'HEAD')
+        self.b.TEST_BASE = final
+        self.git('checkout', '-q', self.b.RUNTIME)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.b.source_binding()
+        self.git('checkout', '-q', final)
+        self.write(self.b.PREFIX + 'android/src/androidTest/java/org/hiraia/tala/offline/OfflineInstrumentation.kt',
+                   'outside the six-path binding scope')
+        self.commit()
+        with self.assertRaisesRegex(ValueError, 'Unexpected binding/source change'):
+            self.b.source_binding()
 
     def test_final_test_source_change_invalidates_prepared_metadata(self):
         prepared = self.binding(); p = self.archive(prepared)
@@ -233,8 +273,9 @@ class BindingControls(unittest.TestCase):
         for key in ('testCommit', 'testTree', 'testApkBuildCommit'):
             changed = copy.deepcopy(value); changed[key] = '0' * 40
             with self.assertRaises(ValueError): d.verify_binding_receipt(changed, expected)
-        old = copy.deepcopy(value); old['testApk']['sha256'] = self.b.OLD_TEST_APK
-        with self.assertRaises(ValueError): d.verify_binding_receipt(old, expected)
+        for old_hash in self.b.OLD_TEST_APKS:
+            old = copy.deepcopy(value); old['testApk']['sha256'] = old_hash
+            with self.assertRaises(ValueError): d.verify_binding_receipt(old, expected)
         identity = {'runtimeSourceCommit': d.RUNTIME, 'readerSourceCommit': d.READER_SOURCE,
                     'readerApkSha256': d.APK, 'testSourceCommit': expected['testSourceCommit']}
         self.assertTrue(d.provenance_matches(identity, expected['testSourceCommit']))

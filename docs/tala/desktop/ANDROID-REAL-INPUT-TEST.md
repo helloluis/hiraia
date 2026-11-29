@@ -1,5 +1,32 @@
 # Disposable Android module: real-input verification source
 
+## Binding follow-up on the preserved layout merge
+
+This source-only binding follow-up starts at release-owner merge
+`53f458c13d3be8d4018dd4d844495e98b672db80`, tree
+`89018f5c71122bf54143543b24dc63bc7bb19a76`, with ordered parents
+`530073301faf097e5761b62567fecd75f76e8ade` then
+`e70c6a91bee54e7f42e95fc685c5743947fc7201`.
+
+The binder and native identity check now require the exact 11 runtime files at
+`e70c6a91bee54e7f42e95fc685c5743947fc7201`. The reader remains the eight original
+assets from signed e3 APK `05b2447a…`; that APK does not contain the new runtime.
+The final test commit and tree remain separately bound under schema 2. The
+accepted runtime, diagnostics and safe-viewport assertion are unchanged.
+
+Both binder and host driver explicitly refuse historical test APKs `1163dc88…`
+and `7c788da6…`. The historical `--test-apk-build-commit` option still refuses
+before APK use or output. Full-source visibility, filesystem/runtime-set checks,
+ignored additions and single-captured-ZIP verification remain enforced.
+
+After the final commit, prepare uses a new clean exact checkout and new outputs
+against retained `05b2447a…`. Earlier a36/5b metadata remains historical and is
+never relabelled. Source compilation and host fixtures authorize no APK build,
+signing, installation, reset or device run; those require a later exact-source
+decision and a new artifact binding. Walk-5's failure and saved state remain.
+
+The sections below retain the earlier proposal and binding history.
+
 ## Walk-5 layout follow-up: source proposal only
 
 This separate test/docs proposal starts at `5b06659a05caa0d7b67c382e3f2820bb74a11bee`.

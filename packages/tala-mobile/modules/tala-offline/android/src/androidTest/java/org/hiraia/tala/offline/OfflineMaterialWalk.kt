@@ -98,7 +98,7 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
     private fun verifyBinding(report: JSONObject) {
         binding = JSONObject(test.context.assets.open("offline-runtime-binding.json").bufferedReader().use { it.readText() })
         check(binding.getInt("schema") == 2)
-        check(binding.getString("runtimeSourceCommit") == "a74b15dc307b531f5798c1f11c80528d8b122609")
+        check(binding.getString("runtimeSourceCommit") == "e70c6a91bee54e7f42e95fc685c5743947fc7201")
         check(binding.getJSONArray("runtimeSources").length() == 11)
         check(binding.getString("testSourceCommit").matches(Regex("[0-9a-f]{40}")))
         check(binding.getString("testSourceTree").matches(Regex("[0-9a-f]{40}")))
