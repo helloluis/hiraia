@@ -191,3 +191,14 @@ and run report distinguish `testApkBuildCommit` from `hostDriverCommit`/`testCom
 `python3 packages/tala-mobile/scripts/test_offline_input_driver.py` exercises the
 actual command, raw pass/fail/malformed parsing and focused-window decisions with
 fake transport only. No APK build or emulator result follows from those fixtures.
+
+The preserved `53ffe3842` host fix received one further review correction before
+attempt 3: a missing/null focus line is a transition for at most three seconds,
+and Home after the reader permits at most ten seconds for instrumentation to
+finish. Both use monotonic deadlines within the existing overall phase bound.
+Observed ANR/keyguard/foreign windows still refuse immediately, even during
+transition grace; malformed/ambiguous focus is not treated as null. Full dumps
+are retained at first observation, changes, refusal, completion and at most one
+routine sample per 15 seconds. Compact timing/state observations retain every
+poll. This avoids both premature refusals during normal animations and repeated
+large dump files. No input, animation, overlay or APK behavior changes.

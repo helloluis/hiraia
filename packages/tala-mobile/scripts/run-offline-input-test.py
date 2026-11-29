@@ -50,14 +50,45 @@ def native_report(text):
 
 def focused_package(window, policy):
     focus = re.findall(r'^\s*mCurrentFocus=(.*)$', window, re.MULTILINE)
-    if len(focus) != 1 or 'Application Not Responding' in focus[0]:
-        raise ValueError('Missing focus or blocking ANR window')
+    if 'Application Not Responding:' in window:
+        raise ValueError('Blocking ANR window')
     if re.search(r'\b(?:mShowingLockscreen|mKeyguardShowing|isStatusBarKeyguard|showing|showingAndNotOccluded)=true\b', policy):
         raise ValueError('Keyguard blocks test input')
+    if not focus or focus == ['null']:
+        return None  # Activity transition; the caller enforces its short deadline.
+    if len(focus) != 1:
+        raise ValueError('Ambiguous focused window')
     match = re.search(r'\s([a-zA-Z0-9_.]+)/[a-zA-Z0-9_.$]+(?:\s|\})', focus[0])
     if not match:
         raise ValueError('Focused window has no verified package')
     return match.group(1)
+
+
+class FocusWindow:
+    """Only observed transient states receive time; no input is synthesized."""
+    def __init__(self):
+        self.reader_seen = False
+        self.missing_since = None
+        self.home_since = None
+
+    def observe(self, package, home, now):
+        if package is None:
+            if self.missing_since is None:
+                self.missing_since = now
+            if now - self.missing_since >= 3:
+                raise ValueError('Focused window remained unavailable for 3 seconds')
+        else:
+            self.missing_since = None
+        if package == PACKAGE:
+            self.reader_seen = True
+            self.home_since = None
+        elif package == home and self.reader_seen:
+            if self.home_since is None:
+                self.home_since = now
+        elif package is not None:
+            self.home_since = None
+        if self.home_since is not None and now - self.home_since >= 10:
+            raise ValueError('Launcher returned but instrumentation did not finish within 10 seconds')
 
 
 def digest(path):
@@ -80,6 +111,8 @@ class Driver:
         self.xml_path = '/sdcard/tala-offline-uiautomator-' + uuid.uuid4().hex + '.xml'
         self.focus_sequence = 0
         self.home_package = None
+        self.focus_log_state = object()
+        self.focus_log_at = 0
 
     def command(self, *args, check=True, data=None, timeout=20):
         return subprocess.run([self.adb, '-s', self.serial, *args], input=data,
@@ -159,16 +192,25 @@ class Driver:
             raise ValueError('Offline device state not verified')
         return state
 
-    def focus(self, phase, *, reader_seen=False, document_pending=False):
+    def focus(self, phase, *, reader_seen=False, document_pending=False, force=False):
         # Observation only. Instrumentation launches its own non-exported Activity;
         # a launcher is therefore normal before it appears. This host monitor is
         # not atomic with Kotlin input: Android's UID input guard remains final.
         window = self.text('dumpsys', 'window')
         policy = self.text('dumpsys', 'window', 'policy')
-        self.focus_sequence += 1
-        stem = f'focus-{self.focus_sequence:03}-{phase}'
-        (self.output / (stem + '-windows.txt')).write_text(window + '\n')
-        (self.output / (stem + '-policy.txt')).write_text(policy + '\n')
+        def retain(state, required=False):
+            now = time.monotonic()
+            with (self.output / 'focus-observations.jsonl').open('a') as observations:
+                observations.write(json.dumps({'atMonotonic': now, 'phase': phase, 'focus': state,
+                                               'readerSeen': reader_seen, 'documentPending': document_pending}) + '\n')
+            if not force and not required and state == self.focus_log_state and now - self.focus_log_at < 15:
+                return None
+            self.focus_log_state, self.focus_log_at = state, now
+            self.focus_sequence += 1
+            stem = f'focus-{self.focus_sequence:03}-{phase}'
+            (self.output / (stem + '-windows.txt')).write_text(window + '\n')
+            (self.output / (stem + '-policy.txt')).write_text(policy + '\n')
+            return stem
         if self.home_package is None:
             home = self.text('cmd', 'package', 'resolve-activity', '--brief', '-a',
                              'android.intent.action.MAIN', '-c', 'android.intent.category.HOME')
@@ -178,13 +220,15 @@ class Driver:
             self.home_package = matches[0]
         try:
             package = focused_package(window, policy)
-            allowed = package == PACKAGE or not reader_seen and package == self.home_package
-            if document_pending and package.endswith('.documentsui'):
+            allowed = package is None or package in (PACKAGE, self.home_package)
+            if document_pending and package and package.endswith('.documentsui'):
                 allowed = True
             if not allowed:
                 raise ValueError('Foreign window blocks test input: ' + package)
+            retain(package)
             return package
         except ValueError:
+            stem = retain('refused', required=True)
             self.screenshot(stem + '-refused.png')
             raise
 
@@ -256,26 +300,39 @@ class Driver:
 
     def phase(self, phase):
         log = self.output / (phase + '.txt')
-        self.focus(phase + '-preparation')
+        preparation = FocusWindow()
+        while True:
+            focus = self.focus(phase + '-preparation')
+            try:
+                preparation.observe(focus, self.home_package, time.monotonic())
+            except ValueError:
+                try: self.focus(phase + '-preparation-timeout', force=True)
+                except ValueError: pass
+                self.screenshot(phase + '-preparation-timeout.png'); raise
+            if focus is not None:
+                break
+            time.sleep(0.2)
         command = [self.adb, '-s', self.serial, 'shell', shlex.join(instrumentation_args(phase))]
         with log.open('xb') as stream:
             process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT)
             deadline = time.monotonic() + 480
-            reader_seen = False
+            monitor = FocusWindow()
             try:
                 while process.poll() is None:
                     if time.monotonic() > deadline:
                         raise TimeoutError('Disposable phase wall-time limit')
                     request = self.private('offline-native-export-request.json')
                     try:
-                        focus = self.focus(phase, reader_seen=reader_seen,
+                        focus = self.focus(phase, reader_seen=monitor.reader_seen,
                                            document_pending=bool(request and request.get('id') not in self.seen))
+                        monitor.observe(focus, self.home_package, time.monotonic())
                     except ValueError:
                         if process.poll() is not None:
                             break  # Normal completion may already have returned to Home.
+                        try: self.focus(phase + '-refusal', force=True)
+                        except ValueError: pass
                         raise
-                    reader_seen = reader_seen or focus == PACKAGE
-                    if request and request['id'] not in self.seen:
+                    if focus is not None and request and request['id'] not in self.seen:
                         if phase != 'cold':
                             raise ValueError('Unexpected export outside cold verification')
                         self.export(request)
@@ -300,6 +357,11 @@ class Driver:
         text = log.read_text()
         report, code = native_report(text)
         (self.output / (phase + '.json')).write_text(json.dumps(report, indent=2) + '\n')
+        try:
+            self.focus(phase + '-completion', force=True)
+        except ValueError:
+            if report.get('passed') and report.get('sourceCommit') == RUNTIME and code == -1:
+                raise
         if not report.get('passed') or report.get('sourceCommit') != RUNTIME or code != -1:
             raise ValueError('Native phase failed; inspect the retained report')
         return report

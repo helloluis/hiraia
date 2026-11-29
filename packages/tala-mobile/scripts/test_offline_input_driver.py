@@ -30,6 +30,8 @@ class RecordedDriver(Driver):
         self.seen = set()
         self.focus_sequence = 0
         self.home_package = None
+        self.focus_log_state = object()
+        self.focus_log_at = 0
         self.window = focus('com.android.launcher3')
         self.policy = 'mKeyguardShowing=false\n'
         self.captures = []
@@ -115,8 +117,8 @@ class DriverContract(unittest.TestCase):
         self.assertEqual(len(self.driver.captures), 2)
         self.assertFalse((self.output / 'save.txt').exists())
 
-    def test_foreign_window_and_launcher_after_reader_are_refused(self):
-        for package in ('com.android.launcher3', 'com.android.systemui', 'com.other.app'):
+    def test_foreign_window_is_refused_immediately(self):
+        for package in ('com.android.systemui', 'com.other.app'):
             self.driver.window = focus(package)
             with self.assertRaisesRegex(ValueError, 'Foreign window'):
                 self.driver.focus('cold', reader_seen=True)
@@ -126,6 +128,66 @@ class DriverContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.driver.focus('cold', reader_seen=True)
         self.assertEqual(self.driver.focus('cold', reader_seen=True, document_pending=True), 'com.google.android.documentsui')
+
+    def test_null_then_reader_is_transitional_and_recovers(self):
+        monitor = MODULE['FocusWindow']()
+        for window in ('mCurrentFocus=null', ''):
+            self.driver.window = window
+            self.assertIsNone(self.driver.focus('save'))
+        monitor.observe(None, 'home', 0); monitor.observe(None, 'home', 2.9)
+        monitor.observe(PACKAGE, 'home', 2.99)
+        self.assertTrue(monitor.reader_seen); self.assertIsNone(monitor.missing_since)
+
+    def test_positive_blocker_during_missing_focus_grace_refuses_immediately(self):
+        self.driver.window = ''
+        self.assertIsNone(self.driver.focus('save'))
+        self.driver.window = 'Window{abc Application Not Responding: com.android.systemui}'
+        with self.assertRaisesRegex(ValueError, 'ANR'):
+            self.driver.focus('save')
+        self.driver.window = ''; self.driver.policy = 'mKeyguardShowing=true'
+        with self.assertRaisesRegex(ValueError, 'Keyguard'):
+            self.driver.focus('save')
+
+    def test_malformed_and_ambiguous_focus_never_receive_transition_grace(self):
+        for window in ('mCurrentFocus=unparseable', 'mCurrentFocus=null\nmCurrentFocus=null'):
+            self.driver.window = window
+            with self.assertRaises(ValueError):
+                self.driver.focus('save')
+
+    def test_persistent_null_focus_refuses_within_three_seconds(self):
+        monitor = MODULE['FocusWindow'](); monitor.observe(None, 'home', 0)
+        with self.assertRaisesRegex(ValueError, '3 seconds'):
+            monitor.observe(None, 'home', 3)
+
+    def test_launcher_after_reader_can_wait_for_completion_within_bound(self):
+        monitor = MODULE['FocusWindow'](); monitor.observe(PACKAGE, 'home', 0)
+        monitor.observe('home', 'home', 1); monitor.observe('home', 'home', 10.9)
+        # If the actual process exits here, phase() parses its native report.
+        self.assertEqual(monitor.home_since, 1)
+
+    def test_actual_phase_allows_home_while_process_finishes_then_parses_pass(self):
+        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        def popen(command, stdout, **kwargs):
+            stdout.write(stream(report).encode()); stdout.flush()
+            polls = iter([None, None, 0])
+            return type('Process', (), {'returncode': 0, 'poll': lambda self: next(polls)})()
+        self.driver.home_package = 'home'
+        with patch.object(subprocess, 'Popen', popen), patch.object(MODULE['time'], 'sleep'), \
+             patch.object(self.driver, 'private', return_value=None), \
+             patch.object(self.driver, 'focus', side_effect=['home', PACKAGE, 'home', 'home']):
+            self.assertEqual(self.driver.phase('save'), report)
+
+    def test_launcher_after_reader_refuses_beyond_completion_bound(self):
+        monitor = MODULE['FocusWindow'](); monitor.observe(PACKAGE, 'home', 0)
+        monitor.observe('home', 'home', 1)
+        with self.assertRaisesRegex(ValueError, '10 seconds'):
+            monitor.observe('home', 'home', 11)
+
+    def test_focus_dumps_are_retained_on_change_and_sparse_sample_not_each_poll(self):
+        with patch.object(MODULE['time'], 'monotonic', side_effect=[1, 2, 17, 18]):
+            self.driver.focus('save'); self.driver.focus('save'); self.driver.focus('save')
+            self.driver.window = focus(PACKAGE); self.driver.focus('save')
+        self.assertEqual(len(list(self.output.glob('*-windows.txt'))), 3)
 
 
 if __name__ == '__main__':
