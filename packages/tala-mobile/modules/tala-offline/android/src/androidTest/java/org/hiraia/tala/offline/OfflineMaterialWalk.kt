@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.webkit.WebView
+import android.view.KeyEvent
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -18,6 +19,7 @@ import java.security.cert.Certificate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.UUID
 import java.util.zip.GZIPOutputStream
 import javax.net.ssl.HttpsURLConnection
 
@@ -35,6 +37,11 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
     private var sequence = 0
     private var highPss = 0L
     private lateinit var fixture: JSONObject
+    private lateinit var binding: JSONObject
+    private lateinit var input: OfflineRealInput
+    private val inputs = JSONArray()
+    private val presentation = JSONArray()
+    private val exportsWritten = JSONArray()
     private val token = "synthetic-offline-android-token-one" // authored test data, never valid on a server
     private fun js(source: String): String {
         val latch = CountDownLatch(1); var value = ""
@@ -64,17 +71,69 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
         activity = test.startActivitySync(Intent(context, OfflineActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val field = OfflineActivity::class.java.getDeclaredField("web").apply { isAccessible = true }
         web = field.get(activity) as WebView
+        input = OfflineRealInput(test, { web!! }, ::js) { inputs.put(it) }
         until("!!window.talaOffline && !!document.querySelector('[data-offline-counts]')")
     }
+    private fun button(text: String, scope: String = "document") =
+        "Array.from($scope.querySelectorAll('button')).find(b=>b.textContent===${JSONObject.quote(text)})"
     private fun back() {
-        js("document.querySelector('[data-verified-offline-open] > button').click()")
+        input.tap("document.querySelector('[data-verified-offline-open] > button')", "back to saved catalogue")
         until("!!document.querySelector('[data-offline-counts]')")
     }
     private fun open(id: String, kind: Int) {
         val selector = "[data-offline-edition='$id:en'] button"
         until("document.querySelectorAll(${JSONObject.quote(selector)}).length===3")
-        js("document.querySelectorAll(${JSONObject.quote(selector)})[$kind].click()")
+        input.tap("document.querySelectorAll(${JSONObject.quote(selector)})[$kind]", "open saved edition $id")
         until("!!document.querySelector('[data-offline-reader]')")
+    }
+    private fun tab(label: String) = input.tap(button(label, "document.querySelector('[data-offline-reader] nav')"), "reader tab $label")
+    private fun restoredControls() {
+        until("!document.fullscreenElement&&!document.querySelector('dialog[open]')&&!document.querySelector('dialog:modal')")
+        tab("Lesson plans"); until("!!document.querySelector('nav[aria-label=\"Choose a day\"]')")
+        tab("Slides"); until("!!document.querySelector('[data-slide-id]')")
+    }
+    private fun verifyBinding(report: JSONObject) {
+        binding = JSONObject(test.context.assets.open("offline-runtime-binding.json").bufferedReader().use { it.readText() })
+        check(binding.getString("sourceCommit") == "e3efe2a83811587a3c2941f274b34c23c4b6cacd")
+        check(binding.getString("apkSha256") == "05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11")
+        val assets = binding.getJSONArray("assets"); check(assets.length() == 8)
+        for (n in 0 until assets.length()) {
+            val asset = assets.getJSONObject(n); val name = asset.getString("path")
+            check(name.matches(Regex("assets/tala-offline/[a-z0-9.-]+")))
+            val bytes = context.assets.open(name.removePrefix("assets/")).use { it.readBytes() }
+            check(bytes.size == asset.getInt("bytes") && sha(bytes) == asset.getString("sha256"))
+        }
+        report.put("runtimeBinding", binding).put("readerAssetsVerified", 8)
+        test.runOnMainSync { report.put("webViewPackage", WebView.getCurrentWebViewPackage()?.versionName) }
+    }
+    private fun exportThroughChooser(packId: String, file: JSONObject, bytes: Int) {
+        val id = UUID.randomUUID().toString(); val kind = file.getString("kind")
+        val extension = if (kind == "slides") "pptx" else "pdf"
+        val request = JSONObject().put("id", id).put("pid", android.os.Process.myPid())
+            .put("sourceCommit", binding.getString("sourceCommit")).put("apkSha256", binding.getString("apkSha256"))
+            .put("packId", packId).put("kind", kind).put("sha256", file.getString("asset")).put("bytes", bytes)
+            .put("filename", "tala-module-$id.$extension")
+        val marker = File(context.filesDir, "offline-native-export-request.json")
+        val temporary = File(context.filesDir, "offline-native-export-request.tmp")
+        val ack = File(context.filesDir, "offline-native-export-$id.json")
+        check(!marker.exists() && !temporary.exists() && !ack.exists()) { "Unreconciled prior export; no replay" }
+        temporary.writeText(request.toString()); check(temporary.renameTo(marker))
+        input.tap(button("Save a copy to files", "document.querySelector('[data-offline-export=\"$kind\"]')"), "export $packId $kind after presentation")
+        // The reviewed host driver uses real DocumentsUI (UiAutomator XML and
+        // shell input), then hashes the actual file it pulls from Downloads.
+        // It never supplies an activity result or redirects the app's writer.
+        var result: JSONObject? = null
+        for (n in 0 until 900) {
+            if (ack.exists()) { result = JSONObject(ack.readText()); break }
+            Thread.sleep(100)
+        }
+        val proof = result ?: error("No verified system-chooser export acknowledgement")
+        check(proof.getString("id") == id && proof.getBoolean("verified"))
+        check(proof.getString("sha256") == file.getString("asset") && proof.getInt("bytes") == bytes)
+        check(proof.getString("method") == "DocumentsUI via UiAutomator; real input; adb pull SHA-256")
+        exportsWritten.put(proof)
+        check(marker.delete()); check(ack.delete()) // disposable test control files only
+        restoredControls()
     }
     private fun installTransport() {
         URL.setURLStreamHandlerFactory { protocol ->
@@ -126,20 +185,23 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
         }
     }
     fun run(): JSONObject {
-        val report = JSONObject().put("kind", "Android emulator reader component; synthetic fake transport; no production contact")
+        val report = JSONObject().put("kind", "disposable module evidence, not signed-candidate acceptance")
             .put("phase", phase).put("pid", android.os.Process.myPid()).put("results", results).put("passed", false)
+            .put("inputs", inputs).put("presentation", presentation).put("exportsWritten", exportsWritten)
         try {
             check(phase in listOf("save", "cold")); check(context.packageName == "org.hiraia.tala.offline.test")
             check(android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.MODEL.contains("Emulator") || android.os.Build.PRODUCT.contains("sdk"))
             fixture = JSONObject(test.context.assets.open("offline-fixture/fixture.json").bufferedReader().use { it.readText() })
-            check(fixture.getBoolean("synthetic")); report.put("sourceCommit", fixture.getString("sourceCommit"))
+            check(fixture.getBoolean("synthetic")); report.put("fixtureSourceCommit", fixture.getString("sourceCommit"))
+            verifyBinding(report); report.put("sourceCommit", binding.getString("sourceCommit"))
             installTransport() // Before auth or WebView creation, including on the cold phase.
             val receipt = File(context.noBackupFilesDir, "offline-synthetic-save-receipt.json")
             if (phase == "save") check(!receipt.exists()) { "Fresh disposable test install required; no implicit replay" }
             else {
                 val saved = JSONObject(receipt.readText())
                 check(saved.getInt("pid") != android.os.Process.myPid()) { "Cold phase requires a new process" }
-                check(saved.getString("sourceCommit") == fixture.getString("sourceCommit"))
+                check(saved.getString("sourceCommit") == binding.getString("sourceCommit"))
+                check(saved.getString("fixtureSourceCommit") == fixture.getString("sourceCommit"))
                 check(saved.getBoolean("passed"))
             }
             checkCase("same-account native session, or cold encrypted binding restore") {
@@ -166,8 +228,9 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
                         val file = exports.getJSONObject(j); val kind = file.getString("kind")
                         val material = "pack:$id:en:file:$kind"
                         if (phase == "save") {
-                            invoke("prepareFile", JSONObject().put("packId", id).put("language", "en").put("kind", kind))
-                            check((invoke("start") as JSONObject).getString("state") == "saved")
+                            input.tap(button(if (kind == "slides") "Download PowerPoint" else "Download PDF",
+                                "document.querySelector('[data-offline-export=\"$kind\"]')"), "download original $id $kind")
+                            until("!!document.querySelector('[data-offline-export=\"$kind\"] [data-local-state=saved]')")
                         }
                         val expression = "(async()=>{const b=await window.talaOffline.invoke('read',{id:${JSONObject.quote(material)},hash:${JSONObject.quote(file.getString("asset"))}});return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join('')})()"
                         check(promise(expression) == file.getString("asset"))
@@ -178,13 +241,13 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
                         val data = invoke("open", JSONObject().put("id", "pack:$id:en:plan")) as JSONObject
                         val content = data.getJSONObject("detail").getJSONObject("content")
                         val days = content.getJSONArray("days")
-                        js("Array.from(document.querySelectorAll('[data-offline-reader] nav button')).find(b=>b.textContent==='Lesson plans').click()")
+                        tab("Lesson plans")
                         until("!!document.querySelector('nav[aria-label=\"Choose a day\"]')")
                         for (d in 0 until days.length()) {
-                            js("document.querySelectorAll('nav[aria-label=\"Choose a day\"] button')[$d].click()")
+                            input.tap("document.querySelectorAll('nav[aria-label=\"Choose a day\"] button')[$d]", "saved lesson day $d")
                             until("document.querySelector('[data-offline-reader]').textContent.includes(${JSONObject.quote(days.getJSONObject(d).getString("objective"))})")
                         }
-                        js("Array.from(document.querySelectorAll('[data-offline-reader] nav button')).find(b=>b.textContent==='Teacher guide').click()")
+                        tab("Teacher guide")
                         val sections = content.getJSONObject("guide").getJSONArray("background")
                         for (s in 0 until sections.length()) {
                             val paragraphs = sections.getJSONObject(s).getJSONArray("paragraphs")
@@ -194,16 +257,37 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
                     checkCase("$id: every saved slide presents with decoded local images") {
                         val data = invoke("open", JSONObject().put("id", "pack:$id:en:slides")) as JSONObject
                         val slides = data.getJSONObject("detail").getJSONObject("content").getJSONArray("slides")
-                        js("Array.from(document.querySelectorAll('[data-offline-reader] nav button')).find(b=>b.textContent==='Slides').click()")
+                        tab("Slides")
                         until("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Present saved slides')")
-                        js("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Present saved slides').click()")
+                        input.tap(button("Present saved slides"), "present saved $id")
+                        until("!!document.querySelector('dialog[open] [data-slide-id]')")
+                        val full = js("!!document.fullscreenElement") == "true"
                         for (s in 0 until slides.length()) {
                             until("document.querySelector('dialog[open] [data-slide-id]')?.getAttribute('data-slide-id')===${JSONObject.quote(slides.getJSONObject(s).getString("id"))}")
                             check(promise("(async()=>{const imgs=[...document.querySelectorAll('dialog[open] [data-slide-id] img')];await Promise.all(imgs.map(i=>i.decode()));return imgs.every(i=>i.naturalWidth>0&&i.currentSrc.startsWith('blob:'))})()") == true)
-                            if (s + 1 < slides.length()) js("document.querySelector('dialog[open]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))")
+                            if (s + 1 < slides.length()) input.key(KeyEvent.KEYCODE_DPAD_RIGHT, "next saved slide")
                         }
-                        js("document.querySelector('dialog[open]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
-                        until("!document.querySelector('dialog[open]')")
+                        input.key(KeyEvent.KEYCODE_ESCAPE, "ordinary presenter exit")
+                        restoredControls()
+                        presentation.put(JSONObject().put("packId", id).put("mode", "ordinary")
+                            .put("fullscreenObserved", full).put("residualFullscreen", false).put("residualModal", false).put("readerTabsTappable", true))
+                        repeat(2) { attempt ->
+                            input.tap(button("Present saved slides"), "rapid saved presentation", waitIdle = false)
+                            input.key(KeyEvent.KEYCODE_ESCAPE, "rapid exit immediately after real tap")
+                            restoredControls()
+                            presentation.put(JSONObject().put("packId", id).put("mode", "rapid $attempt")
+                                .put("residualFullscreen", false).put("residualModal", false).put("readerTabsTappable", true))
+                        }
+                    }
+                    checkCase("$id: actual system document chooser writes original PDF and PowerPoint after presentation") {
+                        val assets = pack.getJSONArray("assets")
+                        for (j in 0 until exports.length()) {
+                            val file = exports.getJSONObject(j)
+                            val matches = (0 until assets.length()).map { assets.getJSONObject(it) }
+                                .filter { it.getString("sha256") == file.getString("asset") }
+                            check(matches.size == 1)
+                            exportThroughChooser(id, file, matches.single().getInt("bytes"))
+                        }
                     }
                 }
                 back()
@@ -233,7 +317,7 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
             OfflineSession.current = null; OfflineSession.generation.incrementAndGet() // Retain encrypted restore binding for the cold process.
             report.put("nativeTransport", "Process-local synthetic HTTPS responder; cold phase refuses before reading any bytes; no sockets")
                 .put("deniedAttempts", denied.get()).put("requestCounts", JSONObject(counts.mapValues { it.value.get() }))
-                .put("sampledHighPssKiB", highPss).put("limitations", "Reader component, not Expo navigation or external Save UI. No physical storage-full claim.")
+                .put("sampledHighPssKiB", highPss).put("limitations", "Disposable reader module, not signed-candidate or Expo navigation acceptance. Synthetic fake transport. FullscreenObserved distinguishes real fullscreen from the supported dialog fallback. No physical-device/storage-full claim. ABI/translation evidence is supplied by the host driver.")
         }
         return report
     }

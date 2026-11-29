@@ -1,0 +1,133 @@
+# Disposable Android module: real-input verification source
+
+This is **source prepared for review, not an executed native result**. Release
+owner 12af owns the existing-debug-key build, dedicated AVD and execution. The
+coordinator authorized this bounded test route in `3b02808c`; 12af accepted its
+scope in `fd87f9cc` and `e5f86161`. No new Luis question is required. New offline
+publication remains unapproved.
+
+The source branch is `tala-v1-offline-android-input-tests`, based on exactly
+`e3efe2a83811587a3c2941f274b34c23c4b6cacd`. It is separate from the later macOS
+Presenter correction. Production Kotlin, React/reader source, Gradle dependencies,
+package manifests, signing configuration and locks are unchanged.
+
+## What the test binds
+
+- Runtime source: e3efe2a8, tree `77bfd2e8df8ef703a3010b0d72904205b2abf654`.
+- Original signed validation APK: 23,232,971 bytes, SHA-256
+  `05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11`.
+- All eight reader assets are extracted from those exact APK bytes, never
+  rebuilt from the newer desktop worktree. The binding script pins every size
+  and hash, checks the original ZIP, compares runtime Kotlin/build manifests with
+  Git at e3, and refuses a test branch with any unapproved source delta.
+- After the test APK is built, the same script checks all eight bytes again.
+  Instrumentation rechecks the asset hashes from the installed module's own
+  AssetManager. The host driver pulls the installed test APK and matches its
+  complete hash against that verified test-APK receipt.
+
+The independently read-back app APK, build receipt and projection are retained
+privately under `desktop-handoff/android-demo2-e3` on b11-002. The coordinator's
+independent readback also agrees. These are build/provenance evidence; they do
+not establish signed-app offline acceptance.
+
+## Source-only scope
+
+Only `OfflineMaterialWalk.kt`, new `OfflineRealInput.kt`, two test scripts,
+the module's generated-test-asset ignore rules and this document change. The
+existing boundary instrumentation stays unchanged. This test targets only
+`org.hiraia.tala.offline.test`. It refuses a physical device and never instruments
+`com.hiraia.tala.next`. It never uses the Tala demo signing key.
+
+The reader uses the original production WebView, bridge, Keystore and encrypted
+files. Its HTTP transport is explicitly synthetic and process-local; it cannot
+open a network socket. The real app still points at demo.21, which has no offline
+pack routes. Therefore this route proves only the disposable reader module,
+not Expo navigation, production connectivity or the signed application's storage.
+
+## Input and exports
+
+`OfflineRealInput` obtains geometry through read-only JavaScript. It checks the
+actual hit target and injects real Android touch and key events through
+`Instrumentation.sendPointerSync` / `sendKeyDownUpSync`. Offscreen controls are
+reached with real swipes. It never calls JavaScript `.click()`, dispatches DOM
+events, changes fullscreen or forces a click through an overlay.
+
+Cold verification requires a different PID and restored encrypted binding. It
+reads both plans and guides, presents every saved synthetic slide, decodes its
+local images, and checks ordinary exit plus two rapid exits/reopens. Actual
+reader-tab taps must take effect after each exit. Residual fullscreen or an open
+modal fails. `fullscreenObserved` distinguishes a real fullscreen element from
+the supported full-window dialog fallback on WebViews without fullscreen.
+
+After presentation, all six original synthetic PDF/PPTX exports go through the
+actual `ACTION_CREATE_DOCUMENT` path. The host driver uses the SDK's
+[UiAutomator hierarchy command](https://android.googlesource.com/platform/frameworks/base/+/2940697c9c7d6edecc9ce1d14d9945d92139bf4e/cmds/uiautomator/cmds/uiautomator/src/com/android/commands/uiautomator/DumpCommand.java)
+and Android's [real input commands](https://android.googlesource.com/platform/frameworks/base/+/80c54abf5a10/services/core/java/com/android/server/input/InputShellCommand.java).
+This uses existing SDK commands, not a new AndroidX dependency. It selects
+Downloads, enters a fresh synthetic filename and presses Save exactly once.
+It observes the actual create-document intent, pulls the written file, and
+checks exact size and SHA-256 before acknowledging completion. No activity result,
+content URI, save implementation or output stream is substituted. Existing files
+are never overwritten. Unsupported DocumentsUI layout fails with XML/screenshots;
+the driver does not guess or repeat Save after an uncertain write.
+
+## Owner execution prerequisites and order
+
+1. Preserve/review this test-only source on its own ordinary remote ref. Run the
+   unchanged common source gate with the owner's external review. No product tag.
+2. Use a separate byte-verified test projection with the already accepted Tala
+   mini-workspace lock. Keep runtime sources at e3 plus these test files only.
+   Do not run `build-offline.cjs`, `build-demo.sh` or a newer reader export for
+   this test. The existing synthetic fixture generator may prepare test-only
+   fixture bytes; it does not alter the eight bound reader assets.
+3. Run `bind-offline-input-test.py prepare --apk <reviewed-tala.apk> --output
+   <new-external-prepare-receipt.json>`. It copies only the eight APK reader files
+   and a binding JSON into ignored `androidTest/assets` paths. It refuses differing
+   pre-existing files. It does not build or sign anything.
+4. Verify the **existing local Android debug keystore** is present before Gradle
+   runs, so no missing-key auto-generation can occur. Build only the disposable
+   library's Android-test target with the existing toolchain. Do not use the demo
+   key or build/sign another release app. The owner must verify package identity,
+   debug-certificate continuity and actual ABI contents using the SDK before
+   installation. Source/Kotlin compilation for these new test changes is still
+   pending that owner review/build.
+5. Run `bind-offline-input-test.py verify-test-apk --apk <test.apk> --output
+   <new-external-test-binding.json>`. Reader bytes must be exact, not merely
+   semantically equivalent. If Gradle introduces duplicate/rebuilt assets, stop
+   and inspect instead of accepting a new hash.
+6. Install only on a new, dedicated English-locale Tala AVD containing no candidate
+   app or other project's data. The driver requires the disposable test package
+   to be its only third-party package. It never installs or clears app data.
+7. With source review/ref environment set, invoke:
+
+   ```sh
+   python3 packages/tala-mobile/scripts/run-offline-input-test.py \
+     --serial emulator-5554 \
+     --binding-receipt /outside/test-binding.json \
+     --output /outside/new-module-walk
+   ```
+
+   Use the actual dedicated emulator serial, not the example by assumption.
+   The driver verifies the fresh remote source through the common gate, checks
+   the installed test APK, disables Wi-Fi/data and enables airplane mode before
+   both phases. It requires the measured settings to agree. The save phase runs
+   once, then the driver force-stops only the disposable package and starts cold
+   verification. Each phase has an eight-minute wall bound. It does not silently
+   retry, clear old receipts, restore connectivity, uninstall, or alter another app.
+
+Reports retain inputs, fullscreen/modal/control results, cold PIDs, exact exported
+file hashes, UI hierarchies/screenshots, WebView version and ABI/native-bridge
+properties. The driver writes a source receipt only after a complete pass; failed
+evidence remains outside the checkout for review. Any new source fix needs its
+own review/ref and binding. A pending or failed export is reconciled before any
+fresh disposable install or retry.
+
+## Limits that remain even after a pass
+
+This is **disposable module evidence, not signed-candidate acceptance**. It uses
+synthetic transport and authored synthetic materials. It does not seed or inspect
+the signed app's account storage. The available Android 16 emulator is x86_64
+with ARM translation; the report must name which ABI the test APK actually
+contains and whether translation is involved, not infer physical ARM behavior.
+No physical-device, external Office/PDF-reader, full-account sync, production
+network, device storage-full or whole-app acceptance claim follows from this test.
