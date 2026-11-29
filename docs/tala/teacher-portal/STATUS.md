@@ -2193,3 +2193,11 @@ this ledger had no entry).
   Filipino). Their follow-up `e04260db3` (the publishing tool now names itself to Cloudflare so its read-back is not
   refused, plus the publication report and evidence; 4 tool tests pass) is reviewed and pushed to `tala-v1-desktop`
   with no tag and no build. It goes into the next Tala release; nothing changes on the live site.
+- **Test accounts kept — Luis, 29 Nov 2026 16:32 Manila (rq_df5s6vtq, thread ddb4d22d):** "You can just keep the test
+  accounts there, we don't need to delete them." The five accidental production registrations of 28 Nov 09:18–09:24
+  UTC (desktop.<id>@example.com, "Synthetic Desktop Teacher", with their existing test records) stay as they are, as do
+  the earlier synthetic test accounts. **The cleanup waiting_for_user item is closed, resolved by retention; deletion
+  will not be asked again.** The three accounts of production check 1 already deleted themselves as designed and are
+  not recreated. No production change, no deploy, no global retention change; real teachers' accounts untouched. The
+  full synthetic inventory stays in the release owner's private notes (example.com identities only, no credentials).
+  Desktop owner b11-002:648960f2 told over the bridge.
