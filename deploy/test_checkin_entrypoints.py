@@ -97,7 +97,9 @@ class EntrypointTests(unittest.TestCase):
             compiler.write_text('#!/bin/sh\nmkdir -p packages/web/.telemetry\nprintf "fixture collector\\n" > packages/web/.telemetry/server.cjs\n')
             compiler.chmod(0o755)
             output = base / 'operation.json'
-            env = {**os.environ, 'PATH': str(bins) + os.pathsep + os.environ['PATH'],
+            fixture_env = {key: value for key, value in os.environ.items()
+                           if not key.startswith(('GITHUB_', 'RUNNER_'))}
+            env = {**fixture_env, 'PATH': str(bins) + os.pathsep + os.environ['PATH'],
                    'HIRAIA_BUILD_ID': 'isolated-telemetry', 'HIRAIA_CHECKIN_REVIEW': str(review),
                    'HIRAIA_RELEASE_REF': 'refs/heads/release', 'HIRAIA_CHECKIN_OUTPUT': str(output)}
             result = subprocess.run(['bash', str(repo / 'tools/pilot-telemetry/build-server.sh')],
