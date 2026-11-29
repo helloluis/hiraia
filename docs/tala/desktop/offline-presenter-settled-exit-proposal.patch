@@ -1,0 +1,97 @@
+--- a/packages/tala-web/src/features/slides/Presenter.tsx
++++ b/packages/tala-web/src/features/slides/Presenter.tsx
+@@ -28,15 +28,17 @@
+ 
+ // Fullscreen entry is asynchronous. Stop only this presenter's own stage, even
+ // when its request finishes after the teacher has already closed the dialog.
+-function leaveStageFullscreen(element: Element | null) {
+-  if (!element || fullscreenElement() !== element) return;
++async function leaveStageFullscreen(element: Element | null): Promise<boolean> {
++  if (!element || fullscreenElement() !== element) return true;
+   const doc = document as FsDocument;
+   try {
+-    const pending = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.();
+-    if (pending && typeof pending.catch === 'function') pending.catch(() => {});
++    // Keep the stage and dialog rendered until this asynchronous exit finishes.
++    // Closing the dialog first can strand a hidden fullscreen element on macOS.
++    await (doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.());
+   } catch {
+-    /* already left */
++    // A refused exit must leave a usable presentation, not a hidden stage.
+   }
++  return fullscreenElement() !== element;
+ }
+ 
+ export const Presenter = forwardRef<PresenterHandle, { view: DeckView; onExit?: (index: number) => void }>(function Presenter({ view, onExit }, ref) {
+@@ -50,12 +52,12 @@
+   const [chrome, setChrome] = useState(true);
+   const [hint, setHint] = useState(false);
+   const live = useRef({ active: false, index: 0, total, wentFull: false });
+-  live.current.active = active;
+   live.current.index = index;
+   live.current.total = total;
+   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+   const wake = useRef<WakeLockLike | null>(null);
++  const closing = useRef(false);
+   const swipe = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+ 
+   const showChrome = useCallback(() => {
+@@ -67,16 +69,29 @@
+   const exit = useCallback(() => {
+     if (!live.current.active) return;
+     live.current.active = false;
+-    live.current.wentFull = false;
+-    setActive(false);
+-    setHint(false);
+-    if (hideTimer.current) clearTimeout(hideTimer.current);
+-    if (hintTimer.current) clearTimeout(hintTimer.current);
+-    leaveStageFullscreen(stage.current);
+-    if (dialog.current?.open) dialog.current.close();
+-    wake.current?.release().catch(() => {});
+-    wake.current = null;
+-    onExit?.(Math.min(live.current.index, Math.max(0, live.current.total - 1)));
++    const finish = () => {
++      if (live.current.active) return; // A new presentation owns this stage now.
++      live.current.wentFull = false;
++      setActive(false);
++      setHint(false);
++      if (hideTimer.current) clearTimeout(hideTimer.current);
++      if (hintTimer.current) clearTimeout(hintTimer.current);
++      if (dialog.current?.open) dialog.current.close();
++      wake.current?.release().catch(() => {});
++      wake.current = null;
++      onExit?.(Math.min(live.current.index, Math.max(0, live.current.total - 1)));
++    };
++    if (fullscreenElement() !== stage.current) return finish();
++    closing.current = true;
++    void leaveStageFullscreen(stage.current).then((left) => {
++      closing.current = false;
++      if (live.current.active) return;
++      if (left) finish();
++      else {
++        live.current.active = true;
++        live.current.wentFull = true; // Keep controls usable for an explicit retry.
++      }
++    });
+   }, [onExit]);
+ 
+   useImperativeHandle(
+@@ -101,7 +116,7 @@
+           const p = s.requestFullscreen ? s.requestFullscreen() : s.webkitRequestFullscreen?.();
+           if (p && typeof (p as Promise<void>).then === 'function') (p as Promise<void>).then(() => {
+             if (live.current.active) live.current.wentFull = fullscreenElement() === s;
+-            else leaveStageFullscreen(s);
++            else if (!closing.current) void leaveStageFullscreen(s);
+           }).catch(() => {});
+         } catch {
+           /* no full screen here: the dialog already covers the window */
+@@ -125,7 +140,7 @@
+     const onFs = () => {
+       if (stage.current && fullscreenElement() === stage.current) {
+         if (live.current.active) live.current.wentFull = true;
+-        else leaveStageFullscreen(stage.current);
++        else if (!closing.current) void leaveStageFullscreen(stage.current);
+       }
+       else if (live.current.wentFull && live.current.active) exit();
+     };

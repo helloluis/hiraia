@@ -46,16 +46,16 @@ Luis. No offline AI, destructive merge or full offline account-sync work is adde
 
 | Area | Executed evidence | Still required |
 |---|---|---|
-| Published plans | Real cohort: 5 days per pack after cold browser restart without networking; native ARM64 Science cold read/export with synthetic bytes | Windows/Intel cold reopen; Android runtime; native real-cohort coverage |
-| Published guides | Real guide text, 16 background paragraphs, original PDF hashes; native ARM64 Science cold read/export with synthetic bytes | Windows/Intel cold reopen; Android; interactive Save UI |
-| Published slides | Real browser: 98 slides, 53 local image uses, notes and original PPTX hashes; ARM64 synthetic cold presentation reached, then export click failed | New native run confirming presenter correction; Android; external Office opening |
-| Account isolation | Browser logout/switch/return; vault controls; native Windows/ARM64/Intel OS-protection preflight passes; ARM64 encrypted persisted files | Native account-switch walk; Android Keystore runtime |
-| Batches/updates | Browser interruption at 65,536 bytes, identity resume, selection intersections, dedup, partial success; synthetic failed replacement and cold old-copy reopen | Native pause/cancel/resume and device memory/storage |
-| Storage failure | Real browser UI with explicitly injected quota/unavailable-storage faults; file-store failure fixtures | Physical disk-full behavior; Android runtime |
+| Published plans | Real cohort: 5 days per pack after cold browser restart without networking; Windows both synthetic packs and both Macs Science cold read/export | Mac Mathematics cold reopen; Android runtime; native real-cohort coverage |
+| Published guides | Real guide text, 16 background paragraphs, original PDF hashes; Windows both synthetic guides and both Macs Science cold read/export | Mac Mathematics cold reopen; Android; interactive Save UI |
+| Published slides | Real browser: 98 slides, 53 local image uses, notes and original PPTX hashes; Windows both synthetic packs cold read/present/export | Both Macs remain fullscreen after Escape; Android; external Office opening |
+| Account isolation | Browser logout/switch/return; vault controls; Windows native account-switch walk; all three native OS-protection preflights | Mac account-switch walk; Android Keystore runtime |
+| Batches/updates | Browser interruption at 65,536 bytes, identity resume, selection intersections, dedup, partial success; Windows per-type interrupted replacement, cold old-copy reopen, pause/cancel/resume | Mac batch cases; Android; device memory/storage |
+| Storage failure | Browser quota/unavailable-storage faults; Windows per-type injected ENOSPC/EACCES preserving good files | Physical disk-full behavior; Mac/Android runtime |
 | Worker | Actual browser failed update, atomic successful update, cold runtime reload, kill switch; four lifecycle fixtures | Other browser engines |
 | Layout/copy | EN/FIL, 1366/390/344/717 widths, measured 44px controls, private screenshots | Assistive-technology and physical-device interaction |
-| Desktop | 52 Node tests; six component interaction controls; native offline-4 partial passes; Linux refuses plaintext fallback | A passing complete native offline set |
-| Android | Six Kotlin runtime classes + instrumentation source compile; 51 JVM boundary cases; reader TypeScript passes | Gradle app build, emulator instrumentation and signed APK |
+| Desktop | 52 Node tests; native offline-5 Windows 22/22, both Macs 7 passes; Linux refuses plaintext fallback | Mac presenter correction verified natively and a passing complete set |
+| Android | Six Kotlin runtime classes + instrumentation source compile; 51 JVM controls; owner reports signed demo.2 validation APK from exact e3efe2a8 | Real-input emulator/module checks and whole-app acceptance; no runtime result yet |
 
 The current real-cohort browser walk passes **27/27**. The synthetic walk passes
 **28/28**, including the synthetic source-update scenario. Both record zero
@@ -75,14 +75,24 @@ Full private receipts/screens/video remain in the task handoff directory on
 b11-002. No signed-in-only teaching text/PDF/PPTX has been committed to the public
 repository or made accessible to a GitHub runner.
 
-The latest completed native run is [offline-4](https://github.com/helloluis/hiraia/actions/runs/46287250577),
-source c14207a98. Windows and both Macs pass secure-storage initialization and
-Science first save/export. ARM64 passes seven offline checks, including a cold
-restart with all DNS denied and Science plan/guide reading and export. The run
-fails on stale hosted Math badges (Windows/Intel) and export after presenting
-(ARM64). Both defects have deterministic component reproductions and local fixes;
-a new complete native run is still required. Earlier failed runs remain recorded
-in OFFLINE-MATERIALS.md. No preview result has changed the published downloads.
+The latest completed native run is [offline-5](https://github.com/helloluis/hiraia/actions/runs/46291536099),
+source fe7963fd8. Windows passes all 22 offline checks (48 TCP attempts, zero
+non-loopback connections, 325 fixture requests, teardown completed). Both Macs
+pass seven checks, then fail export after Science slides: the dialog is closed
+but its DIV remains fullscreen. Math saved-state reconciliation now passes on
+all three platforms. This is a real Mac UI defect; the earlier simulated late-entry
+control did not model native exit completion. A complete native set is still
+withheld. Earlier attempts remain recorded in OFFLINE-MATERIALS.md.
+
+The release owner separately built Android validation source
+e3efe2a83811587a3c2941f274b34c23c4b6cacd (fe7963 plus the reviewed build wrapper).
+The reported 23,232,971-byte APK has SHA-256
+`05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11`,
+keeps the existing demo signing identity, and contains no PDF/PPTX. It is not
+published or runtime-accepted. The disposable module harness currently uses
+synthetic DOM input and does not prove real taps or the system file chooser.
+A separate test-only revision is being prepared against the exact built runtime
+and its reader assets. No later Presenter fix is substituted into that APK.
 
 ## Security and platform design
 

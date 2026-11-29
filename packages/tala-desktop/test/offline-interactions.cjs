@@ -26,9 +26,9 @@ async function check(name, fn) {
     import {LangProvider} from ${JSON.stringify(path.join(web, 'src/i18n'))};
     import {PackLocalMaterials} from ${JSON.stringify(path.join(web, 'src/features/offline/PackLocalMaterials'))};
     import {Presenter} from ${JSON.stringify(path.join(web, 'src/features/slides/Presenter'))};
-    function UI(){const ref=useRef(null);if(location.search==='?pack')return <PackLocalMaterials detail={{content:{packId:'math26-g5-t2-w10'},language:'en'} as any}/>;
+    function UI(){const ref=useRef(null);window.__restartPresenter=()=>ref.current.start(0);if(location.search==='?pack')return <PackLocalMaterials detail={{content:{packId:'math26-g5-t2-w10'},language:'en'} as any}/>;
       return <><button onClick={()=>ref.current.start(0)}>Start fixture presenter</button><button onClick={()=>window.__afterClicks++}>After presenter</button>
-        <Presenter ref={ref} view={{layouts:[],title:'Synthetic transition fixture',kind:'pack'} as any}/></>;}
+        <Presenter ref={ref} onExit={()=>window.__exitNotifications++} view={{layouts:[],title:'Synthetic transition fixture',kind:'pack'} as any}/></>;}
     createRoot(document.getElementById('app')).render(<LangProvider initial="en"><UI/></LangProvider>);`;
   const core = require(path.join(root, 'packages/tala-core/package.json')).exports;
   await esbuild.build({ stdin: { contents: code, resolveDir: web, sourcefile: 'interaction.tsx', loader: 'tsx' },
@@ -72,20 +72,25 @@ async function check(name, fn) {
     assert.deepEqual(actual, ['online-only', 'online-only', 'online-only']);
     return { states: actual };
   });
-  async function presenter() {
+  async function presenter(options = {}) {
     await page.goto(origin + '/?present');
-    await page.evaluate(() => {
-      let full = null; window.__exitCalls = 0; window.__entries = [];
+    await page.evaluate(options => {
+      let full = null; window.__exitCalls = 0; window.__entries = []; window.__exitNotifications = 0;
       Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
-      document.exitFullscreen = async () => { window.__exitCalls++; full = null; document.dispatchEvent(new Event('fullscreenchange')); };
+      document.exitFullscreen = async () => {
+        window.__exitCalls++;
+        if (options.rejectOnce && window.__exitCalls === 1) throw new DOMException('Synthetic exit refusal', 'NotAllowedError');
+        if (options.deferExit) await new Promise(resolve => { window.__completeExit = resolve; });
+        full = null; document.dispatchEvent(new Event('fullscreenchange'));
+      };
       HTMLElement.prototype.requestFullscreen = function () { return new Promise(resolve => {
         window.__entries.push(() => { full = this; document.dispatchEvent(new Event('fullscreenchange')); resolve(); });
       }); };
-    });
+    }, options);
   }
   const start = async () => { await page.getByRole('button', { name: 'Start fixture presenter', exact: true }).click(); await page.locator('dialog[open]').waitFor(); };
   const complete = index => page.evaluate(index => window.__entries[index](), index);
-  const escape = async () => { await page.keyboard.press('Escape'); await page.locator('dialog[open]').waitFor({ state: 'hidden' }); };
+  const escape = async (wait = true) => { await page.keyboard.press('Escape'); if (wait) await page.locator('dialog[open]').waitFor({ state: 'hidden' }); };
   const state = () => page.evaluate(() => ({ fullscreen: !!document.fullscreenElement, modal: !!document.querySelector('dialog:modal'), exitCalls: window.__exitCalls }));
   async function stopped(exits) {
     const actual = await eventually(state, s => !s.fullscreen && !s.modal && s.exitCalls === exits, 'presenter exited');
@@ -96,15 +101,54 @@ async function check(name, fn) {
     await presenter(); await start(); await complete(0); await escape(); return stopped(1);
   });
   await check('Escape before entry completes exits late fullscreen exactly once', async () => {
-    await presenter(); await start(); await escape(); await complete(0); return stopped(1);
+    await presenter(); await start(); await escape(false); await complete(0); return stopped(1);
   });
   await check('presentation can be reopened after a late exit', async () => {
     await start(); await complete(1); await escape(); return stopped(2);
   });
   await check('a late old entry does not close an active new presentation', async () => {
-    await presenter(); await start(); await escape(); await start(); await complete(0);
+    await presenter(); await start(); await escape(false);
+    // Simulated imperative re-entry checks ownership even while the old native
+    // transition is pending; the normal UI cannot click through a modal.
+    await page.evaluate(() => window.__restartPresenter()); await complete(0);
     const active = await state(); assert.deepEqual(active, { fullscreen: true, modal: true, exitCalls: 0 });
     await complete(1); await escape(); return { active, stopped: await stopped(1) };
+  });
+  await check('pending fullscreen exit retains the visible dialog until completion', async () => {
+    await presenter({ deferExit: true }); await start(); await complete(0);
+    await page.keyboard.press('Escape');
+    const pending = await page.evaluate(() => ({
+      fullscreen: !!document.fullscreenElement, modal: !!document.querySelector('dialog:modal'),
+      open: !!document.querySelector('dialog[open]'), content: document.querySelector('dialog > div')?.childElementCount > 0,
+      exits: window.__exitCalls, notifications: window.__exitNotifications,
+    }));
+    assert.equal(pending.fullscreen, true); assert.equal(pending.modal, true); assert.equal(pending.open, true);
+    assert.equal(pending.content, true);
+    assert.equal(pending.exits, 1); assert.equal(pending.notifications, 0);
+    await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => window.__exitCalls), 1);
+    await page.evaluate(() => window.__completeExit());
+    const after = await stopped(1); assert.equal(await page.evaluate(() => window.__exitNotifications), 1);
+    return { pending, after };
+  });
+  await check('rejected fullscreen exit leaves a usable presentation and allows an explicit retry', async () => {
+    await presenter({ rejectOnce: true }); await start(); await complete(0);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__exitCalls === 1);
+    assert.deepEqual(await state(), { fullscreen: true, modal: true, exitCalls: 1 });
+    assert.equal(await page.evaluate(() => window.__exitNotifications), 0);
+    await escape(); return stopped(2);
+  });
+  await check('rapid Escape retains the stage through both pending entry and pending exit', async () => {
+    await presenter({ deferExit: true }); await start(); await escape(false);
+    assert.deepEqual(await state(), { fullscreen: false, modal: true, exitCalls: 0 });
+    assert.equal(await page.evaluate(() => window.__exitNotifications), 0);
+    await complete(0);
+    await page.waitForFunction(() => window.__exitCalls === 1);
+    assert.deepEqual(await state(), { fullscreen: true, modal: true, exitCalls: 1 });
+    await page.evaluate(() => window.__completeExit());
+    const after = await stopped(1);
+    assert.equal(await page.evaluate(() => window.__exitNotifications), 1);
+    return after;
   });
   assert.deepEqual(report.pageErrors, []);
 })().catch(error => { report.failure = { name: error.name, message: error.message, stack: error.stack }; console.error(error); process.exitCode = 1; })

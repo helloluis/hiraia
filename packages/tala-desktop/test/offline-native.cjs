@@ -11,6 +11,7 @@ const {spawn,execFileSync}=require('node:child_process');
 const {gzipSync,gunzipSync}=require('node:zlib');
 const {syntheticUpdate}=require('./synthetic-update.cjs');
 const {MARKER,profileEvidence,assertOwnedProfile,failureEvidence}=require('./native-evidence.cjs');
+const {installFullscreenTrace,collectFullscreenTrace,waitForNativeFullscreenEntry}=require('./fullscreen-trace.cjs');
 const root=path.resolve(__dirname,'..'),web=require('../scripts/checkin.cjs').fixturePaths().web,webRequire=createRequire(path.join(web,'package.json'));
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'tala-native-offline-')),profile=path.join(temp,'profile');
 const profileOwner=crypto.randomBytes(24).toString('hex'),secrets=[profileOwner];
@@ -22,13 +23,17 @@ const report={kind:'native Electron; SYNTHETIC local fixtures only',platform:pro
 let app,page,onlinePage,server,fixture,base,step='startup';const fault={hash:null,mode:'unavailable',used:false};const netlogs=[],requests=[];report.assetRequests=requests;
 const write=()=>fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
 async function check(name,fn){step=name;write();await bounded(fn(),90000,name);report.results.push({name,status:'passed'});console.log('PASS',name);write();}
-async function stop(){await closeElectron(app);app=null;}
+async function stop(){
+  if(app){(report.fullscreenTraces??=[]).push(await collectFullscreenTrace(app,bounded));write();}
+  await closeElectron(app);app=null;
+}
 async function launch(offline=false){
   const log=path.join(temp,`net-${netlogs.length}.json`);netlogs.push(log);
   const args=[...linuxHeadlessArgs(),...fixture.args.filter(a=>!offline||!a.startsWith('--host-resolver-rules=')),
     ...(offline?['--host-resolver-rules=MAP * ~NOTFOUND']:[]),'--user-data-dir='+profile,'--log-net-log='+log];
   app=await electron.launch({chromiumSandbox:true,...(process.env.TALA_DESKTOP_EXECUTABLE?{executablePath:process.env.TALA_DESKTOP_EXECUTABLE,args}:{args:[...args,root]}),
     env:{...process.env,TALA_DESKTOP_TEST:'1',TALA_DESKTOP_TEST_ORIGIN:origin,TALA_DESKTOP_TEST_PROFILE:profile}});
+  await installFullscreenTrace(app);
   report.packaged=await app.evaluate(({app})=>app.isPackaged);
   report.sourceCommit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
   if(report.packaged){const source=await app.evaluate(({app})=>{
@@ -181,7 +186,8 @@ async function exportKind(p,kind,first){
     await localLibrary();const source=JSON.parse(fs.readFileSync(path.join(temp,'data',p.base,p.library,p.id,'en/pack.json'))),title=source.title;
     const card=page.locator('[data-saved-materials] li').filter({has:page.getByRole('heading',{name:title,exact:true})}).filter({hasText:kind==='plan'?'Lesson plans':kind==='guide'?'Teacher guide':'Slides'});
     await card.getByRole('button',{name:'Open saved copy',exact:true}).click();await page.locator('[data-offline-reader]').waitFor();
-    (report.readerCoverage??=[]).push({pack:p.id,...await require('./offline-reader-check.cjs').checkReader(page,page.locator('[data-offline-reader]'),source,kind)});
+    (report.readerCoverage??=[]).push({pack:p.id,...await require('./offline-reader-check.cjs').checkReader(page,page.locator('[data-offline-reader]'),source,kind,
+      {beforeOrdinaryExit:()=>waitForNativeFullscreenEntry(app,page.url())})});
     const broken=await page.locator('[data-offline-reader] img').evaluateAll(images=>images.filter(i=>i.complete&&i.naturalWidth===0).length);assert.equal(broken,0);
     await exportKind(p,kind==='plan'?'plans':kind==='guide'?'guide':'slides',false);
     await page.screenshot({path:path.join(output,`${p.subject}-${kind}.png`)});

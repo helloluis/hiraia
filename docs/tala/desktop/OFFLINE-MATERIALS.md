@@ -493,3 +493,53 @@ The Android mini-workspace is already preserved at ced5a037e. Its existing-key
 build is still with the release owner, held by the coordinator's separate
 projection-output provenance correction; no new Luis permission is required
 for that candidate build. Publication remains unapproved.
+
+### Offline-5 result and settled fullscreen lifecycle — 30 November 2026
+
+Run [46291536099](https://github.com/helloluis/hiraia/actions/runs/46291536099)
+at fe7963fd8 passed all 22 Windows offline checks. Both Macs passed seven,
+including cold Science plans/guides, then failed export after Science slides.
+The dialog was closed while its DIV remained fullscreen. All preceding assets
+returned 200. Math's persisted-state reconciliation passed on all three platforms.
+The complete set stayed withheld. Diagnostics manifest
+`85533bdf6d3450970019ff1ff5248559153412ed8c1b41b84f20a1317b4c331f`
+and all three reports were independently read back and hash-checked.
+
+The earlier late-entry control did not model a pending native exit. Two new
+actual-component reproductions exposed the missing cases separately: ordinary
+Escape closed the modal before exit completed; after fixing that, rapid Escape
+still closed it before pending entry completed. The applied shared deltas are
+exactly the two release-owner-authorized files:
+
+- `offline-presenter-settled-exit-proposal.patch`, SHA-256 `d0c82fe7139d9184acc610943880133bc2bbc4450e20e13e23645c9d59ee25d3`, authorization `e5f86161b7874dc29520cf3a64b914d5`;
+- `offline-presenter-pending-entry-proposal.patch`, SHA-256 `bc79befa14b5f86a065b9f871a8611f11c4e4a61109be3c6c272d3cacb769bcc`, authorization `56d4b776acf84ff5ab5d83c0621354db`.
+
+The presenter retains its visible stage and modal until entry and exit settle.
+Repeated exit input is serialized; rejection preserves usable controls for an
+explicit retry. A generation prevents an older continuation closing a newer
+presentation. There is no forced click, fixed sleep, additional IPC, security
+change or fullscreen-setting change. If a fullscreen promise never settles,
+the presentation remains visible; that is a failure to diagnose, not a pass.
+Native traces now retain request/settle times, unresolved requests, DOM modality
+and actual native entry/exit events. Ordinary native exit waits for actual Mac
+entry; two rapid exits/reopens deliberately do not. Each exit must restore real,
+unforced navigation between reader tabs before a file export is attempted.
+
+On the applied source: nine component controls, 210 web tests, 52 desktop tests,
+web type check, Next build and standalone desktop-reader build pass. Cold browser
+walks pass 27/27 real-cohort and 28/28 synthetic cases; the Linux Electron feature
+walk passes 14/14. These do not prove the Mac correction. The initial local test
+commands found no `pnpm` executable in PATH; rerunning the same package scripts
+with the installed npm/local tools passed without installing anything or changing
+locks. The sanitized receipt is `evidence/offline-fullscreen-exit-20261130.json`.
+
+Android validation source e3efe2a83811587a3c2941f274b34c23c4b6cacd was separately
+built by the owner with the existing demo key. APK SHA-256
+`05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11`,
+23,232,971 bytes, and its source-bound build receipt were independently read back.
+All eight packaged reader assets match the owner's measured hashes. No newer
+Presenter is substituted into that APK. A separate disposable module test branch
+will add real pointer/key input and system file-picker verification; its current
+JS-click harness does not meet those criteria. The owner retains all build/sign/
+AVD execution, and the full signed-app runtime result remains open. Publication
+of any offline candidate still needs one specific approval after verification.

@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "baseCommit": "fe7963fd88eabd932093a69ac976f9eaa5e6c353",
+  "kind": "Local source verification; native Windows/Mac confirmation pending",
+  "sharedAuthorizations": [
+    "e5f86161b7874dc29520cf3a64b914d5",
+    "56d4b776acf84ff5ab5d83c0621354db"
+  ],
+  "reports": {
+    "realBrowser": {
+      "sha256": "a705bd98e6e96c9702d5ce1b1f9707fb0bdc687cad1e30cd1d520d57ec570e07",
+      "bytes": 67066,
+      "passed": 27,
+      "failed": 0,
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403,
+        "tcpAttempts": 32,
+        "nonLoopbackConnections": 0,
+        "fixtureRequests": 598
+      },
+      "teardown": "completed"
+    },
+    "syntheticBrowser": {
+      "sha256": "571b8e27970b0cc2befd72277dde4761e4933095b555aa39120d94095a710c23",
+      "bytes": 36325,
+      "passed": 28,
+      "failed": 0,
+      "isolation": {
+        "healthNonce": true,
+        "zeroUsersBeforeRegistration": true,
+        "productionHostDeniedStatus": 403,
+        "tcpAttempts": 36,
+        "nonLoopbackConnections": 0,
+        "fixtureRequests": 521
+      },
+      "teardown": "completed"
+    },
+    "linuxElectron": {
+      "sha256": "3fe752e0ea22de843f471da68c81ebbf765deb579d7258266c4f9d3057b5f428",
+      "bytes": 2620,
+      "passed": 14,
+      "failed": 0,
+      "isolation": {
+        "fixtureRequests": 338,
+        "allPeersLoopback": true,
+        "healthBuildNonceVerified": true,
+        "tcpAttempts": 18,
+        "nonLoopbackConnections": 0
+      },
+      "teardown": "completed"
+    },
+    "controls": {
+      "sha256": "549c6848c54ef4fb3f7eb221643f0b4ff285ba4a00b0fc2c06f51a3c17d5d692",
+      "bytes": 2267,
+      "passed": 9,
+      "failed": 0,
+      "isolation": null,
+      "teardown": null
+    }
+  },
+  "source": {
+    "packages/tala-web/src/features/slides/Presenter.tsx": {
+      "sha256": "592c05fd493b967c35f39975be8fbcf5a4ad91ca0553cb48f3fac91ab8a35444",
+      "bytes": 13602
+    },
+    "packages/tala-desktop/test/offline-interactions.cjs": {
+      "sha256": "0f8b31c2f013643bc9319476a83a1313aad6d0306266dd9e478bd0096bf19767",
+      "bytes": 12165
+    },
+    "packages/tala-desktop/test/fullscreen-trace.cjs": {
+      "sha256": "34ccdd4640d044127bb95be718c708782a766167b4f8a90f00f2c0510dcc066f",
+      "bytes": 4573
+    },
+    "packages/tala-desktop/test/offline-reader-check.cjs": {
+      "sha256": "ebb38d86fd90f6a36b9b65749dcd1cd28f0a9ec7d819678ea54eec378e3ea9a5",
+      "bytes": 4655
+    },
+    "packages/tala-desktop/test/offline-native.cjs": {
+      "sha256": "3cc5f4f55e82fb60f57bd2b3db18468ccd6dece5d8d946c683db653f7c968d07",
+      "bytes": 26364
+    },
+    "docs/tala/desktop/offline-presenter-settled-exit-proposal.patch": {
+      "sha256": "d0c82fe7139d9184acc610943880133bc2bbc4450e20e13e23645c9d59ee25d3",
+      "bytes": 4523
+    },
+    "docs/tala/desktop/offline-presenter-pending-entry-proposal.patch": {
+      "sha256": "bc79befa14b5f86a065b9f871a8611f11c4e4a61109be3c6c272d3cacb769bcc",
+      "bytes": 3452
+    }
+  },
+  "checks": {
+    "desktopNode": 52,
+    "web": 210,
+    "typeCheck": "passed",
+    "nextBuild": "passed",
+    "standaloneDesktopReader": "passed"
+  },
+  "limits": [
+    "Fullscreen delay/rejection controls simulate lifecycle timing in Chromium. They are not macOS evidence.",
+    "Private published cohort remains private; synthetic fixture alone is used in hosted CI.",
+    "Android e3efe2a8 validation APK is unchanged; module real-input harness is a separate test-only branch.",
+    "Entry/exit input is serialized until the fullscreen promise settles; native traces retain latency and flag unsettled requests."
+  ]
+}
