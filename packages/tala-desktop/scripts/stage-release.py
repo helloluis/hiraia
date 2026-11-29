@@ -22,7 +22,10 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 def validate(directory):
-    manifest = json.loads((directory / 'desktop-release.json').read_text())
+    metadata = directory / 'desktop-release.json'
+    if metadata.is_symlink() or not metadata.is_file():
+        raise ValueError('Not a regular release manifest')
+    manifest = json.loads(metadata.read_text())
     commit, release = manifest['sourceCommit'], manifest['release']
     if not re.fullmatch(r'[0-9a-f]{40}', commit) or not re.fullmatch(r'tala-(?:v1-demo\.[0-9]+|desktop-preview-[A-Za-z0-9.-]+)', release):
         raise ValueError('Invalid release identity')
@@ -42,21 +45,41 @@ def validate(directory):
             raise ValueError('Installer digest/size mismatch')
     return manifest
 
+def public_set_modes(directory, manifest):
+    # Only validated publication files become world-readable. Source files and
+    # unrelated destination files/ancestors are never chmodded.
+    for name in ['desktop-release.json'] + [m['file'] for m in manifest['artifacts']]:
+        (directory / name).chmod(0o644)
+    directory.chmod(0o755)
+
 def stage(source, root):
     manifest = validate(source)
     relative = Path(manifest['release']) / manifest['sourceCommit']
     target = root / relative
+    # The caller supplies an existing parent (the approved download directory).
+    # Preserve an existing root's permissions; only a newly created root is 0755.
+    try:
+        root.mkdir(mode=0o755)
+    except FileExistsError:
+        if not root.is_dir():
+            raise ValueError('Publication root is not a directory')
+    else:
+        root.chmod(0o755)  # explicit: do not inherit a restrictive operator umask
+    target.parent.mkdir(mode=0o755, exist_ok=True)
     if target.exists():
         existing = validate(target)
         if existing != manifest:
             raise ValueError('Immutable release already exists with different metadata')
+        public_set_modes(target, existing)  # repair older 0700/0600 staging, bytes unchanged
+        target.parent.chmod(0o755)  # only after the existing set's identity is verified
         return target  # exact, verified retry
-    target.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix='.stage-', dir=target.parent))
     try:
         for name in ['desktop-release.json'] + [m['file'] for m in manifest['artifacts']]:
             shutil.copyfile(source / name, temporary / name)
         validate(temporary)
+        public_set_modes(temporary, manifest)  # readable before the immutable rename
+        target.parent.chmod(0o755)  # this tool owns the validated per-release directory
         os.rename(temporary, target)
     finally:
         if temporary.exists():
@@ -113,6 +136,7 @@ def promote(root, release_dir, base_url, expected_latest, verifier=verify_https)
             json.dump(published, stream, indent=2)
             stream.write('\n')
             stream.flush()
+            os.fchmod(stream.fileno(), 0o644)  # readers can open it as soon as replace succeeds
             os.fsync(stream.fileno())
         os.replace(temporary, latest)
         return published
