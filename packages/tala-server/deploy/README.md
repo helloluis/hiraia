@@ -69,13 +69,16 @@ workflow-trigger review. Copy the resulting JSON to `/var/lib/tala-release/revie
       /opt/tala/release-checkout/packages/tala-server/deploy/deploy.sh <tag>
 
 The steps run in this order:
-1. The gate checks the checkout.
-2. The host set of the commit is written from Git's objects into a NEW `/opt/tala/releases/<tag>` and byte-verified.
+1. The gate checks the checkout (preflight).
+2. A fresh gate check of the checkout (`fresh-before-projection.json`), then the host set of the commit is written
+   from Git's objects into a NEW `/opt/tala/releases/<tag>` and byte-verified.
 3. The frozen install and the build run there.
-4. The projection is checked again, and the build and lock-integrity records are written.
+4. A fresh gate check of the checkout (`fresh-before-switch.json`) runs before anything is recorded. Then the
+   projection is checked again, and the build and lock-integrity records are written. A moved tag or a changed
+   checkout stops the run here: nothing is switched or restarted, and `current` and `build.env` stay as they were.
 5. The symlink is switched and the service restarted.
 6. Health must answer JSON `ok: true` with exactly `<SERVER_VERSION>+<tag>` within 30 tries.
-7. `receipt.json` binds the three records.
+7. `receipt.json` binds the three records and both fresh checks.
 
 An existing or live release folder is never rebuilt in place. If health or the receipt fails, the release that was
 live at preflight is put back, but only when it is unchanged since preflight (`recovery.json`). Otherwise it is left
@@ -103,8 +106,9 @@ packages/tala-server/deploy/checkin/tala_checkin.py build-apk --variant demo|wit
 - It runs the gate, then the package's own route unchanged: `packages/tala-mobile/scripts/build-demo.sh`, or
   `build-variant.sh` with `TALA_QVAC=1` or `0`. Those scripts sign with the existing external demo key through
   `sign-demo.sh`; the wrapper never reads a key.
-- It then writes `build-receipt.json` for the APK and its manifest in `/tmp/tala-apk`. Earlier outputs there must be
-  moved away first.
+- It then writes `build-receipt.json` for the APK and its manifest in `/tmp/tala-apk`, the scripts' fixed folder.
+  Any other `--out` is refused before a script runs or a key is touched, and earlier outputs in `/tmp/tala-apk` must
+  be moved away first.
 - The checkout must still be clean afterwards.
 - **Coverage gap:** the mobile dependency install (`pnpm install --filter '@hiraia/tala-mobile...'`) cannot leave a
   full checkout clean with today's lock, which has no importer for `packages/tala-mobile`. Frozen, it stops; unfrozen,
@@ -122,8 +126,11 @@ The publication:
 - checks the tooling checkout (gate), the APK's source commit against its remote ref (historic artifact), the build
   variant, both files against the build receipt, and the manifest against the APK;
 - compares and swaps the live pair against `--expected-live-sha256`;
-- keeps both the new pair and the live pair in `/var/lib/tala-release/apk/<sha256>.<sha256>/`;
-- re-checks the source ref, the tooling and the live pair right before the swap;
+- keeps both the new pair and the live pair in `/var/lib/tala-release/apk/<sha256>.<sha256>/`. Each copy is checked
+  against the receipt's hashes before it is put in place; an attempt that differs is kept, with its reason, and
+  refused;
+- re-checks the source ref, the tooling and the live pair right before the swap, then, immediately before the live
+  writes, both retained files against the build receipt's hashes;
 - inside one guarded step: replaces both files (APK first), reads each back with `curl` over full TLS at its stable
   address (`/download/tala.apk`) and with a `?sha256=` cache-bust, and writes the receipt with that proof. Any
   failure, the second write included, puts back exactly the pair that was live before.

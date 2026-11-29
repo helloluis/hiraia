@@ -52,8 +52,10 @@ packages/tala-web/.next/cache` and `chmod -R o+rX` on the release.
 - the lock-integrity record covers `pnpm-lock.yaml`, `node_modules/.pnpm/lock.yaml` and `node_modules/.modules.yaml`;
 - the web-build record covers every file of `.next` except `cache/` and `trace*`.
 
-A deploy binds `source-manifest.json`, `build-manifest.json` and `lock-record.json` into its receipt. A rollback
-requires all three to match again.
+In a deploy, a fresh gate check of the full checkout runs immediately before the export
+(`fresh-before-projection.json`) and again before anything is recorded for the switch (`fresh-before-switch.json`).
+Either failing stops the run with nothing switched or restarted. The receipt binds `source-manifest.json`,
+`build-manifest.json`, `lock-record.json` and both fresh checks; a rollback requires them all to match again.
 
 Run it: `packages/tala-server/deploy/checkin/projection-check.sh <commit> <new folder outside the clone>`. Its fixture
 test is in `test_tala_checkin.py`, under `ProjectionContract`.

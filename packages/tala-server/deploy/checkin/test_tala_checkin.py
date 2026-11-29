@@ -7,7 +7,9 @@ No network, no root, no real build, nothing outside a temporary folder.
     python3 -I -B packages/tala-server/deploy/checkin/test_tala_checkin.py
 """
 import argparse
+import contextlib
 import hashlib
+import io
 import http.server
 import importlib.util
 import json
@@ -27,6 +29,7 @@ KIT = ['deploy/checkin_gate.py', 'deploy/checkin-policy.json', 'deploy/test_chec
        'packages/tala-server/deploy/deploy.sh', HOOK, 'packages/tala-server/deploy/checkin/projection-check.sh']
 CANONICAL = 'https://github.com/helloluis/hiraia'
 RECORDS = ['build-manifest.json', 'lock-record.json', 'source-manifest.json']
+FRESH = ['fresh-before-projection.json', 'fresh-before-switch.json']
 
 FAKES = {
     'pnpm': r'''echo "pnpm $*" >> "$FAKE_LOG"
@@ -38,7 +41,8 @@ case "${1:-}" in
          echo "page $id" > .next/server/page.js; echo runtime > .next/cache/fetch
          [ -z "${FAKE_DIRTY_BUILD:-}" ] || echo touched >> package.json
          [ -z "${FAKE_STRAY:-}" ] || echo stray > stray.txt
-         [ -z "${FAKE_TAMPER:-}" ] || echo tampered >> "$FAKE_TAMPER" ;;
+         [ -z "${FAKE_TAMPER:-}" ] || echo tampered >> "$FAKE_TAMPER"
+         [ -z "${FAKE_DURING_BUILD:-}" ] || bash -c "$FAKE_DURING_BUILD" >&2 ;;
 esac''',
     'node': 'echo "${FAKE_NODE_VERSION:-v22.23.4}"',
     'systemctl': 'echo "systemctl $*" >> "$FAKE_LOG"',
@@ -55,13 +59,23 @@ case " ${FAKE_NOT_JSON:-} " in *" $live "*) echo '<html>502 Bad Gateway</html>' 
 printf '{"ok":true,"version":"0.1.0+%s","environment":"production"}\n' "$build" > "$out"''',
 }
 
+# The real interpreter, then (once the adapter's preflight has passed) an outside change: the window between preflight
+# and projection, with the real gate and a real bare remote (nothing about verification is replaced).
+PYTHON_AFTER_PREFLIGHT = r'''#!/bin/bash
+/usr/bin/python3 "$@"; rc=$?
+for arg in "$@"; do
+  if [ "$arg" = preflight ] && [ "$rc" = 0 ] && [ -n "${FAKE_AFTER_PREFLIGHT:-}" ]; then bash -c "$FAKE_AFTER_PREFLIGHT" >&2; fi
+done
+exit $rc
+'''
+
 MOBILE_BUILD = r'''#!/usr/bin/env bash
 # Fixture stand-in for the package's build script: writes an APK and its manifest the way the real one does.
 set -euo pipefail
 variant="$1"; echo "$(basename "$0") TALA_QVAC=${TALA_QVAC:-unset}" >> "$FAKE_LOG"
 [ -z "${FAKE_MOBILE_FAIL:-}" ] || exit 3
 [ -z "${FAKE_DIRTY_MOBILE:-}" ] || echo stray > "$(dirname "$0")/../stray.txt"
-apk="$FAKE_APK_OUT/$variant.apk"; mkdir -p "$FAKE_APK_OUT"
+mkdir -p "$FAKE_APK_OUT"; touch "$FAKE_APK_OUT/.script-ran"; apk="$FAKE_APK_OUT/$variant.apk"
 head -c 4096 /dev/urandom > "$apk"; printf '%s' "${FAKE_APK_VERSION:-1.0.0-demo.2}" >> "$apk"
 sha="$(sha256sum "$apk" | cut -d' ' -f1)"; [ -z "${FAKE_BAD_MANIFEST:-}" ] || sha=0000
 printf '{"file":"/download/%s.apk","version":"%s","versionCode":2,"buildDate":"2026-11-29T00:00:00Z","sha256":"%s","bytes":%s,"minAndroid":"7.0 (API 24)","applicationId":"com.hiraia.tala.next"}\n' \
@@ -237,7 +251,9 @@ class WebDeploy(unittest.TestCase):
         self.assertTrue(os.access(rel / 'packages/tala-server/deploy/deploy.sh', os.X_OK))
         receipt = self.s.record('tala-v1-demo.2', 'receipt.json')
         self.assertEqual((receipt['commit'], receipt['remote']['ref']), (self.s.demo2, 'refs/tags/tala-v1-demo.2'))
-        self.assertEqual(sorted(x['name'] for x in receipt['artifacts']), RECORDS)
+        self.assertEqual(sorted(x['name'] for x in receipt['artifacts']), sorted(RECORDS + FRESH))
+        for name in FRESH:
+            self.assertEqual(self.s.record('tala-v1-demo.2', name)['remote']['commit'], self.s.demo2)
         self.assertIn('version 0.1.0+tala-v1-demo.2', receipt['verification'])
         source = self.s.record('tala-v1-demo.2', 'source-manifest.json')
         self.assertEqual(source['tree'], self.s.git_tree_of_host_set(self.s.demo2), 'tree id as Git computes it')
@@ -358,6 +374,61 @@ class WebDeploy(unittest.TestCase):
                 self.assertTrue(recovery['healthy'])
                 self.assertEqual(Path(recovery['restored']['path']).name, 'tala-v1-demo.1')
                 self.assertEqual(self.s.records('tala-v1-demo.2', 'receipt.json'), [], 'no receipt when abandoned')
+
+    def assert_old_runtime_stays_live(self, r, *, says, projected):
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(says, r.stderr)
+        self.assertNotIn('systemctl restart tala', self.s.calls(), 'no restart')
+        self.assertFalse([c for c in self.s.calls() if c.startswith('curl')], 'never switched, so never health-checked')
+        self.assertEqual(self.s.live(), 'tala-v1-demo.1', 'no symlink switch: the old runtime stays live')
+        self.assertEqual((self.s.root / 'build.env').read_text(), 'TALA_BUILD_ID=tala-v1-demo.1\n')
+        self.assertEqual((self.s.root / 'releases/tala-v1-demo.2').exists(), projected)
+        self.assertEqual(self.s.records('tala-v1-demo.2', 'receipt.json'), [])
+
+    def move_remote_tag(self):
+        return f"git -C {self.s.upstream} push -q --force {CANONICAL} {self.s.demo1}:refs/tags/tala-v1-demo.2"
+
+    def dirty_checkout(self):
+        return f"echo 'edited on the host' >> {self.s.checkout}/README.txt"
+
+    def test_remote_tag_moved_during_the_build_never_switches(self):
+        self.first_release()
+        r, _ = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1, FAKE_DURING_BUILD=self.move_remote_tag())
+        self.assert_old_runtime_stays_live(r, says='mismatch', projected=True)
+        self.assertIn('pnpm build', self.s.calls())
+        self.assertEqual(self.s.records('tala-v1-demo.2', FRESH[1]), [], 'the failed fresh check recorded nothing')
+        self.assertEqual(self.s.records('tala-v1-demo.2', 'build-manifest.json'), [])
+
+    def test_checkout_dirtied_during_the_build_never_switches(self):
+        self.first_release()
+        r, _ = self.s.deploy_tag('tala-v1-demo.2', self.s.demo1, FAKE_DURING_BUILD=self.dirty_checkout())
+        self.assert_old_runtime_stays_live(r, says='Dirty', projected=True)
+        self.assertEqual(self.s.records('tala-v1-demo.2', 'build-manifest.json'), [])
+
+    def deploy_with_change_after_preflight(self, change):
+        shim = self.s.t / 'shim'
+        shim.mkdir(exist_ok=True)
+        (shim / 'python3').write_text(PYTHON_AFTER_PREFLIGHT)
+        (shim / 'python3').chmod(0o755)
+        review = self.s.review('tala-v1-demo.2', self.s.demo1)
+        env = self.s.env('tala-v1-demo.2', review, FAKE_AFTER_PREFLIGHT=change)
+        env['PATH'] = f"{shim}:{env['PATH']}"
+        return self.s.deploy('tala-v1-demo.2', env=env)
+
+    def test_remote_tag_moved_before_the_projection_stages_nothing(self):
+        self.first_release()
+        r = self.deploy_with_change_after_preflight(self.move_remote_tag())
+        self.assert_old_runtime_stays_live(r, says='mismatch', projected=False)
+        self.assertEqual(self.s.calls(), [], 'no install, build or restart')
+        self.assertEqual(len(self.s.records('tala-v1-demo.2', 'preflight.json')), 1, 'preflight had passed')
+        self.assertEqual(self.s.records('tala-v1-demo.2', FRESH[0]), [])
+
+    def test_checkout_dirtied_before_the_projection_stages_nothing(self):
+        self.first_release()
+        r = self.deploy_with_change_after_preflight(self.dirty_checkout())
+        self.assert_old_runtime_stays_live(r, says='Dirty', projected=False)
+        self.assertEqual(self.s.calls(), [], 'no install, build or restart')
+        self.assertEqual(len(self.s.records('tala-v1-demo.2', 'preflight.json')), 1, 'preflight had passed')
 
     def test_a_failed_first_deploy_has_nothing_to_put_back(self):
         r, _ = self.s.deploy_tag('tala-v1-demo.1', self.s.base, FAKE_UNHEALTHY='tala-v1-demo.1')
@@ -488,15 +559,34 @@ class Android(unittest.TestCase):
         self.env = self.s.env('tala-v1-demo.2', self.review, CURL_CA_BUNDLE=self.https.cert)
         self.builds = 0
 
-    def build(self, variant='demo', version='1.0.0-demo.2', ref='tala-v1-demo.2', **extra):
-        """build-apk around the (fixture) package build script; returns the two files and the build receipt."""
+    def adapter(self):
+        """The adapter loaded from the fixture checkout, for in-process runs."""
+        spec = importlib.util.spec_from_file_location('tala_checkin_fixture', self.s.checkout / HOOK)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod, mod.load_gate(self.s.checkout)
+
+    def build(self, variant='demo', version='1.0.0-demo.2', ref='tala-v1-demo.2', out=None, fixed=None, **extra):
+        """build-apk around the (fixture) package build script, in process. FIXTURE-ONLY SUBSTITUTION, explicit:
+        APK_OUT (the scripts' fixed /tmp/tala-apk) is patched to a temporary folder, so no test touches the real one."""
         self.builds += 1
-        out = self.s.t / f'apk-{self.builds}'
-        env = dict(self.env, FAKE_APK_OUT=str(out), FAKE_APK_VERSION=version, **{k: str(v) for k, v in extra.items()})
+        fixed = fixed or self.s.t / f'apk-{self.builds}'
+        env = dict(self.env, FAKE_APK_OUT=str(fixed), FAKE_APK_VERSION=version, **{k: str(v) for k, v in extra.items()})
         env['HIRAIA_RELEASE_REF'] = self.s.env(ref)['HIRAIA_RELEASE_REF']
-        r = self.s.hook('build-apk', '--variant', variant, '--out', str(out), '--evidence', str(self.s.evidence), env=env)
+        mod, gate = self.adapter()
+        a = argparse.Namespace(variant=variant, out=str(out or fixed), evidence=str(self.s.evidence),
+                               root=self.s.checkout, run_dir=None)
+        error = None
+        with patch.dict(os.environ, env, clear=True), patch.object(mod, 'APK_OUT', fixed), \
+                contextlib.redirect_stdout(io.StringIO()):
+            try:
+                mod.build_apk(gate, self.s.checkout, a)
+            except Exception as caught:  # Refused, or the gate's own refusal
+                error = caught
         name = {'demo': 'tala', 'with-qvac': 'tala-with-qvac', 'standard-check': 'tala-standard-check'}[variant]
-        return r, out / f'{name}.apk', out / f'{name}-apk.json', Path(r.stdout.strip() or '/nonexistent')
+        result = argparse.Namespace(returncode=1 if error else 0, stderr=str(error or ''))
+        built = a.run_dir / 'build-receipt.json' if a.run_dir else Path('/nonexistent')
+        return result, fixed / f'{name}.apk', fixed / f'{name}-apk.json', built
 
     def places(self, expected):
         return ('--dest', str(self.dest), '--retained', str(self.s.t / 'evidence/apk'), '--evidence',
@@ -533,24 +623,33 @@ class Android(unittest.TestCase):
         self.assertEqual(self.build('standard-check')[0].returncode, 0)
         self.assertIn('build-variant.sh TALA_QVAC=0', self.s.calls())
 
+    def test_build_apk_refuses_another_output_folder_before_the_script_runs(self):
+        r = self.s.hook('build-apk', '--variant', 'demo', '--out', str(self.s.t / 'custom'), '--evidence',
+                        str(self.s.evidence), env=dict(self.env, FAKE_APK_OUT=str(self.s.t / 'custom')))
+        self.assertIn('only /tmp/tala-apk is accepted', r.stderr, 'the real constant, before /tmp/tala-apk is touched')
+        fixed = self.s.t / 'fixed'  # stands in for /tmp/tala-apk holding a retained pair
+        fixed.mkdir()
+        (fixed / 'tala.apk').write_bytes(b'retained apk')
+        (fixed / 'tala-apk.json').write_bytes(b'{"retained": true}')
+        r = self.build(out=self.s.t / 'custom', fixed=fixed)[0]
+        self.assertIn('only', r.stderr)
+        self.assertFalse((fixed / '.script-ran').exists(), 'the build script was not invoked')
+        self.assertFalse([c for c in self.s.calls() if c.startswith('build-')], 'no build script, no signing key')
+        self.assertEqual([(fixed / n).read_bytes() for n in ('tala.apk', 'tala-apk.json')],
+                         [b'retained apk', b'{"retained": true}'], 'the retained pair is unchanged')
+        r = self.build(fixed=fixed)[0]
+        self.assertIn('still holds an earlier', r.stderr, 'the fixed folder itself is checked for stale outputs')
+        self.assertFalse((fixed / '.script-ran').exists())
+
     def test_build_apk_refusals(self):
-        out = self.s.t / 'apk-stale'
-        out.mkdir()
-        (out / 'tala.apk').write_bytes(b'old')
-        env = dict(self.env, FAKE_APK_OUT=str(out))
-        r = self.s.hook('build-apk', '--variant', 'demo', '--out', str(out), '--evidence', str(self.s.evidence), env=env)
-        self.assertIn('still holds an earlier', r.stderr)
-        self.assertEqual(self.s.calls(), [], 'the build script never ran')
         for extra, says in (({'FAKE_MOBILE_FAIL': 1}, 'exited with 3'), ({'FAKE_BAD_MANIFEST': 1}, 'does not describe'),
                             ({'FAKE_DIRTY_MOBILE': 1}, 'Dirty')):
             r = self.build(**extra)[0]
             self.assertEqual(r.returncode, 1)
             self.assertIn(says, r.stderr)
             (self.s.checkout / 'packages/tala-mobile/stray.txt').unlink(missing_ok=True)
-        env = dict(self.env, FAKE_APK_OUT=str(self.s.t / 'apk-none'))
-        del env['HIRAIA_CHECKIN_REVIEW']
-        r = self.s.hook('build-apk', '--variant', 'demo', '--out', str(self.s.t / 'apk-none'), '--evidence',
-                        str(self.s.evidence), env=env)
+        self.env.pop('HIRAIA_CHECKIN_REVIEW')
+        r, *_ = self.build()
         self.assertIn('HIRAIA_CHECKIN_REVIEW', r.stderr)
 
     def test_publishes_reads_back_both_addresses_and_rolls_back_to_a_retained_pair(self):
@@ -617,15 +716,13 @@ class Android(unittest.TestCase):
         self.assertTrue(json.loads(self.latest('publish', 'recovery.json').read_text())['restored'])
 
     def in_process(self, apk, manifest, built, expected):
-        """The adapter loaded from the fixture checkout, for fault injection inside one publication."""
-        spec = importlib.util.spec_from_file_location('tala_checkin_fixture', self.s.checkout / HOOK)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        """The adapter in process, for fault injection inside one publication."""
+        mod, gate = self.adapter()
         a = argparse.Namespace(apk=str(apk), manifest=str(manifest), build_receipt=str(built), dest=str(self.dest),
                                retained=str(self.s.t / 'evidence/apk'), evidence=str(self.s.evidence),
                                base_url=self.https.base, expected_live_sha256=expected, root=self.s.checkout,
                                run_dir=None)
-        return mod, mod.load_gate(self.s.checkout), a
+        return mod, gate, a
 
     def test_a_failed_second_write_puts_back_the_previous_pair(self):
         _, a_apk, a_manifest, a_built = self.build()
@@ -654,8 +751,8 @@ class Android(unittest.TestCase):
         mod, gate, a = self.in_process(b_apk, b_manifest, b_built, self.sha(a_apk))
         real = mod.retain
 
-        def meanwhile(store, apk, manifest):
-            kept = real(store, apk, manifest)
+        def meanwhile(store, apk, manifest, expected=None):
+            kept = real(store, apk, manifest, expected=expected)
             (self.dest / 'tala.apk').write_bytes(b'written by someone else meanwhile')
             return kept
 
@@ -665,6 +762,53 @@ class Android(unittest.TestCase):
         self.assertIn('changed since preflight', str(caught.exception))
         self.assertEqual((self.dest / 'tala.apk').read_bytes(), b'written by someone else meanwhile', 'not ours')
         self.assertFalse((self.dest / '.promotion-lock').exists(), 'the lock is released')
+
+    def test_retain_refuses_a_file_changed_during_the_copy(self):
+        _, apk, manifest, _ = self.build()
+        mod, _ = self.adapter()
+        store, real_copy = self.s.t / 'evidence/apk', mod.shutil.copyfile
+        want = [mod.digest(apk), mod.digest(manifest)]
+
+        def change_then_copy(src, dst, *args, **kwargs):  # the source changes between its digest and the copy
+            if Path(src) == apk:
+                Path(src).write_bytes(b'swapped in after the digest was taken')
+            return real_copy(src, dst, *args, **kwargs)
+
+        with patch.object(mod.shutil, 'copyfile', change_then_copy):
+            with self.assertRaises(mod.Refused) as caught:
+                mod.retain(store, apk, manifest, expected=want)
+        self.assertIn('changed while it was copied', str(caught.exception))
+        name = f"{want[0]['sha256']}.{want[1]['sha256']}"
+        self.assertFalse((store / name).exists(), 'nothing retained under the receipt name')
+        attempts = list(store.glob(f'.{name}.refused-*'))
+        self.assertEqual(len(attempts), 1, 'the incomplete attempt is kept as evidence')
+        self.assertIn('changed between its digest and the copy', (attempts[0] / 'REFUSED.json').read_text())
+
+    def test_publish_refuses_a_retained_file_changed_after_retention(self):
+        _, a_apk, a_manifest, a_built = self.build()
+        self.assertEqual(self.publish(a_apk, a_manifest, a_built).returncode, 0)
+        _, b_apk, b_manifest, b_built = self.build(version='1.0.0-demo.3')
+        mod, gate, a = self.in_process(b_apk, b_manifest, b_built, self.sha(a_apk))
+        real_retain, real_put, writes = mod.retain, mod.put, []
+
+        def retain_then_change(store, apk, manifest, expected=None):
+            kept = real_retain(store, apk, manifest, expected=expected)
+            if Path(apk) == b_apk:  # the new pair's retained APK is changed after a successful retention
+                (kept / 'tala.apk').chmod(0o644)
+                (kept / 'tala.apk').write_bytes(b'changed after retention')
+            return kept
+
+        def counted(src, dst):
+            writes.append(dst.name)
+            real_put(src, dst)
+
+        with patch.dict(os.environ, self.env, clear=True), patch.object(mod, 'retain', retain_then_change), \
+                patch.object(mod, 'put', counted):
+            with self.assertRaises(mod.Refused) as caught:
+                mod.publish_apk(gate, self.s.checkout, a)
+        self.assertIn('not the recorded file any more', str(caught.exception))
+        self.assertEqual(writes, [], 'refused before any live write')
+        self.assertEqual(self.live(), [a_apk.read_bytes(), a_manifest.read_bytes()], 'the live pair is unchanged')
 
 
 if __name__ == '__main__':

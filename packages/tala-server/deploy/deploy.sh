@@ -66,8 +66,8 @@ fi
 TAG="$1"; REL="$ROOT/releases/$TAG"; RUN="$EVIDENCE/$TAG/$STAMP"
 # 1. The gate, before anything is staged: this checkout is full, clean, reviewed and exactly the remote tag.
 COMMIT="$("${GATE[@]}" preflight --tag "$TAG" --release "$REL" --run "$RUN" --previous "$PREV")"
-# 2. Stage beside the running release: the supported host set of that commit, written from Git's objects into a new
-#    directory and byte-verified against the commit (the full checkout cannot install frozen: packages/tala-mobile).
+# 2. Stage beside the running release: a fresh gate check of the checkout, then the supported host set of that commit,
+#    written from Git's objects into a new directory and byte-verified (the full checkout cannot install frozen).
 "${GATE[@]}" project --run "$RUN" --release "$REL"
 cd "$REL"
 echo "==> $TAG at $COMMIT (projection of the supported host set)"
@@ -75,7 +75,8 @@ CI=true pnpm install --frozen-lockfile --filter "@hiraia/tala-web..."
 ( cd packages/tala-web && NODE_ENV=production pnpm build )
 mkdir -p packages/tala-web/.next/cache && chown -R tala:tala packages/tala-web/.next/cache
 chmod -R o+rX "$REL" 2>/dev/null || true
-# 3. Before the switch: the projection is still exactly the commit; record the web build and the lock integrity.
+# 3. Before the switch: a fresh gate check of the checkout, the projection still exactly the commit, then the records
+#    of the web build and the lock integrity. Any failure stops here: nothing is switched or restarted.
 "${GATE[@]}" verify-release --run "$RUN"
 # 4. Switch, restart, check, receipt.
 switch_to "$REL" "$TAG"

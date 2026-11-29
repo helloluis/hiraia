@@ -40,6 +40,7 @@ VERSION_FILE = 'packages/tala-server/src/modules/core/version.ts'
 LOCK_FILES = ('pnpm-lock.yaml', 'node_modules/.pnpm/lock.yaml', 'node_modules/.modules.yaml')
 INSTALL = 'CI=true pnpm install --frozen-lockfile --filter "@hiraia/tala-web..."'
 RECORDS = ('source-manifest.json', 'build-manifest.json', 'lock-record.json')
+FRESH = ('fresh-before-projection.json', 'fresh-before-switch.json')  # fresh gate proofs of the full checkout
 TAG = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,39}')  # also what the server accepts as TALA_BUILD_ID (1-40 chars)
 # Published names (nginx serves exactly these) -> (manifest name, build variant)
 APK_PAIRS = {'tala.apk': ('tala-apk.json', 'demo'), 'tala-with-qvac.apk': ('tala-with-qvac-apk.json', 'with-qvac')}
@@ -51,6 +52,8 @@ APK_VARIANTS = {
     'standard-check': ('packages/tala-mobile/scripts/build-variant.sh', {'TALA_QVAC': '0'}, 'tala-standard-check.apk',
                        'tala-standard-check-apk.json'),
 }
+# sign-demo.sh, demo-manifest.cjs and variant-manifest.cjs always write here; the wrapper cannot move them.
+APK_OUT = Path('/tmp/tala-apk')
 CURL = '/usr/bin/curl'
 READBACK_UA = 'tala-checkin-readback/1'
 LOCK_DIR = '.promotion-lock'  # the publication lock convention of stage-release.py: mkdir, fail closed, removed after
@@ -414,6 +417,8 @@ def project(gate, root, a):
     release = Path(a.release).resolve()
     if pre['tala'].get('mode') != 'deploy' or str(release) != pre['tala']['release']:
         raise Refused('Not the release this run verified')
+    # Fresh, immediately before the export: the full checkout is still clean, reviewed and exactly the remote tag.
+    gate.write_json(a.run_dir / FRESH[0], gate.verify(root, pre['commit']))
     record = export_projection(root, pre['commit'], release)
     verify_projection(release, record)
     write_new(a.run_dir / 'source-manifest.json', json_bytes(record))
@@ -422,6 +427,9 @@ def project(gate, root, a):
 def verify_release(gate, root, a):
     a.run_dir, pre = load_run(a.run)
     release = Path(pre['tala']['release'])
+    # Fresh, immediately before anything is recorded and before the switch: the full checkout is still clean,
+    # reviewed and exactly the remote tag. A failure stops deploy.sh with nothing switched or restarted.
+    gate.write_json(a.run_dir / FRESH[1], gate.verify(root, pre['commit']))
     verify_projection(release, json.loads((a.run_dir / 'source-manifest.json').read_text()))
     write_new(a.run_dir / 'build-manifest.json', web_build(release))
     write_new(a.run_dir / 'lock-record.json', lock_record(release))
@@ -440,7 +448,7 @@ def finish(gate, root, a):
     tala, run = pre['tala'], a.run_dir
     check_release(run, tala['release'])
     body = check_health(run / 'health.json', tala['healthLabel'])
-    gate.receipt(root, pre, run / 'receipt.json', [gate.artifact(run / n) for n in RECORDS],
+    gate.receipt(root, pre, run / 'receipt.json', [gate.artifact(run / n) for n in RECORDS + FRESH],
                  operation=f"tala-web-deploy tag={tala['tag']} release={tala['release']}",
                  verification=f"GET /api/v1/health after the restart: ok true, version {body['version']}")
 
@@ -482,9 +490,9 @@ def rollback_check(gate, root, a):
             or remote.get('ref') != f'refs/tags/{tag}' or remote.get('commit') != validated.get('commit')):
         raise Refused('The recovery receipt is not the validated deploy of this retained release')
     bound = {x.get('name'): x for x in validated.get('artifacts') or []}
-    if sorted(bound) != sorted(RECORDS):
-        raise Refused('The recovery receipt does not bind the release records')
-    for name in RECORDS:
+    if sorted(bound) != sorted(RECORDS + FRESH):
+        raise Refused('The recovery receipt does not bind the release records and its fresh source checks')
+    for name in bound:
         if digest(path.parent / name) != {k: bound[name].get(k) for k in ('bytes', 'sha256')}:
             raise Refused(f'{name} beside the recovery receipt is not the one it bound')
     source = json.loads((path.parent / 'source-manifest.json').read_text())
@@ -555,12 +563,15 @@ def put(src, dst):
         tmp.unlink(missing_ok=True)
 
 
-def retain(store, apk, manifest):
-    """Immutable copy of one APK + manifest pair, named by both digests; an identical retry is accepted."""
+def retain(store, apk, manifest, expected=None):
+    """Immutable copy of one APK + manifest pair, named by both digests: `expected` (the receipt's) or, without it,
+    the sources' digests taken first. Every copy is checked against them BEFORE the folder is put in place; an
+    identical retry is accepted. A copy that differs is refused, and the incomplete attempt is kept with its reason."""
     names, _ = apk_names(apk, manifest)
-    kept = Path(store).resolve() / f"{digest(apk)['sha256']}.{digest(manifest)['sha256']}"
+    want = expected or [digest(apk), digest(manifest)]
+    kept = Path(store).resolve() / f"{want[0]['sha256']}.{want[1]['sha256']}"
     if kept.exists():
-        if any(digest(kept / n) != digest(src) for n, src in zip(names, (apk, manifest))):
+        if any(digest(kept / n) != w for n, w in zip(names, want)):
             raise Refused(f'Different bytes at an existing retained identity: {kept}')
         return kept
     kept.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -569,6 +580,15 @@ def retain(store, apk, manifest):
     for name, src in zip(names, (apk, manifest)):
         shutil.copyfile(src, tmp / name)
         os.chmod(tmp / name, 0o444)
+    copied = [digest(tmp / n) for n in names]
+    if copied != want:
+        attempt = kept.with_name(f'.{kept.name}.refused-{stamp()}')
+        (tmp / 'REFUSED.json').write_text(json.dumps({
+            'reason': 'a source changed between its digest and the copy', 'expected': dict(zip(names, want)),
+            'copied': dict(zip(names, copied)), 'at': now()}, indent=1) + '\n')
+        os.rename(tmp, attempt)  # kept as evidence, never deleted
+        raise Refused(f'A file changed while it was copied for retention; nothing was retained (attempt kept in '
+                      f'{attempt})')
     os.rename(tmp, kept)
     return kept
 
@@ -644,10 +664,14 @@ def read_back(dest, names, base_url, token, workdir):
     return artifacts
 
 
-def swap(gate, a, pair, before, names, proof, operation, verification):
+def swap(gate, a, pair, before, names, proof, operation, verification, expected):
     """APK first (the page reads the manifest), then the read-back, then the receipt. ANY failure on the way, the
     second write included, puts back exactly the pair that was live before (or removes the new one)."""
     dest = Path(a.dest).resolve()
+    # Immediately before the live writes: both retained files are still exactly the receipt's recorded files.
+    for name in names:
+        if digest(pair / name) != expected[name]:
+            raise Refused(f'The retained {name} is not the recorded file any more; nothing was replaced')
     try:
         for name in names:
             put(pair / name, dest / name)
@@ -687,8 +711,9 @@ def publish_apk(gate, root, a):
         ref, commit = (built.get('remote') or {}).get('ref'), built.get('commit')
         source = gate.verify_ref(root, REPOSITORY, ref, commit)  # historic artifact: its source is still its ref
         recorded = {x.get('name'): x for x in built.get('artifacts') or []}
+        expected = {n: {k: (recorded.get(n) or {}).get(k) for k in ('bytes', 'sha256')} for n in names}
         for name, src in zip(names, (apk, manifest)):
-            if {k: (recorded.get(name) or {}).get(k) for k in ('bytes', 'sha256')} != digest(src):
+            if expected[name] != digest(src):
                 raise Refused(f'{name} is not the file its build receipt recorded')
         fields, apk_digest = json.loads(manifest.read_text()), digest(apk)
         if (fields.get('file') != f'/download/{names[0]}' or fields.get('sha256') != apk_digest['sha256']
@@ -699,7 +724,7 @@ def publish_apk(gate, root, a):
         proof['tala'] = {'mode': 'android-publish', 'checkout': str(root), 'source': source, 'live': live,
                          'buildReceipt': {'path': str(path), **digest(path)}, 'version': fields.get('version')}
         gate.write_json(a.run_dir / 'preflight.json', proof)
-        pair = retain(a.retained, apk, manifest)
+        pair = retain(a.retained, apk, manifest, expected=[expected[n] for n in names])
         before = retain(a.retained, *(dest / n for n in names)) if live[names[0]] else None
         # Refreshed immediately before the swap, after the retention copies.
         fresh = {'tooling': gate.verify(root), 'source': gate.verify_ref(root, REPOSITORY, ref, commit),
@@ -712,7 +737,7 @@ def publish_apk(gate, root, a):
              f"tala-android-publish {names[0]} version={fields.get('version')} sha256={apk_digest['sha256']}",
              f"build receipt sha256 {proof['tala']['buildReceipt']['sha256']} (source {commit} on {ref}, re-checked "
              f"before the swap); replaced {live[names[0]]['sha256'] if live[names[0]] else 'nothing'}; "
-             "read back over HTTPS at the stable address and with a cache-bust")
+             "read back over HTTPS at the stable address and with a cache-bust", expected)
 
 
 def rollback_apk(gate, root, a):
@@ -730,6 +755,7 @@ def rollback_apk(gate, root, a):
         if len(names) != 2 or (APK_PAIRS.get(names[0]) or ('',))[0] != names[1]:
             raise Refused('The recovery receipt does not name one APK and its manifest')
         pair = Path(a.retained).resolve() / f"{artifacts[0].get('sha256')}.{artifacts[1].get('sha256')}"
+        expected = {x['name']: {k: x.get(k) for k in ('bytes', 'sha256')} for x in artifacts}
 
         def retained_matches():
             return all((pair / x['name']).is_file() and digest(pair / x['name']) == {k: x.get(k) for k in ('bytes', 'sha256')}
@@ -750,14 +776,21 @@ def rollback_apk(gate, root, a):
         proof['tala']['beforeSwap'] = fresh
         swap(gate, a, pair, before, names, proof, f"tala-android-rollback {names[0]} sha256={artifacts[0]['sha256']}",
              f"recovery receipt sha256 {proof['tala']['recoveryReceipt']['sha256']}; retained pair re-checked before "
-             "the swap; read back over HTTPS at the stable address and with a cache-bust")
+             "the swap; read back over HTTPS at the stable address and with a cache-bust", expected)
 
 
 def build_apk(gate, root, a):
     """Guards the existing Android build route, unchanged: gate first, then the package's own script, then a receipt
     of the two files it wrote. The checkout must still be clean afterwards (outputs are ignored or outside it)."""
     script, extra, apk_name, manifest_name = APK_VARIANTS[a.variant]
-    out = Path(a.out).resolve()
+    # Before any script runs or any key is touched: the scripts write only to their fixed folder, so no other folder
+    # is accepted, and that folder must be a real directory of this user (not a link planted in /tmp).
+    if os.path.abspath(a.out) != str(APK_OUT):
+        raise Refused(f'The build scripts always write to {APK_OUT}; --out cannot move them, so only {APK_OUT} is '
+                      'accepted')
+    out = APK_OUT
+    if out.is_symlink() or (out.exists() and (not out.is_dir() or out.stat().st_uid != os.getuid())):
+        raise Refused(f'{out} must be a directory of this user, not a link or another user\'s folder')
     gate.external(root, out)
     outputs = [out / apk_name, out / manifest_name]
     if any(p.exists() or p.is_symlink() for p in outputs):
