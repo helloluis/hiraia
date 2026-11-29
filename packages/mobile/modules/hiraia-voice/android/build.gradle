@@ -1,0 +1,13 @@
+plugins { id 'com.android.library'; id 'expo-module-gradle-plugin' }
+android {
+ namespace 'expo.modules.hiraiavoice'
+ defaultConfig {
+  versionCode 1
+  versionName "0.5.0-rc.4"
+  externalNativeBuild { cmake { cppFlags '-std=c++17' } }
+ }
+ externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
+ sourceSets.main.assets.srcDirs += [System.getenv('HIRAIA_V05_BUNDLED') == '1'
+   ? new File(projectDir, '../../../../../build/expanded-mini-assets').absolutePath
+   : '/data/hiraia/language-experiments/v05-rc4-card-failure-20261112/build/voice-assets']
+}

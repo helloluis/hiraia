@@ -1,0 +1,16 @@
+// Manual code53 candidate only: preserve the native inference runtime shipped in
+// code51. onnxruntime-react-native otherwise resolves latest.integration.
+if (System.getenv('HIRAIA_CARD_VIEWPORT_CANDIDATE') != '1' && System.getenv('HIRAIA_V05_BUNDLED') != '1') {
+    throw new GradleException('This runtime pin is only for the card viewport candidate')
+}
+allprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'com.microsoft.onnxruntime' &&
+                details.requested.name == 'onnxruntime-android') {
+                details.useVersion('1.31.1')
+                details.because('Preserve the byte-verified code51 native runtime')
+            }
+        }
+    }
+}

@@ -1,0 +1,289 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+.next/
+
+# Expo
+.expo/
+android/
+!packages/tala/android/
+packages/tala/android/.gradle/
+ios/
+*.jks
+*.p8
+*.p12
+*.key
+# OTA update-signing keys live in ~/.hiraia/ota-keys — never in the tree (the public
+# certificate, packages/mobile/certs/certificate.pem, is the only one that belongs here).
+private-key*.pem
+public-key*.pem
+*.mobileprovision
+*.orig.*
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# QVAC model files (downloaded at runtime, never committed)
+*.gguf
+# …except the bundled LoRA adapters (the fine-tune that ships IN the APK) —
+# tracked via Git LFS (see .gitattributes).
+!packages/mobile/assets/models/*.gguf
+model-cache/
+
+# Bundled neural TTS voices. `voice.json` IS tracked (tiny, and its hash records which
+# export the app expects); the weights are a build output, staged into the asset tree by
+# scripts/voice/package-voices.py from an ONNX export — same treatment as cards.db.
+packages/mobile/assets/voices/*/model*.onnx
+
+# LoRA training output
+finetuning/lora-output/
+
+# References (raw curriculum materials — large, not for repo)
+references/curriculum/
+references/modules/
+
+# Logs
+*.log
+
+# Turbo
+.turbo/
+
+# Claude Code local state + worktrees (never committed)
+.claude/
+
+# local app database (kept out of git)
+data/
+# …but the mobile and web app's bundled source data (factoid bank) IS committed
+!packages/mobile/src/data/
+!packages/mobile/src/data/**
+!packages/web/src/data/
+!packages/web/src/data/**
+deploy/models/
+deploy/llama.cpp/
+deploy/llama-bin/
+
+# --- session artifacts that must never be committed (added 2026-06-14) ---
+# built APKs (large); build locally, never commit
+*.apk
+# local backups (e.g. adapter-tagalog.gguf.pre-v2a.bak)
+*.bak
+# LoRA training outputs (8.9GB); shipped adapters live in packages/mobile/assets/models
+finetuning/adapters/
+# intent-distill intermediate shards + raw eval generations
+finetuning/distill/work/
+finetuning/distill/work-v2/
+finetuning/distill/eval/items/
+finetuning/distill/eval/items-trained/
+finetuning/distill/eval/items-withfact/
+finetuning/distill/eval/items-v2a/
+finetuning/distill/eval/items-v2b/
+finetuning/distill/eval/items-v2c/
+finetuning/distill/eval/eval-out.json
+finetuning/distill/eval/eval-trained-out.json
+finetuning/distill/eval/eval-withfact-out.json
+finetuning/distill/eval/eval-v2a-out.json
+finetuning/distill/eval/eval-v2b-out.json
+finetuning/distill/eval/eval-v2c-out.json
+finetuning/distill/eval/heldout.json
+finetuning/distill/eval/heldout-v2.json
+finetuning/distill/eval/judge-args.json
+finetuning/distill/eval/safe-args.json
+# runpod scratch state
+finetuning/.grounded-pod
+finetuning/.ttft-pod
+# python bytecode + build caches + scratch
+__pycache__/
+*.pyc
+*.tsbuildinfo
+session-*.zip
+finetuning/rl/pod-logs/
+
+# v3 distill scratch (large training artifacts)
+finetuning/distill/work-v3/
+
+# quiz-bank expansion working files (intermediates; bank is the deliverable)
+rag/pipeline/quiz-batchA/
+rag/pipeline/quiz-batchBCD/
+rag/pipeline/quiz-batchE/
+rag/pipeline/quiz-xlate/
+rag/pipeline/quiz-retranslate/xlate/
+rag/pipeline/quiz-v2/
+rag/pipeline/quiz-*-facts.jsonl
+rag/pipeline/quiz-new-kept.jsonl
+rag/pipeline/quiz-batchE-kept.jsonl
+rag/pipeline/quiz-*-translate-input.jsonl
+rag/pipeline/quiz-batchA-rejected-factids.txt
+rag/pipeline/fw-*.log
+rag/bank/quiz-bank.jsonl.pre-expansion.bak
+rag/pipeline/quiz-lane/
+rag/bank/quiz-bank.jsonl.*.bak
+
+# fact-bank expansion/verification working files (bank + blob + scripts are the deliverables)
+rag/pipeline/fact-candidates/
+rag/pipeline/fact-verdicts/
+rag/pipeline/newfact-verdicts/
+rag/pipeline/*-to-verify.jsonl
+rag/pipeline/fact-candidates-distinct.jsonl
+rag/pipeline/flagged-facts-review.jsonl
+rag/bank/*.pre-correction.bak
+rag/bank/*.pre-newfacts.bak
+rag/bank/*.pre-expansion.bak
+
+# --- image-gen harness outputs (generated; large) ---
+packages/images/qwen-queue/out-final/
+packages/images/qwen-queue/out-openai/
+packages/images/qwen-queue/out-batch-test/
+packages/images/qwen-queue/out-round3/
+packages/images/qwen-queue/out-assetfix/
+packages/images/qwen-queue/out/
+packages/images/qwen-queue/batch-requests.jsonl
+packages/images/qwen-queue/.batch-req.jsonl
+packages/images/qwen-queue/worklist.jsonl
+packages/images/qwen-queue/sample.jsonl
+packages/images/qwen-queue/manifest*.jsonl
+packages/images/qwen-queue/batch-id.txt
+packages/images/qwen-queue/submitted-ids.txt
+packages/images/qwen-queue/batches-to-download.json
+packages/images/qwen-queue/moderation-declined.txt
+
+# --- illustration review harness (packages/images/review/) ---
+# The audit trail (worklists, verdicts, reports, scripts) IS tracked — it's what makes the
+# 2,612-image rework reproducible. Only the bulky regenerable artifacts are ignored: the
+# contact sheets alone are 3.7GB, and the webp/png dirs are staging on the way into
+# factoid-webp/ + assets-png/, which are themselves tracked.
+packages/images/review/sheets/
+packages/images/review/regen-webp/
+packages/images/review/round3-webp/
+packages/images/review/worklist.jsonl
+packages/images/review/manifests/
+packages/images/review/smoke/
+packages/images/review/.tmp-crops/
+packages/images/review/.merge-stage/
+packages/images/review/.r3-stage/
+
+# --- factoid build intermediates (regenerable; large) ---
+rag/pipeline/factoids-gen-*/
+rag/pipeline/factoids-bio/
+rag/pipeline/factoids-bio-b2/
+rag/pipeline/factoids-bio-b3/
+rag/pipeline/factoids-*-src.jsonl
+
+# --- card title/taxonomy generation (regenerable Fireworks output) ---
+# The DERIVED artifacts are tracked (card-taxonomy.json is curated and load-bearing; the
+# titles are folded into rag/pipeline/cardsPool.app.json by assemble-card-titles.py). The raw
+# per-batch shards are not — they are large, reproducible, and only exist to make the run
+# resumable.
+rag/pipeline/taxonomy-probe/
+rag/pipeline/card-titles/
+rag/bank/*.pre-rematch.bak
+
+# DepEd card pipeline — large regenerable intermediates.
+# NOTE: a `#` only starts a comment at the START of a line. These patterns used to carry
+# trailing "# why" notes, which made each one a literal pattern containing spaces and a hash
+# that matched nothing — so 184 MB of embedding caches and 24 MB of assembled pool showed up
+# as untracked, one `git add .` away from the history. Keep every note on its own line.
+# 20 MB of raw module text; comes from the harvest
+rag/pipeline/deped-modules.jsonl
+# 60 MB top-8 shortlists; rebuilt by match-illustrations.py
+rag/pipeline/card-illustrations.json
+rag/pipeline/card-illustrations.v1.json
+rag/pipeline/card-illustrations.chosen.v1.json
+# rebuilt locally, free
+rag/pipeline/illustration-items.json
+# embedding caches (merge-card-banks.py rebuilds them from a running llama-server)
+rag/pipeline/*-vectors.npy
+# assembled from deped-cards-v3/ (tracked) instantly — see also rag/.gitignore, whose
+# `!*.json` would otherwise un-ignore this one
+rag/pipeline/cardsPool.deped*.json
+# (cardsPool.merged.json IS tracked — it is the input to wire-app-pool.py, and
+#  rebuilding it needs a running llama-server plus ~8 min of embedding.)
+# A/B generation samples
+rag/pipeline/ab-*/
+rag/pipeline/ab2-*/
+rag/pipeline/ab3-*/
+# superseded v1 generation
+rag/pipeline/deped-cards/
+# pre-polish backup
+rag/pipeline/deped-cards-v3.prepolish/
+# multi-GB batch outputs
+rag/pipeline/imagegen/*.jsonl
+!rag/pipeline/imagegen/worklist.jsonl
+# 1024px PNGs; webp is what ships
+rag/pipeline/imagegen/raw/
+# incomplete until all 3 batches land
+rag/pipeline/imagegen/webp/
+card-cats/
+# Private Google Analytics service-account credential
+/hiraia-20e4d4d6f5d8.json
+
+# Local Expo module sources must survive a fresh worktree (root android/ is generated).
+!packages/mobile/modules/*/android/
+!packages/mobile/modules/*/android/**
+packages/mobile/modules/*/android/build/
+packages/mobile/modules/*/android/.gradle/
+
+# Training artefacts and model weights — multi-GB, never belong in the repo.
+# Swept in by a `git add -A` during the 0.4.22 release and rejected by GitHub LFS's
+# 2 GB per-object limit. Ignored by directory so the next one does not repeat it.
+batch_*_output.jsonl
+finetuning/cpt/local-v3-run/
+finetuning/distill/ceb-heal/hf-dl/
+finetuning/distill/ceb-heal/pruned/
+finetuning/teacher/*.tgz
+*.safetensors
+
+# TTS corpora and training data — 6.5 GB in finetuning/teacher/omni-bank alone.
+# These are generated artefacts, not source; they blew the 2 GiB pack limit on the 0.4.22 push.
+finetuning/teacher/omni-bank/
+finetuning/cpt/synth-ceb/
+finetuning/distill/ceb-heal/
+finetuning/reference-materials/deped-science/
+finetuning/**/*.jsonl
+
+# Windows/Electron build outputs and native packaging inputs
+packages/desktop/out/
+packages/desktop/renderer/
+packages/desktop/.qvac/
+packages/desktop/resources/
+packages/desktop/test-results/
+packages/desktop/playwright-report/
+packages/desktop/.art-shards/
+packages/desktop/qvac/
+packages/mobile/src/generated/imageMap.web.ts
+
+# Public Quechua school-material research: retain catalogues and tooling, not source PDFs/text.
+finetuning/reference-materials/peru-quechua/
+finetuning/reference-materials/peru-curriculum/
+
+# Preserve manual image originals separately from shipping derivatives; archive in private R2.
+packages/images/manual-originals/
+
+# Machine-local offload markers retain recovery pointers; recovery plans live in private R2.
+*.hiraia-archive-offloaded.json
+
+# Reproducible embedding refresh downloads; never commit model/cache bytes.
+.pilot-embedding-cache/
+
+# /support crypto checkout, generated by packages/web/scripts/build-donate-widget.mjs during `pnpm build`
+packages/web/public/donate-widget/
+# Isolated v0.5 RC local build paths; source/evidence are archived separately.
+node_modules.previous-link
+packages/mobile/android.data-link
+packages/mobile/modules/*/android/build
+packages/mobile/modules/*/android/.cxx

@@ -1,0 +1,890 @@
+@font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/fraunces-semibold.woff2') format('woff2'); }
+/* Self-hosted fonts (bundled in /public/fonts so they work offline / in the APK).
+   Regenerate with: node scripts/fetch-fonts.mjs */
+@font-face { font-family: 'Caveat Brush'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/caveat-brush-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Caveat Brush'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/caveat-brush-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Mansalva'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/mansalva-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Mansalva'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/mansalva-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Patrick Hand'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/patrick-hand-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Patrick Hand'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/patrick-hand-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* Mid-century classroom card — design/mockups/midcentury.html / card-ui branch. */
+@font-face { font-family: 'Archivo Black'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/archivo-black-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Archivo Black'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/archivo-black-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Patua One'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/patua-one-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Zilla Slab'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/zilla-slab-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Zilla Slab'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/zilla-slab-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Zilla Slab'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/zilla-slab-500-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Zilla Slab'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/zilla-slab-500-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Zilla Slab'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/zilla-slab-700-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Zilla Slab'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/zilla-slab-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #fdfdf6;
+  --foreground: #0c343d;
+  --font-title: "Mansalva", "Patrick Hand", cursive;   /* brand title */
+  --font-display: "Caveat Brush", "Patrick Hand", cursive; /* bold + headers */
+  --font-sans: "Patrick Hand", ui-rounded, "Comic Sans MS", cursive;  /* body/UI */
+  --font-serif: "Patrick Hand", ui-rounded, "Comic Sans MS", cursive;
+  /* Mid-century card palette (landing + download cards). */
+  --stock: #F4EAD5;
+  --ink: #1C3B2E;
+  --board: #20342C;
+  --gold: #D8A03A;
+  --teal: #2F6360;
+  --fork-a: #2B4C7E;
+  --fork-b: #7A5E22;
+  --graph: #4D4740;
+  --sage: #8C9E6E;
+  --peach: #E7B08B;
+  --olive: #5B6B52;
+  --accent: #7A2E22;
+  --plate: #FFFFFF;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-sans);
+}
+
+/* All bold / strong / header text uses Caveat Brush (single-weight brush face).
+   The brand title keeps Mansalva via the .font-title utility (class beats element). */
+strong, b, h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+
+  /* Lined notebook paper — still used by the in-browser card demo. */
+  .notebook-paper {
+    background-color: #fdfdf6;
+    background-image:
+      linear-gradient(90deg, transparent 0 44px, rgba(244, 143, 160, 0.5) 44px 46px, transparent 46px),
+      repeating-linear-gradient(180deg, transparent 0 31px, rgba(120, 170, 210, 0.4) 31px 32px);
+    background-attachment: local;
+  }
+
+  /* Card-feed demo: the outgoing page lifts up and off the pad (the web stand-in for
+     the mobile corner-peel), and the reward card's star pops in. */
+  @keyframes demo-page-peel {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    75% { opacity: 1; }
+    100% { transform: translateY(-112%) rotate(-7deg); opacity: 0; }
+  }
+  .demo-page-peel {
+    animation: demo-page-peel 360ms cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards;
+    box-shadow: 0 8px 14px rgba(0, 0, 0, 0.25);
+  }
+  @keyframes demo-star-pop {
+    from { transform: scale(0); }
+    to { transform: scale(1); }
+  }
+  .demo-star-pop {
+    animation: demo-star-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+}
+
+/*
+ * Mid-century classroom card — landing only (.mc).
+ * Palette and construction from design/mockups/midcentury.html / the card-ui feed.
+ * Outside this scope the in-browser demo keeps the notebook type.
+ */
+.mc {
+  --stock: #F4EAD5;
+  --ink: #1C3B2E;
+  --board: #20342C;
+  --gold: #D8A03A;
+  --teal: #2F6360;
+  --fork-a: #2B4C7E;
+  --fork-b: #7A5E22;
+  --graph: #4D4740;
+  --sage: #8C9E6E;
+  --peach: #E7B08B;
+  --olive: #5B6B52;
+  --accent: #7A2E22;
+  --plate: #FFFFFF;
+  background: var(--board);
+  color: var(--stock);
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-weight: 500;
+}
+.mc h1, .mc h2, .mc h3, .mc h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+}
+.mc strong, .mc b {
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-weight: 700;
+}
+.mc a { color: inherit; }
+
+.mc-pullquote {
+  position: relative;
+  margin: 1.35rem 0 0;
+  max-width: 36rem;
+  padding: 0.85rem 0 0.85rem 1.2rem;
+  border-left: 4px solid var(--gold);
+  color: var(--stock);
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-weight: 500;
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+.mc-pullquote p { margin: 0; }
+@media (min-width: 640px) {
+  .mc-pullquote { font-size: 1.2rem; line-height: 1.5; }
+}
+
+/* Matches the Pears classroom diagram so the drawing sits on the page, not in a frame.
+   Color is ink, not the board's cream --stock, or the body vanishes on this ground. */
+.mc-pears {
+  background: #fdfdfd;
+  color: var(--ink);
+}
+
+/* Gold-star sticker on the classroom drawing — not the Early Alpha corner ribbon. */
+.mc-soon {
+  position: absolute;
+  top: -0.55rem;
+  right: -0.35rem;
+  z-index: 2;
+  width: 7.4rem;
+  height: 7.4rem;
+  transform: rotate(-14deg);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 0 rgba(122, 46, 34, 0.28));
+}
+.mc-soon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mc-soon span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-family: 'Caveat Brush', 'Patrick Hand', cursive;
+  font-size: 1.18rem;
+  line-height: 0.92;
+  color: var(--accent);
+  text-shadow: 0 1px 0 rgba(253, 253, 253, 0.45);
+}
+@media (min-width: 640px) {
+  .mc-soon {
+    top: -0.4rem;
+    right: -0.2rem;
+    width: 8.6rem;
+    height: 8.6rem;
+  }
+  .mc-soon span { font-size: 1.35rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-soon { transform: rotate(-8deg); }
+}
+
+/* Corner banner — oxblood, the same accent used to mark a taught term.
+   The label is centered on the visible diagonal (midpoint of the clipped strip),
+   not in the unclipped bar, so the tracking doesn't read as left-aligned. */
+.mc-alpha {
+  --alpha-s: 8.5rem;
+  --alpha-i: 7.15rem;
+  position: fixed;
+  top: -20px;
+  right: -20px;
+  z-index: 40;
+  width: var(--alpha-s);
+  height: var(--alpha-s);
+  overflow: hidden;
+  pointer-events: none;
+}
+.mc-alpha span {
+  position: absolute;
+  top: calc(var(--alpha-i) / 2);
+  left: calc(var(--alpha-s) - var(--alpha-i) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--alpha-i) * 1.4142);
+  height: 1.7rem;
+  padding-left: 0.12em;
+  background: var(--accent);
+  color: var(--stock);
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 2px 0 rgba(28, 59, 46, 0.28);
+}
+@media (min-width: 640px) {
+  .mc-alpha {
+    --alpha-s: 10rem;
+    --alpha-i: 8.3rem;
+  }
+  .mc-alpha span {
+    height: 1.85rem;
+    font-size: 0.7rem;
+  }
+}
+
+/* Homepage corner ribbon — gold, a link to /support. Same geometry as .mc-alpha; the
+   container ignores pointer events so the clipped corner never blocks the page, while
+   the strip itself is the clickable anchor. */
+.mc-support {
+  --alpha-s: 10rem;
+  --alpha-i: 8.6rem;
+  position: fixed;
+  top: -20px;
+  right: -20px;
+  z-index: 40;
+  width: var(--alpha-s);
+  height: var(--alpha-s);
+  overflow: hidden;
+  pointer-events: none;
+  text-decoration: none;
+}
+.mc-support span {
+  position: absolute;
+  top: calc(var(--alpha-i) / 2);
+  left: calc(var(--alpha-s) - var(--alpha-i) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--alpha-i) * 1.4142);
+  height: 1.7rem;
+  padding-left: 0.12em;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 2px 0 rgba(28, 59, 46, 0.28);
+  pointer-events: auto;
+  transition: background-color 150ms ease;
+}
+.mc-support:hover span { background: #e7b451; }
+.mc-support:focus-visible { outline: none; }
+.mc-support:focus-visible span { outline: 3px solid var(--stock); outline-offset: 2px; }
+@media (min-width: 640px) {
+  .mc-support {
+    --alpha-s: 12rem;
+    --alpha-i: 10.3rem;
+  }
+  .mc-support span {
+    height: 1.85rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+  }
+}
+
+/* Hero: pixelated dissolve from the photo into the board (~96px, 8px cells). */
+.mc-hero {
+  --hero-fade: 96px;
+  --hero-px: 8;
+  background: var(--board);
+}
+.mc-hero-photo {
+  position: absolute;
+  inset: 0;
+}
+.mc-hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.mc-hero-pixels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #0000 calc(100% - var(--hero-fade)), #000 calc(100% - var(--hero-fade)));
+  mask-image: linear-gradient(to bottom, #0000 calc(100% - var(--hero-fade)), #000 calc(100% - var(--hero-fade)));
+}
+.mc-hero-pixels img {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(100% / var(--hero-px));
+  height: calc(100% / var(--hero-px));
+  object-fit: cover;
+  object-position: center;
+  image-rendering: pixelated;
+  transform: scale(var(--hero-px));
+  transform-origin: bottom left;
+}
+.mc-hero-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  height: var(--hero-fade);
+  pointer-events: none;
+  background-color: var(--board);
+  -webkit-mask-image: url('/hero-fade-mask.png');
+  mask-image: url('/hero-fade-mask.png');
+  -webkit-mask-size: 256px var(--hero-fade);
+  mask-size: 256px var(--hero-fade);
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-position: bottom left;
+  mask-position: bottom left;
+}
+@media (min-width: 640px) {
+  .mc-hero-photo img,
+  .mc-hero-pixels img {
+    object-position: center 40%;
+  }
+}
+
+.mc-label {
+  font-family: 'Archivo Black', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.mc-card {
+  position: relative;
+  background: var(--stock);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 24px 16px 16px;
+  box-shadow: 0 8px 0 rgba(28, 59, 46, 0.55);
+}
+.mc-card-flush { padding: 0; overflow: hidden; }
+.mc-keyline {
+  position: absolute;
+  inset: 6px;
+  border: 2px solid var(--sage);
+  border-radius: 12px;
+  pointer-events: none;
+}
+.mc-hole {
+  position: absolute;
+  top: 5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--board);
+  pointer-events: none;
+}
+.mc-hole-a { left: 33%; }
+.mc-hole-b { left: 63%; }
+
+.mc-band {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--ink);
+  position: relative;
+  z-index: 1;
+}
+.mc-chip {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mc-topic {
+  flex: 1;
+  min-width: 0;
+  font-family: 'Patua One', Georgia, serif;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--stock);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mc-stamp {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--stock);
+  overflow: hidden;
+  flex: 0 0 26px;
+}
+.mc-stamp img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mc-band-gold {
+  background: var(--gold);
+}
+.mc-band-gold .mc-topic { color: var(--ink); }
+.mc-band-gold .mc-chip {
+  background: var(--ink);
+  color: var(--gold);
+}
+.mc-band-olive { background: var(--olive); }
+
+.tala-new-burst {
+  display: grid;
+  place-items: center;
+  flex: 0 0 54px;
+  height: 54px;
+  margin: -7px 2px;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  transform: rotate(-10deg);
+  clip-path: polygon(50% 0%, 60% 13%, 75% 7%, 78% 24%, 93% 25%, 87% 41%, 100% 50%, 87% 60%, 93% 75%, 76% 78%, 75% 93%, 59% 87%, 50% 100%, 40% 87%, 25% 93%, 22% 76%, 7% 75%, 13% 59%, 0% 50%, 13% 40%, 7% 25%, 24% 22%, 25% 7%, 41% 13%);
+}
+
+.mc-plate {
+  background: var(--peach);
+  border: 3px solid var(--ink);
+  border-radius: 7px;
+  padding: 6px;
+}
+.mc-window {
+  background: var(--stock);
+  border-radius: 2px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mc-window img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.mc-divider {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mc-divider span {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--sage);
+}
+.mc-divider i {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--gold);
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+.mc-ledge {
+  background: var(--ink);
+  border-radius: 13px;
+  padding-bottom: 5px;
+}
+.mc-ticket {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  width: 100%;
+  background: var(--gold);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 13px;
+  padding: 7px 7px 7px 14px;
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.1;
+  text-align: left;
+  cursor: pointer;
+}
+.mc-ticket:hover { filter: brightness(1.05); }
+.mc-ticket:active { transform: translateY(2px); }
+.mc-ticket:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.mc-ticket-ghost {
+  background: var(--stock);
+}
+.mc-ticket-a {
+  background: var(--fork-a);
+  color: var(--stock);
+}
+.mc-ticket-b {
+  background: var(--fork-b);
+  color: var(--stock);
+}
+.mc-arrow {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  margin-left: auto;
+}
+.mc-arrow::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-top-width: 6px;
+  border-bottom-width: 6px;
+  border-left-width: 10px;
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  border-left-color: var(--gold);
+  margin-left: 2px;
+}
+.mc-ticket-ghost .mc-arrow::after { border-left-color: var(--stock); }
+.mc-ver-badge {
+  /* Pinned on the ticket's top edge beside the arrow: tied to the button, takes no layout space. */
+  position: absolute;
+  top: -10px;
+  right: 56px;
+  padding: 2px 7px 3px;
+  border-radius: 6px;
+  border: 2px solid var(--stock);
+  background: var(--ink);
+  color: var(--gold);
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 10.5px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+.mc-ticket-eyebrow {
+  display: block;
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: 1px;
+}
+.mc-pick-key {
+  flex: 0 0 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(253, 253, 253, 0.2);
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mc-card-meter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-top: 8px;
+  position: relative;
+  z-index: 1;
+}
+.mc-card-meter span {
+  width: 7px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--ink);
+  opacity: 0.18;
+}
+.mc-card-meter span.on {
+  background: var(--gold);
+  opacity: 1;
+}
+.mc-card-meter em {
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--olive);
+  margin-left: 6px;
+}
+
+.demo-wordmark {
+  margin: 0;
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: var(--stock);
+}
+.demo-wordmark-dot { color: var(--gold); }
+.demo-search {
+  background: var(--stock);
+  border: 2px solid rgba(244, 234, 213, 0.35);
+  border-radius: 14px;
+}
+.demo-send-chip {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  margin-left: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  position: relative;
+  cursor: pointer;
+}
+.demo-send-chip::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  border-style: solid;
+  border-top-width: 6px;
+  border-bottom-width: 6px;
+  border-left-width: 9px;
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  border-left-color: var(--gold);
+}
+.demo-grid-btn {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  background: #1a3329;
+  display: grid;
+  grid-template-columns: repeat(3, 6px);
+  grid-template-rows: repeat(3, 6px);
+  gap: 4px;
+  align-content: center;
+  justify-content: center;
+}
+.demo-grid-btn span {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--sage);
+}
+.demo-ribbon {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #1a3329;
+  overflow: hidden;
+}
+.demo-ribbon-label {
+  flex: 0 0 auto;
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.demo-ribbon-topic {
+  min-width: 0;
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--stock);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.demo-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 12px;
+  color: var(--sage);
+}
+.demo-gear {
+  width: 36px;
+  font-size: 18px;
+  color: var(--sage);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.demo-caption-grade {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sage);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.demo-stars {
+  margin-left: 8px;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+.demo-stars .off { color: var(--sage); opacity: 0.45; }
+.demo-caption-score {
+  min-width: 36px;
+  text-align: right;
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--gold);
+}
+.demo-settings {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+}
+.demo-settings-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  border: 0;
+  cursor: pointer;
+}
+.demo-settings-sheet {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 18px 16px 22px;
+  background: var(--stock);
+  color: var(--ink);
+  border-radius: 18px 18px 0 0;
+  border-top: 3px solid var(--ink);
+}
+
+.mc-arrow-dl::after { content: none; }
+.mc-arrow-dl svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--gold);
+  fill: none;
+  stroke-width: 2.25;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+/* FAQ — laminated question cards on the board. Native <details>, no JS accordion. */
+.mc-faq {
+  background: var(--stock);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 5px 0 rgba(28, 59, 46, 0.45);
+}
+.mc-faq summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  padding: 14px 14px 14px 16px;
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.mc-faq summary::-webkit-details-marker { display: none; }
+.mc-faq-q { flex: 1; min-width: 0; }
+.mc-faq-mark {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--ink);
+  position: relative;
+}
+.mc-faq-mark::before,
+.mc-faq-mark::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  left: 50%;
+  top: 50%;
+}
+.mc-faq-mark::before {
+  width: 12px;
+  height: 2px;
+  transform: translate(-50%, -50%);
+}
+.mc-faq-mark::after {
+  width: 2px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+}
+.mc-faq[open] .mc-faq-mark::after { display: none; }
+.mc-faq summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -5px;
+  border-radius: 11px;
+}
+.mc-faq-a {
+  padding: 0 16px 16px;
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-weight: 500;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.mc-faq-a p { margin: 0 0 0.7rem; }
+.mc-faq-a p:last-child { margin-bottom: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-ticket:active { transform: none; }
+}
+
+/* Markdown rendered in chat bubbles (no typography plugin, so style the basics). */
+.chat-md p { margin: 0 0 0.5rem; }
+.chat-md p:last-child { margin-bottom: 0; }
+.chat-md strong { font-family: var(--font-display); font-weight: 400; }
+.chat-md h1, .chat-md h2, .chat-md h3, .chat-md h4 {
+  font-family: var(--font-display); font-weight: 400; line-height: 1.15;
+  margin: 0.6rem 0 0.3rem;
+}
+.chat-md h1 { font-size: 1.45rem; }
+.chat-md h2 { font-size: 1.3rem; }
+.chat-md h3 { font-size: 1.15rem; }
+.chat-md ul, .chat-md ol { margin: 0.25rem 0 0.6rem; padding-left: 1.25rem; }
+.chat-md ul { list-style: disc; }
+.chat-md ol { list-style: decimal; }
+.chat-md li { margin: 0.15rem 0; }
+.chat-md code {
+  font-family: ui-monospace, monospace; font-size: 0.85em;
+  background: rgba(12, 52, 61, 0.07); padding: 0.05em 0.3em; border-radius: 4px;
+}
+.chat-md a { color: #0f4a56; text-decoration: underline; }
+
+/* The display utility uses the same static SemiBold face as native titles. */
+.font-slab { font-weight: 600; font-synthesis: none; }

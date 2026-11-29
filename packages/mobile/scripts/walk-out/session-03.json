@@ -1,0 +1,595 @@
+{
+ "session": 3,
+ "policy": "random",
+ "grade": 5,
+ "quarter": 3,
+ "asks": [
+  {
+   "query": "geyser",
+   "landedOn": "Geyser",
+   "magnetSetSize": 10,
+   "releasedAfter": 9
+  },
+  {
+   "query": "photosynthesis",
+   "landedOn": "Chlorophyll sa Solar Energy",
+   "magnetSetSize": 128,
+   "releasedAfter": null
+  }
+ ],
+ "pages": [
+  {
+   "n": 0,
+   "id": "ffct-35963",
+   "band": "Talc sa Zambales",
+   "bandWasFallback": false,
+   "text": "Ang Talc ang pinakamalambot na mineral sa standard hardness scale, at ito ay actively mined sa bayan ng Masinloc, Zambales!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Talc na Pinakamalambot",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 1,
+   "id": "ffct-19045",
+   "band": "Talc na Pinakamalambot",
+   "bandWasFallback": false,
+   "text": "Ang talc ang pinakamalambot na mineral sa Mohs scale, na may hardness na 1 lang!",
+   "art": "packages/images/cards-png/ffct-19045.png",
+   "tickets": [
+    {
+     "label": "Talc at Diamante sa Mohs",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 2,
+   "id": "ffct-29996",
+   "band": "Talc at Diamante sa Mohs",
+   "bandWasFallback": false,
+   "text": "Aling mineral ang pinakamalambot at pinakamatigas sa Mohs scale?\n\nAng talc ang pinakamalambot sa 1, at ang diamante ang pinakamatigas sa 10!",
+   "art": "packages/images/cards-png/ffct-29996.png",
+   "tickets": [
+    {
+     "label": "Diyamante Mohs 10",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 3,
+   "id": "ffct-19062",
+   "band": "Diyamante Mohs 10",
+   "bandWasFallback": false,
+   "text": "Ang diamante ang pinakamatigas na likas na mineral, na may pinakamataas na Mohs hardness na 10!",
+   "art": "packages/images/cards-png/ffct-19062.png",
+   "tickets": [
+    {
+     "label": "Diyamante Carbon Pinakamatigas",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 4,
+   "id": "ffct-31101",
+   "band": "Diyamante Carbon Pinakamatigas",
+   "bandWasFallback": false,
+   "text": "Ano ang nagpapasikat at napakatatag sa diamond?\n\nGawa ito sa carbon! Ito ang pinakamatigas na natural na mineral sa Earth, na nabuo sa ilalim ng matinding init at presyon.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Diyamante na Pinakamatigas",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null,
+   "quiz": {
+    "q": "Bakit espesyal ang diamond kumpara sa ibang natural na mineral sa Earth?",
+    "options": [
+     "Ito ang pinakabihirang mineral at natutunaw sa tubig.",
+     "Ito ang pinakamatigas na natural na mineral, gawa sa carbon.",
+     "Ito ang pinakagaan na mineral at lumulutang sa tubig."
+    ],
+    "answer": "Ito ang pinakamatigas na natural na mineral, gawa sa carbon."
+   }
+  },
+  {
+   "n": 5,
+   "id": "ffct-19046",
+   "band": "Diyamante na Pinakamatigas",
+   "bandWasFallback": false,
+   "text": "Ano ang pinakamatigas na mineral sa Mohs scale?\n\nAng diamond ang pinakamatigas na mineral sa Mohs scale, na may hardness na 10!",
+   "art": "packages/images/cards-png/ffct-19046.png",
+   "tickets": [
+    {
+     "label": "Diyamante bilang Perfektong 10",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 6,
+   "id": "ffct-19057",
+   "band": "Diyamante bilang Perfektong 10",
+   "bandWasFallback": false,
+   "text": "Anong mineral ang nakakakuha ng 10 sa Mohs hardness scale?\n\nAng diamond (diyamante) ay numero 10 sa Mohs hardness scale!",
+   "art": "packages/images/cards-png/ffct-19057.png",
+   "tickets": [
+    {
+     "label": "Diamante",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 7,
+   "id": "ffct-15502",
+   "band": "Diamante",
+   "bandWasFallback": false,
+   "text": "Ang diyamante ay isang kristal na gawa sa carbon na nabuo sa ilalim ng matinding init at presyon sa loob ng lupa!",
+   "art": "packages/images/assets-png/earth-science/diamond-crystal.png",
+   "tickets": [
+    {
+     "label": "Mga Bato at Kristal",
+     "kind": "deep",
+     "shelf": false
+    },
+    {
+     "label": "iba pang mga elemento",
+     "kind": "lateral",
+     "shelf": true
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 8,
+   "id": "ffct-18354",
+   "band": "Mga Bato at Kristal",
+   "bandWasFallback": false,
+   "text": "Ang mga mamahaling bato tulad ng rubi, sapphire, at emerald ay mga mineral na kristal. Ang kulay at siglaw nila ay galing sa mga espesyal na atom sa loob ng crystal structure.",
+   "art": "packages/images/assets-png/earth-science/quartz-crystal.png",
+   "tickets": [
+    {
+     "label": "Chromium sa Pulang Ruby",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null,
+   "quiz": {
+    "q": "Ano ang nagbibigay ng kulay at kinang sa mga mamahaling bato tulad ng ruby at emerald?",
+    "options": [
+     "Isang patong ng pintura sa labas ng bato.",
+     "Partikular na atom na nakapaloob sa istruktura ng kristal.",
+     "Sikat ng araw na tumatama sa ibabaw ng bato."
+    ],
+    "answer": "Partikular na atom na nakapaloob sa istruktura ng kristal."
+   }
+  },
+  {
+   "n": 9,
+   "id": "ffct-19065",
+   "band": "Chromium sa Pulang Ruby",
+   "bandWasFallback": false,
+   "text": "Ang ruby ay nagiging pula dahil sa isang maliit na halong chromium sa corundum!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Ruby at Sapphire sa Mohs 9",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 10,
+   "id": "ffct-29968",
+   "band": "Geyser",
+   "bandWasFallback": false,
+   "text": "Ano ang isang geyser?\n\nAng geyser ay isang hot spring na pana-panahong bumubuga ng mainit na tubig at singaw pataas. Nag-iipon muna ng presyon bago ito sumabog!",
+   "art": "packages/images/assets-png/earth-science/erupting-geyser-jet.png",
+   "tickets": [
+    {
+     "label": "Pagsabog ng Geyser",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 1
+   }
+  },
+  {
+   "n": 11,
+   "id": "ffct-28895",
+   "band": "Pagsabog ng Geyser",
+   "bandWasFallback": false,
+   "text": "May mga geyser na sumisirit sa halos parehong oras! Ang sikat na 'Old Faithful' sa Amerika ay pumuputok nang paulit-ulit dahil paulit-ulit kumukulo ang tubig sa ilalim.",
+   "art": "packages/images/assets-png/earth-science/old-faithful-geyser.png",
+   "tickets": [
+    {
+     "label": "Geyser Steam Channel Pagsabog",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 2
+   }
+  },
+  {
+   "n": 12,
+   "id": "ffct-29969",
+   "band": "Geyser Steam Channel Pagsabog",
+   "bandWasFallback": false,
+   "text": "Sumasabog ang geyser kapag ang tubig sa makitid na daanan sa ilalim ng lupa ay uminit at naging singaw. Pinipilit ng presyon ng singaw ang tubig pataas kaya bumubuga ito!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Conventional Geothermal System",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 3
+   }
+  },
+  {
+   "n": 13,
+   "id": "dcard-02783",
+   "band": "Conventional Geothermal System",
+   "bandWasFallback": false,
+   "text": "Ang conventional geothermal system ay gumagamit ng steam mula sa natural na pinagmumulan tulad ng geysers o kumukuha ng tubig mula sa mainit at high-pressure na kailaliman ng Earth.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Saan Itinatayo ang mga Plant",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 4
+   }
+  },
+  {
+   "n": 14,
+   "id": "dcard-02786",
+   "band": "Saan Itinatayo ang mga Plant",
+   "bandWasFallback": false,
+   "text": "Saan itinatayo ang mga geothermal power plant?\n\nItinatayo ang mga ito sa mga lugar na partikular na mainit sa ilalim lamang ng surface, kadalasan malapit sa mga geyser, hot spring, o volcanic activity.",
+   "art": "packages/images/cards-png/ffct-22374.png",
+   "tickets": [
+    {
+     "label": "Mga Bukal at Geyser",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 5
+   }
+  },
+  {
+   "n": 15,
+   "id": "ffct-33518",
+   "band": "Mga Bukal at Geyser",
+   "bandWasFallback": false,
+   "text": "Paano nabubuo ang mainit na bukal at geyser?\n\nLumalabas sila kapag ang tubig sa ilalim ng lupa ay napainit ng mainit na bato malapit sa magma! Umaakyat itong mainit o pumupulandit bilang singaw at tubig.",
+   "art": "packages/images/assets-png/earth-science/hot-spring-geyser.png",
+   "tickets": [
+    {
+     "label": "Mga Geyser",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 6
+   }
+  },
+  {
+   "n": 16,
+   "id": "ffct-33427",
+   "band": "Mga Geyser",
+   "bandWasFallback": false,
+   "text": "Alam mo ba kung bakit sumasabog ang geyser paitaas?\n\nAng geyser ay isang bukal na paulit-ulit bumubuga ng mainit na tubig at singaw paitaas, dahil pinapakulo ng init ng Earth ang tubig sa ilalim hanggang sumabog!",
+   "art": "packages/images/assets-png/earth-science/erupting-geyser-jet.png",
+   "tickets": [
+    {
+     "label": "Enceladus",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 7
+   }
+  },
+  {
+   "n": 17,
+   "id": "ffct-29206",
+   "band": "Enceladus",
+   "bandWasFallback": false,
+   "text": "Ano ang bumubuga sa buwan ng Saturn na Enceladus?\n\nAng Enceladus ay bumubuga ng jets ng tubig at yelo mula sa nakatagong dagat sa ilalim ng yelong ibabaw nito!",
+   "art": "packages/images/assets-png/earth-science/enceladus-moon.png",
+   "tickets": [
+    {
+     "label": "Init",
+     "kind": "deep",
+     "shelf": false
+    },
+    {
+     "label": "iba pang kalawakan",
+     "kind": "lateral",
+     "shelf": true
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 8
+   }
+  },
+  {
+   "n": 18,
+   "id": "ffct-30767",
+   "band": "Taon ng Galaxy",
+   "bandWasFallback": false,
+   "text": "Ang Araw, kasama ang Earth, ay umiikot sa paligid ng sentro ng Milky Way — at tumatagal ng halos 230 milyong taon bago makumpleto ang isang buong ikot!",
+   "art": "packages/images/assets-png/earth-science/sun-earth-moon-model.png",
+   "tickets": [
+    {
+     "label": "Init",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 8
+   }
+  },
+  {
+   "n": 19,
+   "id": "ffct-27251",
+   "band": "Init",
+   "bandWasFallback": false,
+   "text": "Ano ang nagpapabuga sa sikat na Old Faithful na geyser?\n\nSumasabog ito kapag ang init sa ilalim ng lupa ay nagko-convert ng water sa steam!",
+   "art": "packages/images/assets-png/earth-science/old-faithful-geyser.png",
+   "tickets": [
+    {
+     "label": "Bihira ang Tunay na Geysers",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "geyser",
+    "served": 9
+   }
+  },
+  {
+   "n": 20,
+   "id": "ffct-28754",
+   "band": "Chlorophyll sa Solar Energy",
+   "bandWasFallback": false,
+   "text": "Sa light-dependent stage ng photosynthesis, sumisipsip ang chlorophyll ng solar energy para hatiin ang water molecules at maglabas ng oxygen gas!",
+   "art": "packages/images/cards-png/ffct-28754.png",
+   "tickets": [
+    {
+     "label": "Equation ng Photosynthesis",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 1
+   }
+  },
+  {
+   "n": 21,
+   "id": "dcard-08002",
+   "band": "Equation ng Photosynthesis",
+   "bandWasFallback": false,
+   "text": "Ang kabuuang equation ng photosynthesis ay anim na carbon dioxide molecules plus anim na water molecules, gamit ang light energy, para makagawa ng isang glucose molecule at anim na oxygen molecules.",
+   "art": "packages/images/cards-png/dcard-08002.png",
+   "tickets": [
+    {
+     "label": "Potosintesis",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 2
+   }
+  },
+  {
+   "n": 22,
+   "id": "ffct-03870",
+   "band": "Potosintesis",
+   "bandWasFallback": false,
+   "text": "Paano gumagawa ng pagkain ang halaman?\n\nKapag sumisipsip ng sikat ng araw ang dahon, ang chlorophyll ay ginagawang glucose ang tubig at carbon dioxide — enerhiyang pagkain ng halaman.",
+   "art": "packages/images/assets-png/biology/plant-bending-toward-sun.png",
+   "tickets": [
+    {
+     "label": "Photosynthesis sa Chloroplast",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 3
+   }
+  },
+  {
+   "n": 23,
+   "id": "ffct-02751",
+   "band": "Photosynthesis sa Chloroplast",
+   "bandWasFallback": false,
+   "text": "Saan nagaganap ang photosynthesis?\n\nKaraniwang nagaganap ang photosynthesis sa mga dahon ng halaman, sa loob ng maliliit na bahagi ng selula na tinatawag na chloroplast.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Stomata papunta sa Chloroplast",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 4
+   }
+  },
+  {
+   "n": 24,
+   "id": "ffct-05756",
+   "band": "Stomata papunta sa Chloroplast",
+   "bandWasFallback": false,
+   "text": "Kapag bumubukas ang stomata ng dahon, pumapasok ang carbon dioxide at dumarating sa chloroplasts — ginagamit ito kasama ng sikat ng araw para gumawa ng glucose at oxygen!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Absorption ni Chlorophyll",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 5
+   }
+  },
+  {
+   "n": 25,
+   "id": "ffct-28293",
+   "band": "Absorption ni Chlorophyll",
+   "bandWasFallback": false,
+   "text": "Ang absorption ay unang yugto ng photosynthesis kung saan kinukuha ng chlorophyll ng halaman ang light energy para makagawa ng pagkain!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Halaman Imbak Enerhiya Araw",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 6
+   }
+  },
+  {
+   "n": 26,
+   "id": "ffct-27766",
+   "band": "Halaman Imbak Enerhiya Araw",
+   "bandWasFallback": false,
+   "text": "Paano nag-iimbak ng enerhiya ang mga halaman mula sa araw?\n\nSa photosynthesis, sumisipsip sila ng sikat ng araw at kinokonvert ang light energy sa chemical energy na nasa glucose molecules!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Stomata CO2 Papasok",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 7
+   }
+  },
+  {
+   "n": 27,
+   "id": "ffct-02575",
+   "band": "Stomata CO2 Papasok",
+   "bandWasFallback": false,
+   "text": "Nagbubukas ang stomata para makapasok ang carbon dioxide sa dahon. Ginagamit ito ng halaman kasama ng sikat ng araw para gumawa ng glucose, ang kanyang pagkaing enerhiya.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Photosynthesis ng Halaman",
+     "kind": "deep",
+     "shelf": false
+    },
+    {
+     "label": "iba pang halaman",
+     "kind": "lateral",
+     "shelf": true
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 8
+   }
+  },
+  {
+   "n": 28,
+   "id": "ffct-11099",
+   "band": "Photosynthesis ng Halaman",
+   "bandWasFallback": false,
+   "text": "Sa photosynthesis, ginagamit ng halaman ang sikat ng araw, tubig, at carbon dioxide para gumawa ng sarili nitong pagkaing sugar, habang naglalabas ito ng oxygen na nilalanghap natin. Ang berdeng chlorophyll sa dahon ang humuhuli sa liwanag.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Chlorophyll Light Energy",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 9
+   }
+  },
+  {
+   "n": 29,
+   "id": "ffct-28157",
+   "band": "Chlorophyll Light Energy",
+   "bandWasFallback": false,
+   "text": "Ano ang nangyayari sa unang yugto ng photosynthesis?\n\nAng chlorophyll sa dahon ng halaman ay sumisipsip ng light energy! Simulan nito ang pag-convert nito sa chemical energy.",
+   "art": "packages/images/cards-png/ffct-28157.png",
+   "tickets": [
+    {
+     "label": "Chloroplast",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 10
+   }
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+// Expo SDK 54 can substitute published AARs for installed module sources. A pnpm
+// patch and a matching fingerprint do not prove that Gradle compiled that patch.
+gradle.projectsEvaluated {
+    def app = rootProject.findProject(':app')
+    if (app == null) return // Included plugin builds do not own the student app.
+    def mobile = rootProject.projectDir.parentFile
+    def workspacePackage = new File(mobile, '../../package.json').canonicalFile
+    def workspace = new groovy.json.JsonSlurper().parse(workspacePackage)
+    def patches = workspace.pnpm?.patchedDependencies ?: [:]
+    patches.keySet().findAll { it.startsWith('expo-') }.each { dependency ->
+        def name = dependency.substring(0, dependency.lastIndexOf('@'))
+        def project = rootProject.findProject(":${name}")
+        // Core is transitive through Expo, so it need not have a direct mobile
+        // node_modules symlink. Use Node's actual dependency resolution.
+        def packagePath = rootProject.providers.exec {
+            workingDir mobile
+            commandLine 'node', '--print', "require.resolve('${name}/package.json', " +
+                "{ paths: [process.cwd(), require.resolve('expo/package.json')] })"
+        }.standardOutput.asText.get().trim()
+        def installed = new File(new File(packagePath).parentFile, 'android').canonicalFile
+        if (project == null || project.projectDir.canonicalFile != installed) {
+            throw new GradleException("Patched ${name} must compile from its installed source. " +
+                "Set expo.autolinking.android.buildFromSource in mobile/package.json; " +
+                "do not substitute an unpatched prebuilt AAR.")
+        }
+        rootProject.logger.lifecycle("Verified patched Expo source: ${name} -> ${installed}")
+    }
+}

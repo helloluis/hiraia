@@ -1,0 +1,225 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  NativeSyntheticEvent,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+  NativeScrollEvent,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import type { GradeLevel, Language } from '@hiraia/shared';
+
+import { useEngineStore } from '../../store/engineStore';
+import { card, cardAlpha, fonts } from '../../theme';
+import { Arrow, CARD_EDGE } from '../cards/CardFrame';
+import { SlideCard } from './SlideCard';
+import { DemoSlide } from './DemoSlide';
+import { GradeSlide } from './GradeSlide';
+import { LanguageSlide } from './LanguageSlide';
+
+const SLIDES = 3;
+
+/**
+ * One slide's card SURFACE — the feed's `cardLedge` + `cardLayer`, at the same radius, the
+ * same 3px ink edge and the same cream stock, so an onboarding card and a factoid card are
+ * physically the same object. (Teal stock is quiz-only, so these stay cream.)
+ */
+
+export function OnboardingCarousel({
+  onPickLanguage,
+  onFinish,
+  initialLanguage,
+}: {
+  onPickLanguage: (lang: Language) => void;
+  onFinish: () => void;
+  initialLanguage?: Language | null;
+}) {
+  const { width } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  const [index, setIndex] = useState(0);
+  const [pageHeight, setPageHeight] = useState(0);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: index * pageHeight, animated: false });
+  }, [pageHeight, width]);
+  // language driving slides 2-3 copy; defaults to the saved language (re-trigger) or TL.
+  const [lang, setLang] = useState<Language>(initialLanguage ?? 'tagalog');
+  // whether a language has been chosen — pre-set (re-watch from Settings) or picked here.
+  // Gates NEXT on slide 1 so first-time kids must actually pick before moving on.
+  const [chosen, setChosen] = useState(initialLanguage != null);
+  // The grade lives in engineStore (persisted like the language). Slide 2 pre-highlights the
+  // current value — Grade 5 by default — and a tap applies it right away via changeGrade;
+  // read from the store here since _layout only wires the language.
+  const grade = useEngineStore((s) => s.grade);
+  const changeGrade = useEngineStore((s) => s.changeGrade);
+
+  const goTo = (i: number) => scrollRef.current?.scrollTo({ y: i * pageHeight, animated: true });
+
+  const handlePick = (picked: Language) => {
+    setLang(picked);
+    setChosen(true);
+    onPickLanguage(picked); // persists + starts loading the engine/model in the background
+    goTo(1);
+  };
+
+  const handlePickGrade = (picked: GradeLevel) => {
+    void changeGrade(picked); // persists; a ready engine re-primes its system prompt in place
+    goTo(2);
+  };
+
+  const showBack = index > 0;
+  // NEXT: slide 1 needs an actual language pick (first-time kids must choose); every later
+  // slide shows it immediately — Grade 5 is pre-highlighted and is a real default, so tapping
+  // a grade is optional; the last slide has its own gold START ticket.
+  const showNext = index === 0 ? chosen : index < SLIDES - 1;
+
+  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    setIndex(Math.round(e.nativeEvent.contentOffset.y / Math.max(1, pageHeight)));
+
+  return (
+    <SafeAreaView style={styles.overlay}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.pager}
+        onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}
+        scrollEnabled={chosen}
+        directionalLockEnabled
+        bounces={false}
+        pagingEnabled
+        showsVerticalScrollIndicator={false}
+        onScroll={onScrollEnd}
+        scrollEventThrottle={16}
+        onMomentumScrollEnd={onScrollEnd}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ width, height: pageHeight }}>
+          <SlideCard>
+            <LanguageSlide onPick={handlePick} />
+          </SlideCard>
+        </View>
+        <View style={{ width, height: pageHeight }}>
+          <SlideCard>
+            <GradeSlide
+              language={lang}
+              selected={grade}
+              active={index === 1}
+              onPick={handlePickGrade}
+            />
+          </SlideCard>
+        </View>
+        <View style={{ width, height: pageHeight }}>
+          <SlideCard>
+            <DemoSlide
+              language={lang}
+              active={index === 2}
+              onStart={() => {
+                if (chosen) onFinish();
+              }}
+            />
+          </SlideCard>
+        </View>
+      </ScrollView>
+
+      {/* The nav bar sits ON THE BOARD, so it takes the board's own control vocabulary
+          (CardFeedScreen's search field / reroll key): a plate with a 3px ink edge and no
+          ledge — board #20342C and ink #1C3B2E are two shades apart, so a printed ledge is
+          invisible off the card. Ledges stay on-card. */}
+      <View style={styles.navBar}>
+        {/* BACK (up) — a plain cream plate, i.e. the secondary of the pair. */}
+        {showBack ? (
+          <TouchableOpacity
+            style={styles.navBtn}
+            onPress={() => goTo(index - 1)}
+            activeOpacity={0.8}
+          >
+            <Arrow color={card.ink} direction="up" />
+            <Text style={styles.navText}>BACK</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.navSlot} />
+        )}
+
+        {/* The dots are the feed's tick meter: unlit sage at 34% on the dark board, the
+            current one lit gold and stretched. */}
+        <View style={styles.dots}>
+          {Array.from({ length: SLIDES }, (_, i) => (
+            <View key={i} style={[styles.dot, i === index && styles.dotActive]} />
+          ))}
+        </View>
+
+        {/* NEXT (down) — GOLD, because gold is the deck's single-path continuation and
+            "keep going" is exactly what this is. Not a fork colour (nothing is being
+            chosen) and not teal (that is quiz stock). */}
+        {showNext ? (
+          <TouchableOpacity
+            style={[styles.navBtn, styles.navBtnNext]}
+            onPress={() => goTo(index + 1)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.navText}>NEXT</Text>
+            <Arrow color={card.ink} />
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.navSlot} />
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const NAV_SLOT_W = 116; // keeps the dots centered whether or not a button is present
+
+const styles = StyleSheet.create({
+  // the desk the deck sits on — the same board the feed deals its cards onto
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: card.board, zIndex: 100 },
+  // flex:1, or the vertical pager sizes itself to its content while its content sizes
+  // itself to the pager
+  pager: { flex: 1 },
+
+  // ---- the card surface (CardFeedScreen's .deck / .cardLedge / .cardLayer) ----
+
+  // ---- nav bar ----
+  navBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+  navSlot: { width: NAV_SLOT_W },
+  navBtn: {
+    width: NAV_SLOT_W,
+    height: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 11,
+    borderWidth: CARD_EDGE,
+    borderColor: card.ink,
+    backgroundColor: card.stock, // ink on cream stock, 10.25:1
+  },
+  navBtnNext: { backgroundColor: card.gold }, // ink on gold, 5.25:1
+  /**
+   * The deck's BODY face at near-ticket size, not the micro-label gothic these started in.
+   * The gothic at 11.5px is what CardFrame prints an eyebrow in — a caption ABOVE a control
+   * — while the thing you actually press, the Ticket, is 18.5px `cardBodyBold`. BACK/NEXT
+   * are the only way forward for a child who never discovers the vertical scroll, so they
+   * take the control scale rather than the chrome scale. One step down from the ticket's own
+   * face; 16px still leaves ~50dp of slack in the 116dp plate.
+   */
+  navText: {
+    fontFamily: fonts.cardBodyBold,
+    fontSize: 16,
+    lineHeight: 20,
+    letterSpacing: 0.8,
+    color: card.ink,
+  },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, flex: 1 },
+  // sage at 34%: an unlit tick has to be legible on the dark board yet clearly OFF
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: cardAlpha(card.sage, 0.34) },
+  dotActive: { backgroundColor: card.gold, width: 22 },
+});

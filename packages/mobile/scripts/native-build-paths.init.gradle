@@ -1,0 +1,25 @@
+// pnpm patched packages have "patch_hash=..." in their real paths. Prefab 2.1.0
+// parses a positional package path containing '=' as an option. Keep generated
+// native package outputs in this checkout's build directory instead. The source
+// and lockfile still resolve to the exact pnpm-patched package.
+allprojects { nativeProject ->
+    if (nativeProject.projectDir.absolutePath.contains('=')) {
+        // Init scripts also run in included builds, such as Expo's Gradle plugin.
+        // Their rootProject can itself live inside pnpm's patched package path.
+        def configuredRoot = System.getProperty('hiraia.nativeBuildRoot')
+        if (!configuredRoot) {
+            throw new GradleException('Set hiraia.nativeBuildRoot to an owned output directory without an equals sign')
+        }
+        def outputRoot = new File(configuredRoot).canonicalFile
+        if (outputRoot.absolutePath.contains('=')) {
+            throw new GradleException('hiraia.nativeBuildRoot must not contain an equals sign')
+        }
+        // Include the source identity so included builds cannot share outputs,
+        // and a changed pnpm patch cannot inherit another patch's native cache.
+        def identity = java.security.MessageDigest.getInstance('SHA-256')
+            .digest(nativeProject.projectDir.canonicalPath.getBytes('UTF-8'))
+            .encodeHex().toString().substring(0, 12)
+        def output = new File(outputRoot, "${nativeProject.name}-${identity}")
+        nativeProject.layout.buildDirectory.set(output)
+    }
+}

@@ -1,0 +1,595 @@
+{
+ "session": 1,
+ "policy": "topic-hopper",
+ "grade": 5,
+ "quarter": 3,
+ "asks": [
+  {
+   "query": "photosynthesis",
+   "landedOn": "Chlorophyll sa Solar Energy",
+   "magnetSetSize": 128,
+   "releasedAfter": null
+  },
+  {
+   "query": "clownfish",
+   "landedOn": "Clownfish at Anemone",
+   "magnetSetSize": 35,
+   "releasedAfter": 3
+  }
+ ],
+ "pages": [
+  {
+   "n": 0,
+   "id": "ffct-03653",
+   "band": "Wasting na Malnutrisyon",
+   "bandWasFallback": false,
+   "text": "Ang wasting ay uri ng malnutrisyon kung saan sobrang payat ang bata para sa kanyang tangkad dahil sa mabilis na pagbaba ng timbang.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Kidlat Mabilis na Grounding",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 1,
+   "id": "ffct-24232",
+   "band": "Kidlat Mabilis na Grounding",
+   "bandWasFallback": false,
+   "text": "Ang spark o kidlat ay super-bilis na grounding! Kapag sobra na ang charge, tumatalon ang electrons sa hangin para mag-balance. Mabilis lang itong paglipat ng charge, hindi espesyal na energy!",
+   "art": "packages/images/cards-png/ffct-24232.png",
+   "tickets": [
+    {
+     "label": "Zap sa Doorknob",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 2,
+   "id": "ffct-24242",
+   "band": "Zap sa Doorknob",
+   "bandWasFallback": false,
+   "text": "Bakit may maliit na zap sa hawakan ng pinto?\n\nNaipon ang static charge sa katawan mo! Kapag hinawakan mo ang metal, biglang tumalon ang mga electron, kaya may maliit na kislap at kibot na nararamdaman.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Dry Season Marso Mayo Static",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 3,
+   "id": "ffct-25030",
+   "band": "Dry Season Marso Mayo Static",
+   "bandWasFallback": false,
+   "text": "Sa tuyong panahon ng Pilipinas mula Marso hanggang Mayo, madalas ang static shock sa metal! Mahirap ilabas ng tuyong hangin ang natipong karga.",
+   "art": "packages/images/cards-png/ffct-25030.png",
+   "tickets": [
+    {
+     "label": "Wind Erosion sa Pilipinas",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 4,
+   "id": "ffct-31882",
+   "band": "Wind Erosion sa Pilipinas",
+   "bandWasFallback": false,
+   "text": "Kahit sa Pilipinas, may wind erosion! Sa tagtuyot, malakas na hangin ang nagpapalipad ng alikabok mula sa bukirin, lumang kalsada, at construction site — isang maliit pero totoong halimbawa!",
+   "art": "packages/images/cards-png/ffct-31882.png",
+   "tickets": [
+    {
+     "label": "Humid na Pilipinas Walang Spark",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null,
+   "quiz": {
+    "q": "Aling kondisyon ng panahon sa Pilipinas ang nagdudulot ng wind erosion kahit hindi ito disyerto?",
+    "options": [
+     "Ang tag-init, kapag malakas ang hangin at tuyo ang lupa, lumilipad ang alikabok mula sa bukirin at construction site",
+     "Ang mga bagyo, na nagdadala ng malalaking bato sa malalayong distansya",
+     "Ang malamig na panahon sa Disyembre, na nagpapasira ng lupa at nagdadala ng alikabok"
+    ],
+    "answer": "Ang tag-init, kapag malakas ang hangin at tuyo ang lupa, lumilipad ang alikabok mula sa bukirin at construction site"
+   }
+  },
+  {
+   "n": 5,
+   "id": "ffct-23969",
+   "band": "Humid na Pilipinas Walang Spark",
+   "bandWasFallback": false,
+   "text": "Bakit bihira tayong makaramdam ng static spark sa Pilipinas?\n\nMadalas mahalumigmig ang ating hangin at puno ng tubig! Tumutulong ito para dahan-dahang umalis ang sobrang charge. Kaya mas madalas ang static spark sa air-conditioned na kwarto o kapag tuyo.",
+   "art": "packages/images/cards-png/ffct-23969.png",
+   "tickets": [
+    {
+     "label": "Humid PH Static Leak Mabilis",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 6,
+   "id": "ffct-24227",
+   "band": "Humid PH Static Leak Mabilis",
+   "bandWasFallback": false,
+   "text": "Sa mahalumigmig na Pilipinas, mas mabilis mawala ang static charge! Ang manipis na tubig sa hangin ay nagsisilbing daan para dumaloy ang charge sa lupa, kaya iwas sa kuryap!",
+   "art": "packages/images/cards-png/qa-ffct-24227.png",
+   "tickets": [
+    {
+     "label": "Balloon Basang Kamay Laglag",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 7,
+   "id": "ffct-24235",
+   "band": "Balloon Basang Kamay Laglag",
+   "bandWasFallback": false,
+   "text": "Bakit biglang nahuhulog ang dumidikit na balloon sa pader?\n\nKapag hinawakan mo ito ng basang kamay o metal, nag-ground ito! Dumaloy palabas ang charge, naging neutral ulit ang balloon, at biglang nawala ang dikit nito.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Grounding Daan Elektron Lupa",
+     "kind": "deep",
+     "shelf": false
+    },
+    {
+     "label": "iba pang enerhiyang elektrikal",
+     "kind": "lateral",
+     "shelf": true
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 8,
+   "id": "ffct-22570",
+   "band": "Magneto sa Bakal",
+   "bandWasFallback": false,
+   "text": "Paano binubuhat at nililipat ng mga junkyard ang mabibigat na bakal?\n\nGumagamit sila ng malalakas na elektromagnet sa mga kreyn para buhatin at ilipat ang mabigat na bakal!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Elektromagnet",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 9,
+   "id": "ffct-31720",
+   "band": "Elektromagnet",
+   "bandWasFallback": false,
+   "text": "Sa mga junkyard, ang malaking electromagnet sa crane ay bumubuhat ng mabibigat na bakal na sasakyan! Buksan ang kuryente—lumalakas ang magnetic field at dumidikit ang bakal. Patayin—bumibitaw!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Electromagnet Crane",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null,
+   "quiz": {
+    "q": "Paano ginagamit ang malalakas na electromagnet sa mga basurahan ng metal?",
+    "options": [
+     "Kabit sa mga kran upang buhatin at ilipat ang mabibigat na bakal",
+     "Ikinaba sa lupa upang madetect ang nakabaon na metal na tubo",
+     "Ipinapalibot sa bakod ng basurahan para hindi kalawangin ang metal"
+    ],
+    "answer": "Kabit sa mga kran upang buhatin at ilipat ang mabibigat na bakal"
+   }
+  },
+  {
+   "n": 10,
+   "id": "ffct-28754",
+   "band": "Chlorophyll sa Solar Energy",
+   "bandWasFallback": false,
+   "text": "Sa light-dependent stage ng photosynthesis, sumisipsip ang chlorophyll ng solar energy para hatiin ang water molecules at maglabas ng oxygen gas!",
+   "art": "packages/images/cards-png/ffct-28754.png",
+   "tickets": [
+    {
+     "label": "Equation ng Photosynthesis",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 1
+   }
+  },
+  {
+   "n": 11,
+   "id": "dcard-08002",
+   "band": "Equation ng Photosynthesis",
+   "bandWasFallback": false,
+   "text": "Ang kabuuang equation ng photosynthesis ay anim na carbon dioxide molecules plus anim na water molecules, gamit ang light energy, para makagawa ng isang glucose molecule at anim na oxygen molecules.",
+   "art": "packages/images/cards-png/dcard-08002.png",
+   "tickets": [
+    {
+     "label": "Potosintesis",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 2
+   }
+  },
+  {
+   "n": 12,
+   "id": "ffct-03870",
+   "band": "Potosintesis",
+   "bandWasFallback": false,
+   "text": "Paano gumagawa ng pagkain ang halaman?\n\nKapag sumisipsip ng sikat ng araw ang dahon, ang chlorophyll ay ginagawang glucose ang tubig at carbon dioxide — enerhiyang pagkain ng halaman.",
+   "art": "packages/images/assets-png/biology/plant-bending-toward-sun.png",
+   "tickets": [
+    {
+     "label": "Photosynthesis sa Chloroplast",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 3
+   }
+  },
+  {
+   "n": 13,
+   "id": "ffct-02751",
+   "band": "Photosynthesis sa Chloroplast",
+   "bandWasFallback": false,
+   "text": "Saan nagaganap ang photosynthesis?\n\nKaraniwang nagaganap ang photosynthesis sa mga dahon ng halaman, sa loob ng maliliit na bahagi ng selula na tinatawag na chloroplast.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Stomata papunta sa Chloroplast",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 4
+   }
+  },
+  {
+   "n": 14,
+   "id": "ffct-05756",
+   "band": "Stomata papunta sa Chloroplast",
+   "bandWasFallback": false,
+   "text": "Kapag bumubukas ang stomata ng dahon, pumapasok ang carbon dioxide at dumarating sa chloroplasts — ginagamit ito kasama ng sikat ng araw para gumawa ng glucose at oxygen!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Absorption ni Chlorophyll",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 5
+   }
+  },
+  {
+   "n": 15,
+   "id": "ffct-28293",
+   "band": "Absorption ni Chlorophyll",
+   "bandWasFallback": false,
+   "text": "Ang absorption ay unang yugto ng photosynthesis kung saan kinukuha ng chlorophyll ng halaman ang light energy para makagawa ng pagkain!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Halaman Imbak Enerhiya Araw",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 6
+   }
+  },
+  {
+   "n": 16,
+   "id": "ffct-27766",
+   "band": "Halaman Imbak Enerhiya Araw",
+   "bandWasFallback": false,
+   "text": "Paano nag-iimbak ng enerhiya ang mga halaman mula sa araw?\n\nSa photosynthesis, sumisipsip sila ng sikat ng araw at kinokonvert ang light energy sa chemical energy na nasa glucose molecules!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Stomata CO2 Papasok",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 7
+   }
+  },
+  {
+   "n": 17,
+   "id": "ffct-02575",
+   "band": "Stomata CO2 Papasok",
+   "bandWasFallback": false,
+   "text": "Nagbubukas ang stomata para makapasok ang carbon dioxide sa dahon. Ginagamit ito ng halaman kasama ng sikat ng araw para gumawa ng glucose, ang kanyang pagkaing enerhiya.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Photosynthesis ng Halaman",
+     "kind": "deep",
+     "shelf": false
+    },
+    {
+     "label": "iba pang halaman",
+     "kind": "lateral",
+     "shelf": true
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 8
+   }
+  },
+  {
+   "n": 18,
+   "id": "ffct-06501",
+   "band": "Buto at Tubig",
+   "bandWasFallback": false,
+   "text": "Ano ang mangyayari kapag uminom ng tubig ang buto?\n\nKapag sumipsip ng tubig ang buto, namamaga ito hanggang pumutok ang balat — para makalabas na ang maliit na sisibol!",
+   "art": "packages/images/assets-png/biology/seed-with-sprout.png",
+   "tickets": [
+    {
+     "label": "Photosynthesis ng Halaman",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 8
+   }
+  },
+  {
+   "n": 19,
+   "id": "ffct-11099",
+   "band": "Photosynthesis ng Halaman",
+   "bandWasFallback": false,
+   "text": "Sa photosynthesis, ginagamit ng halaman ang sikat ng araw, tubig, at carbon dioxide para gumawa ng sarili nitong pagkaing sugar, habang naglalabas ito ng oxygen na nilalanghap natin. Ang berdeng chlorophyll sa dahon ang humuhuli sa liwanag.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Chlorophyll Light Energy",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "photosynthesis",
+    "served": 9
+   }
+  },
+  {
+   "n": 20,
+   "id": "ffct-01663",
+   "band": "Clownfish at Anemone",
+   "bandWasFallback": false,
+   "text": "Ang clownfish tulad ni Nemo ay nakatira nang ligtas sa galamay ng anemone dahil sa espesyal na mucus sa balat nito — pinoprotektahan siya ng anemone, at nililinis naman niya ito!",
+   "art": "packages/images/assets-png/biology/clownfish-anemone-fish.png",
+   "tickets": [
+    {
+     "label": "Clownfish at Anemone",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "clownfish",
+    "served": 1
+   }
+  },
+  {
+   "n": 21,
+   "id": "ffct-10394",
+   "band": "Clownfish at Anemone",
+   "bandWasFallback": false,
+   "text": "Pinag-aaralan ng mga siyentista ang clownfish at anemone para maunawaan kung paano nagtutulungan ang mga hayop sa dagat — natututuhan natin kung paano alagaan ang buong bahura.",
+   "art": "packages/images/assets-png/biology/clownfish-anemone-symbiosis.png",
+   "tickets": [
+    {
+     "label": "Isda sa Coral Reef",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "clownfish",
+    "served": 2
+   }
+  },
+  {
+   "n": 22,
+   "id": "ffct-03984",
+   "band": "Isda sa Coral Reef",
+   "bandWasFallback": false,
+   "text": "Maraming makukulay na isda sa coral reef, tulad ng clownfish at parrotfish!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Koral Polyp",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "clownfish",
+    "served": 3
+   }
+  },
+  {
+   "n": 23,
+   "id": "ffct-00134",
+   "band": "Koral Polyp",
+   "bandWasFallback": false,
+   "text": "Ano ang pagkakaiba ng coral at sea anemone?\n\nAng coral polyp at ang sea anemone ay halos magkamukha, may bibig na napapaligiran ng galamay — pero gumagawa ng matigas na kalansay na bato ang coral, samantalang malambot lang ang anemone (tahanan ni Nemo).",
+   "art": "packages/images/assets-png/biology/coral-polyp-zooxanthellae-symbiosis.png",
+   "tickets": [
+    {
+     "label": "Commensalism vs Mutualism",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": {
+    "query": "clownfish",
+    "served": 4
+   }
+  },
+  {
+   "n": 24,
+   "id": "ffct-00022",
+   "band": "Commensalism vs Mutualism",
+   "bandWasFallback": false,
+   "text": "Ano ang pagkakaiba ng commensalism at mutualism?\n\nSa commensalism, isa lang ang nakikinabang at walang epekto sa isa. Sa mutualism naman, pareho silang nakikinabang—gaya ng bubuyog at bulaklak na kapwa may nakukuha!",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Limang Ecological Relationships",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null,
+   "quiz": {
+    "q": "Ang isdang remora ay kumakapit sa pating at kumakain ng mga natitirang pagkain ng pating, habang hindi naaapektuhan ang pating. Anong uri ng relasyon ito?",
+    "options": [
+     "Commensalism",
+     "Mutualism",
+     "Predation"
+    ],
+    "answer": "Commensalism"
+   }
+  },
+  {
+   "n": 25,
+   "id": "dcard-11735",
+   "band": "Limang Ecological Relationships",
+   "bandWasFallback": false,
+   "text": "May limang ecological relationships sa isang ecosystem: competition, predation, commensalism, mutualism, at parasitism.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Kahalagahan ng Interactions",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 26,
+   "id": "dcard-11736",
+   "band": "Kahalagahan ng Interactions",
+   "bandWasFallback": false,
+   "text": "Ang mga ecological interactions tulad ng mutualism at commensalism ay mahalaga para sa kaligtasan at pagpaparami ng mga organismo sa isang ecosystem.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Ano ang Biodiversity?",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 27,
+   "id": "dcard-08617",
+   "band": "Ano ang Biodiversity?",
+   "bandWasFallback": false,
+   "text": "Ang biodiversity ay ang pagkakaiba-iba ng lahat ng nabubuhay na organismo sa isang ecosystem o habitat, mula sa pinakamaliit na bacteria hanggang sa pinakamatataas na puno.",
+   "art": "packages/images/cards-png/ffct-32094.png",
+   "tickets": [
+    {
+     "label": "iba pang biodiversity at konserbasyon",
+     "kind": "lateral",
+     "shelf": true
+    },
+    {
+     "label": "Tatlong Uri ng Nebula",
+     "kind": "lateral",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 28,
+   "id": "ffct-33214",
+   "band": "Tatlong Uri ng Nebula",
+   "bandWasFallback": false,
+   "text": "May tatlong uri ang nebulae! Ang emission nebulae ay nagliliwanag mula sa ionized gas, reflection nebulae ay sumasalamin ng ilaw, at dark nebulae ay may makapal na alikabok na pumipigil ng ilaw.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Ginto mula sa Supernova",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null
+  },
+  {
+   "n": 29,
+   "id": "ffct-33081",
+   "band": "Ginto mula sa Supernova",
+   "bandWasFallback": false,
+   "text": "Paano gumawa ng ginto at pilak ang malalaking bituin?\n\nTinatapos nila ang buhay sa makapangyarihang supernova! Lumilikha ito ng mabibigat na elemento tulad ng bakal, ginto, at pilak, na kakalat sa kalawakan para sa bagong bituin at planeta.",
+   "art": null,
+   "tickets": [
+    {
+     "label": "Supernova Iron Element Space",
+     "kind": "deep",
+     "shelf": false
+    }
+   ],
+   "magnet": null,
+   "quiz": {
+    "q": "Ano ang nangyayari sa mga mabibigat na elemento tulad ng bakal, ginto, at pilak kapag sumabog ang isang napakalaking bituin sa supernova?",
+    "options": [
+     "They are created in the explosion and scattered into space to become material for new stars and planets",
+     "They fall into the black hole left behind and are never released into space",
+     "They are pulled back together by gravity and form another star of the same size"
+    ],
+    "answer": "They are created in the explosion and scattered into space to become material for new stars and planets"
+   }
+  }
+ ]
+}

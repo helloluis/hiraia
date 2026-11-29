@@ -1,0 +1,45 @@
+diff --git a/android/src/main/java/expo/modules/kotlin/AppContext.kt b/android/src/main/java/expo/modules/kotlin/AppContext.kt
+--- a/android/src/main/java/expo/modules/kotlin/AppContext.kt
++++ b/android/src/main/java/expo/modules/kotlin/AppContext.kt
+@@ -63,9 +63,11 @@
+ 
+   private var hostWasDestroyed = false
+ 
+-  private val modulesQueueDispatcher = HandlerThread("expo.modules.AsyncFunctionQueue")
++  // The context owns the looper as well as its coroutine dispatcher. Cancelling
++  // the coroutine scope alone leaves a HandlerThread alive after every JS reload.
++  private val modulesQueueThread = HandlerThread("expo.modules.AsyncFunctionQueue")
+     .apply { start() }
+-    .looper.let { Handler(it) }
++  private val modulesQueueDispatcher = Handler(modulesQueueThread.looper)
+     .asCoroutineDispatcher()
+ 
+   /**
+@@ -259,14 +261,19 @@
+   }
+ 
+   internal fun onDestroy() = trace("AppContext.onDestroy") {
+-    hostingRuntimeContext.reactContext?.removeLifecycleEventListener(reactLifecycleDelegate)
+-    hostingRuntimeContext.registry.post(EventName.MODULE_DESTROY)
+-    hostingRuntimeContext.registry.cleanUp()
+-    modulesQueue.cancel(ContextDestroyedException())
+-    mainQueue.cancel(ContextDestroyedException())
+-    backgroundCoroutineScope.cancel(ContextDestroyedException())
+-    hostingRuntimeContext.deallocate()
+-    logger.info("✅ AppContext was destroyed")
++    try {
++      hostingRuntimeContext.reactContext?.removeLifecycleEventListener(reactLifecycleDelegate)
++      hostingRuntimeContext.registry.post(EventName.MODULE_DESTROY)
++      hostingRuntimeContext.registry.cleanUp()
++      modulesQueue.cancel(ContextDestroyedException())
++      mainQueue.cancel(ContextDestroyedException())
++      backgroundCoroutineScope.cancel(ContextDestroyedException())
++      hostingRuntimeContext.deallocate()
++      logger.info("✅ AppContext was destroyed")
++    } finally {
++      // Drain due cancellation/cleanup messages and stop without blocking the caller.
++      modulesQueueThread.quitSafely()
++    }
+   }
+ 
+   internal fun onHostResume() {

@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {bindPhonemizer} from '../src/voice/v05/frontend.ts';
+import {contextualFrontendChecks} from '../src/voice/v05/contextChecks.ts';
+import {reviewedCardHints} from '../src/voice/v05/cardPronunciation.ts';
+import annotations from '../src/voice/v05/reviewed-card-pronunciations.json';
+const cache=new Map<string,string>();
+bindPhonemizer(text=>{if(!cache.has(text)){const r=spawnSync(process.env.HIRAIA_PHONES_PYTHON!,['-c',`import sys\nfrom piper import espeakbridge as e\ne.initialize(sys.argv[1])\ne.set_voice('en-us')\nfor p,t,b in e.get_phonemes(sys.stdin.read()):print(p+'\\t'+t+'\\t'+str(int(b)))`,process.env.HIRAIA_ESPEAK_DATA!],{input:text,encoding:'utf8'});assert.equal(r.status,0,r.stderr);cache.set(text,r.stdout)}return cache.get(text)!});
+const result=contextualFrontendChecks();
+for(const r of result.rows)test('hash-bound approved pilot input parity: '+r.id+' '+r.enabled,()=>assert.equal(r.pass,true));
+for(const c of result.controls)test('conservative fallback: '+c.id,()=>assert.equal(c.pass,true));
+test('title and all other model routes excluded',()=>{assert.equal(result.titleExcluded,true);assert.ok(result.otherModels.every(x=>x.pass))});
+test('exactly one annotation, original NFC body span 12–18',()=>{assert.deepEqual(Object.keys(annotations.cards),['ffct-27862']);const a=annotations.cards['ffct-27862'];assert.equal(a.exactText,a.exactText.normalize('NFC'));assert.deepEqual([a.start,a.end],[12,18]);assert.equal([...a.exactText].slice(a.start,a.end).join(''),'basang');assert.equal(reviewedCardHints(a.exactText,'tagalog','filipino',{cardId:'ffct-27862',field:'body',originalText:a.exactText})[0]!.phonemes,'basˈaŋ');});

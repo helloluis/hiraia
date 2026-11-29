@@ -1,0 +1,30 @@
+diff --git a/android/src/main/java/expo/modules/sqlite/SQLiteModule.kt b/android/src/main/java/expo/modules/sqlite/SQLiteModule.kt
+--- a/android/src/main/java/expo/modules/sqlite/SQLiteModule.kt
++++ b/android/src/main/java/expo/modules/sqlite/SQLiteModule.kt
+@@ -58,11 +58,12 @@
+     }
+ 
+     OnDestroy {
+-      try {
+-        removeAllCachedDatabases().forEach {
++      removeAllCachedDatabases().forEach {
++        // A single failed close must not strand the other context-owned databases.
++        try {
+           closeDatabase(it)
+-        }
+-      } catch (_: Throwable) {}
++        } catch (_: Throwable) {}
++      }
+     }
+ 
+     AsyncFunction("deleteDatabaseAsync") { databasePath: String ->
+@@ -593,7 +594,8 @@
+ 
+   @Synchronized
+   private fun removeAllCachedDatabases(): List<NativeDatabase> {
+-    val databases = cachedDatabases
++    // Keep the connections after removing them from this context's cache.
++    val databases = cachedDatabases.toList()
+     cachedDatabases.clear()
+     return databases
+   }
