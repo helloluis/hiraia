@@ -12,6 +12,13 @@ Driver = MODULE['Driver']
 PACKAGE = MODULE['PACKAGE']
 
 
+TEST_SOURCE = 'a' * 40
+
+def identity():
+    return {'runtimeSourceCommit': MODULE['RUNTIME'], 'readerSourceCommit': MODULE['READER_SOURCE'],
+            'readerApkSha256': MODULE['APK'], 'testSourceCommit': TEST_SOURCE}
+
+
 def stream(report, code=None):
     if code is None:
         code = -1 if report['passed'] else 0
@@ -43,6 +50,7 @@ def launch_dump():
 
 class RecordedDriver(Driver):
     def __init__(self, output):
+        self.test_source_commit = TEST_SOURCE
         self.output = output
         self.adb = 'fake-adb'
         self.serial = 'emulator-5584'
@@ -84,25 +92,25 @@ class DriverContract(unittest.TestCase):
             return self.driver.phase('save')
 
     def test_actual_command_requests_raw_output_and_pass_report_is_retained(self):
-        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME'], 'results': []}
+        report = {'passed': True, **identity(), 'results': []}
         self.assertEqual(self.execute(stream(report)), report)
         self.assertIn('am instrument -w -r -e walkPhase save', self.command[-1])
         self.assertEqual(json.loads((self.output / 'save.json').read_text()), report)
 
     def test_native_failure_is_retained_and_refused_as_native_failure(self):
-        report = {'passed': False, 'sourceCommit': MODULE['RUNTIME'], 'error': 'owned input refused'}
+        report = {'passed': False, **identity(), 'error': 'owned input refused'}
         with self.assertRaisesRegex(ValueError, 'Native phase failed'):
             self.execute(stream(report))
         self.assertEqual(json.loads((self.output / 'save.json').read_text()), report)
 
     def test_wrong_source_and_failed_completion_code_cannot_pass(self):
-        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        report = {'passed': True, **identity()}
         with self.assertRaisesRegex(ValueError, 'Native phase failed'):
             self.execute(stream(report, 0))
         self.assertEqual(json.loads((self.output / 'save.json').read_text()), report)
 
     def test_wrong_runtime_is_retained_and_refused(self):
-        report = {'passed': True, 'sourceCommit': '0' * 40}
+        report = {'passed': True, **identity(), 'runtimeSourceCommit': '0' * 40}
         with self.assertRaisesRegex(ValueError, 'Native phase failed'):
             self.execute(stream(report))
         self.assertEqual(json.loads((self.output / 'save.json').read_text()), report)
@@ -116,7 +124,7 @@ class DriverContract(unittest.TestCase):
 
     def test_unprefixed_or_ambiguous_output_cannot_be_invented_as_success(self):
         parse = MODULE['native_report']
-        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        report = {'passed': True, **identity()}
         for body in (json.dumps(report), stream(report) * 2, stream(report) + 'untrusted trailing data'):
             with self.assertRaises(ValueError):
                 parse(body)
@@ -251,7 +259,7 @@ class DriverContract(unittest.TestCase):
                 self.driver.focus('save')
 
     def test_actual_phase_owned_splash_with_pending_marker_dispatches_no_input(self):
-        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        report = {'passed': True, **identity()}
         request = {'id': '12345678-1234-1234-1234-123456789abc'}
         clock = [0]
         observations = iter([(0, focus('com.android.launcher3')),
@@ -293,7 +301,7 @@ class DriverContract(unittest.TestCase):
         self.assertEqual(monitor.home_since, 1)
 
     def test_actual_phase_allows_home_while_process_finishes_then_parses_pass(self):
-        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        report = {'passed': True, **identity()}
         def popen(command, stdout, **kwargs):
             stdout.write(stream(report).encode()); stdout.flush()
             polls = iter([None, None, 0])
@@ -311,7 +319,7 @@ class DriverContract(unittest.TestCase):
             monitor.observe('home', 'home', 11)
 
     def test_actual_phase_home_and_null_with_pending_export_dispatch_no_input(self):
-        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        report = {'passed': True, **identity()}
         request = {'id': '12345678-1234-1234-1234-123456789abc'}
         def popen(command, stdout, **kwargs):
             stdout.write(stream(report).encode()); stdout.flush()
@@ -327,7 +335,7 @@ class DriverContract(unittest.TestCase):
         self.assertEqual(self.driver.seen, set())  # Pending marker was not consumed/acknowledged.
 
     def test_actual_phase_services_pending_export_only_after_reader_or_documents_returns(self):
-        report = {'passed': True, 'sourceCommit': MODULE['RUNTIME']}
+        report = {'passed': True, **identity()}
         request = {'id': '12345678-1234-1234-1234-123456789abc'}
         for destination in (PACKAGE, 'com.google.android.documentsui'):
             with self.subTest(destination=destination), tempfile.TemporaryDirectory() as folder:

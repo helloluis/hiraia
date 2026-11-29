@@ -94,9 +94,16 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
     }
     private fun verifyBinding(report: JSONObject) {
         binding = JSONObject(test.context.assets.open("offline-runtime-binding.json").bufferedReader().use { it.readText() })
-        check(binding.getString("sourceCommit") == "e3efe2a83811587a3c2941f274b34c23c4b6cacd")
-        check(binding.getString("apkSha256") == "05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11")
-        val assets = binding.getJSONArray("assets"); check(assets.length() == 8)
+        check(binding.getInt("schema") == 2)
+        check(binding.getString("runtimeSourceCommit") == "a74b15dc307b531f5798c1f11c80528d8b122609")
+        check(binding.getJSONArray("runtimeSources").length() == 11)
+        check(binding.getString("testSourceCommit").matches(Regex("[0-9a-f]{40}")))
+        check(binding.getString("testSourceTree").matches(Regex("[0-9a-f]{40}")))
+        check(fixture.getString("sourceCommit") == binding.getString("testSourceCommit"))
+        val reader = binding.getJSONObject("reader")
+        check(reader.getString("sourceCommit") == "e3efe2a83811587a3c2941f274b34c23c4b6cacd")
+        check(reader.getString("apkSha256") == "05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11")
+        val assets = reader.getJSONArray("assets"); check(assets.length() == 8)
         for (n in 0 until assets.length()) {
             val asset = assets.getJSONObject(n); val name = asset.getString("path")
             check(name.matches(Regex("assets/tala-offline/[a-z0-9.-]+")))
@@ -104,13 +111,19 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
             check(bytes.size == asset.getInt("bytes") && sha(bytes) == asset.getString("sha256"))
         }
         report.put("runtimeBinding", binding).put("readerAssetsVerified", 8)
+            .put("runtimeSourceCommit", binding.getString("runtimeSourceCommit"))
+            .put("readerSourceCommit", reader.getString("sourceCommit")).put("readerApkSha256", reader.getString("apkSha256"))
+            .put("testSourceCommit", binding.getString("testSourceCommit")).put("testSourceTree", binding.getString("testSourceTree"))
         test.runOnMainSync { report.put("webViewPackage", WebView.getCurrentWebViewPackage()?.versionName) }
     }
     private fun exportThroughChooser(packId: String, file: JSONObject, bytes: Int) {
         val id = UUID.randomUUID().toString(); val kind = file.getString("kind")
         val extension = if (kind == "slides") "pptx" else "pdf"
         val request = JSONObject().put("id", id).put("pid", android.os.Process.myPid())
-            .put("sourceCommit", binding.getString("sourceCommit")).put("apkSha256", binding.getString("apkSha256"))
+            .put("runtimeSourceCommit", binding.getString("runtimeSourceCommit"))
+            .put("readerSourceCommit", binding.getJSONObject("reader").getString("sourceCommit"))
+            .put("readerApkSha256", binding.getJSONObject("reader").getString("apkSha256"))
+            .put("testSourceCommit", binding.getString("testSourceCommit"))
             .put("packId", packId).put("kind", kind).put("sha256", file.getString("asset")).put("bytes", bytes)
             .put("filename", "tala-module-$id.$extension")
         val marker = File(context.filesDir, "offline-native-export-request.json")
@@ -193,14 +206,16 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
             check(android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.MODEL.contains("Emulator") || android.os.Build.PRODUCT.contains("sdk"))
             fixture = JSONObject(test.context.assets.open("offline-fixture/fixture.json").bufferedReader().use { it.readText() })
             check(fixture.getBoolean("synthetic")); report.put("fixtureSourceCommit", fixture.getString("sourceCommit"))
-            verifyBinding(report); report.put("sourceCommit", binding.getString("sourceCommit"))
+            verifyBinding(report)
             installTransport() // Before auth or WebView creation, including on the cold phase.
             val receipt = File(context.noBackupFilesDir, "offline-synthetic-save-receipt.json")
             if (phase == "save") check(!receipt.exists()) { "Fresh disposable test install required; no implicit replay" }
             else {
                 val saved = JSONObject(receipt.readText())
                 check(saved.getInt("pid") != android.os.Process.myPid()) { "Cold phase requires a new process" }
-                check(saved.getString("sourceCommit") == binding.getString("sourceCommit"))
+                check(saved.getString("runtimeSourceCommit") == binding.getString("runtimeSourceCommit"))
+                check(saved.getString("testSourceCommit") == binding.getString("testSourceCommit"))
+                check(saved.getString("readerApkSha256") == binding.getJSONObject("reader").getString("apkSha256"))
                 check(saved.getString("fixtureSourceCommit") == fixture.getString("sourceCommit"))
                 check(saved.getBoolean("passed"))
             }

@@ -1,5 +1,58 @@
 # Disposable Android module: real-input verification source
 
+## Current source-only binding proposal after the inset fix
+
+The approved combined base is release-owner merge
+`e5b156130a9038c133b148647871922ed6f1dd3f`, tree
+`3c4261c3dee84bf1f64eea031703a0225ad7d738`. The following binding changes
+are prepared on that exact base for review. They authorize no APK build,
+signing, install, reset or native run. The release owner remains the executor;
+the coordinator must select the exact later source and operation.
+
+The binding now records three distinct sources:
+
+- **Runtime**: all 11 module runtime/compile files at
+  `a74b15dc307b531f5798c1f11c80528d8b122609`, including native insets handling.
+  Both Git and the filesystem must contain exactly this set, with identical
+  bytes. Ignored additions, symlinks, hidden index flags and drift refuse.
+- **Reader**: the eight assets extracted unchanged from the signed **e3** APK
+  `05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11`.
+  That APK does **not** contain the new runtime. Its full hash, ZIP and all
+  member sizes/hashes remain pinned; no reader rebuild is used here.
+- **Test source**: the exact final reviewed commit and tree, written into the
+  generated `offline-runtime-binding.json` by `prepare`. A changed test commit
+  invalidates that metadata. The synthetic fixture must also name this final
+  commit; instrumentation checks that identity before creating the reader.
+
+After exact-source preservation and a fresh common gate, the operator prepares
+assets with `bind-offline-input-test.py prepare --apk <original-05b.apk>
+--output <new-external-receipt.json>`. Any later authorized new module APK must
+be verified with `verify-test-apk --apk <new-test.apk> --output
+<new-external-binding.json>` from the same source. Reuse of old test APK
+`1163dc88...`, or the historical `--test-apk-build-commit` option, is refused.
+The verifier checks exact metadata, eight reader members and the whole artifact
+hash; source-to-compiled-runtime provenance still depends on the owner's
+byte-verified projection and build receipt, not on metadata alone.
+
+The host driver rechecks the full binding against current clean source before
+the fresh remote gate and before any ADB operation. Native phase reports and
+export markers identify `runtimeSourceCommit`, `readerSourceCommit`,
+`readerApkSha256` and `testSourceCommit` separately. A mixed identity is refused
+while retaining the original native report. There are no input, timing,
+transport, permission or production-runtime changes in this binding delta.
+`OfflineRealInput.kt` remains the separately reviewed diagnostic version 7f94.
+
+Attempts 1–4, their original source/APK identities and attempt-4 saved device
+state remain intact. Attempt 4 completed three checks (session binding, first
+science save, exact original PDF/PPTX retention), then failed a real input.
+The stale last-check label does not erase those completed results or establish
+the unrecorded failed point. No cold, presentation or DocumentsUI success is
+claimed from that attempt. The sections below retain the earlier e3-only route
+and its attempt history; its old reuse instructions do not apply to this new
+combined source.
+
+## Earlier e3-only route and retained history
+
 This is **source prepared for review, not an executed native result**. Release
 owner 12af owns the existing-debug-key build, dedicated AVD and execution. The
 coordinator authorized this bounded test route in `3b02808c`; 12af accepted its

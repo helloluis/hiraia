@@ -19,9 +19,28 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = 'org.hiraia.tala.offline.test'
-RUNTIME = 'e3efe2a83811587a3c2941f274b34c23c4b6cacd'
+RUNTIME = 'a74b15dc307b531f5798c1f11c80528d8b122609'
+READER_SOURCE = 'e3efe2a83811587a3c2941f274b34c23c4b6cacd'
 APK = '05b2447a79a959b1022d1fa02b6e29374cc039473c9af4619a79ecb73fa27b11'
 METHOD = 'DocumentsUI via UiAutomator; real input; adb pull SHA-256'
+
+
+def provenance_matches(value, test_source):
+    return (value.get('runtimeSourceCommit') == RUNTIME and value.get('readerSourceCommit') == READER_SOURCE
+            and value.get('readerApkSha256') == APK and value.get('testSourceCommit') == test_source)
+
+
+def verify_binding_receipt(value, expected):
+    if (value.get('binding') != expected or value.get('testCommit') != expected['testSourceCommit']
+            or value.get('testTree') != expected['testSourceTree']
+            or value.get('testApkBuildCommit') != expected['testSourceCommit']):
+        raise ValueError('Use the new exact runtime/reader/final-test binding receipt')
+    apk = value.get('testApk')
+    if (not isinstance(apk, dict) or set(apk) != {'bytes', 'sha256'} or type(apk['bytes']) is not int
+            or apk['bytes'] <= 0 or not isinstance(apk['sha256'], str)
+            or not re.fullmatch(r'[0-9a-f]{64}', apk['sha256'])
+            or apk['sha256'] == '1163dc88d1dac8fc32e98bb61b9861fc38e44aae8bf001f98ef25ba764719dd0'):
+        raise ValueError('A newly built and verified test APK is required')
 
 
 def instrumentation_args(phase):
@@ -139,12 +158,13 @@ def digest(path):
 
 
 class Driver:
-    def __init__(self, serial, output):
+    def __init__(self, serial, output, test_source_commit):
         if not re.fullmatch(r'emulator-[0-9]{4,6}', serial):
             raise ValueError('Explicit emulator serial required')
         self.adb = shutil.which('adb')
         if not self.adb:
             raise ValueError('Use the existing authorized SDK adb')
+        self.test_source_commit = test_source_commit
         self.serial = serial
         self.output = output
         self.sequence = 0
@@ -282,7 +302,7 @@ class Driver:
         ident = request.get('id', '')
         if not re.fullmatch(r'[0-9a-f-]{36}', ident) or ident in self.seen:
             raise ValueError('Uncertain or repeated export request; inspect before retry')
-        if request.get('sourceCommit') != RUNTIME or request.get('apkSha256') != APK:
+        if not provenance_matches(request, self.test_source_commit):
             raise ValueError('Export from a different runtime')
         name = request.get('filename', '')
         if not re.fullmatch('tala-module-' + re.escape(ident) + r'\.(pdf|pptx)', name):
@@ -415,9 +435,9 @@ class Driver:
         try:
             self.focus(phase + '-completion', force=True)
         except ValueError:
-            if report.get('passed') and report.get('sourceCommit') == RUNTIME and code == -1:
+            if report.get('passed') and provenance_matches(report, self.test_source_commit) and code == -1:
                 raise
-        if not report.get('passed') or report.get('sourceCommit') != RUNTIME or code != -1:
+        if not report.get('passed') or not provenance_matches(report, self.test_source_commit) or code != -1:
             raise ValueError('Native phase failed; inspect the retained report')
         return report
 
@@ -432,8 +452,9 @@ def main():
     if output == ROOT or ROOT in output.parents or output.exists():
         raise ValueError('New external evidence directory required')
     binding = json.loads(args.binding_receipt.read_text())
-    if binding['binding']['sourceCommit'] != RUNTIME or binding['binding']['apkSha256'] != APK or 'testApk' not in binding:
-        raise ValueError('Use the verified test-APK binding receipt')
+    binder_spec = importlib.util.spec_from_file_location('tala_input_binder', Path(__file__).with_name('bind-offline-input-test.py'))
+    binder = importlib.util.module_from_spec(binder_spec); binder_spec.loader.exec_module(binder)
+    verify_binding_receipt(binding, binder.packaged_binding(binder.source_binding()))
     gate_path = ROOT / 'deploy/checkin_gate.py'
     if digest(gate_path)['sha256'] != 'eddf0a48f15dc02507e1a6d7a1d914f5d0b0bdd0321db0ca991b017c7ebda285':
         raise ValueError('Common source gate differs')
@@ -442,11 +463,12 @@ def main():
     preflight = gate.verify(ROOT, expected_commit=binding['testCommit'])
     output.mkdir(mode=0o700, parents=True)
     gate.write_json(output / 'source-preflight.json', preflight)
-    driver = Driver(args.serial, output)
+    driver = Driver(args.serial, output, binding['testCommit'])
     report = {'kind': 'disposable module evidence, not signed-candidate acceptance',
               'testCommit': binding['testCommit'], 'hostDriverCommit': binding['testCommit'],
-              'testApkBuildCommit': binding.get('testApkBuildCommit', binding['testCommit']),
-              'testApk': binding['testApk'], 'runtimeCommit': RUNTIME, 'runtimeApkSha256': APK,
+              'testApkBuildCommit': binding['testApkBuildCommit'], 'testSourceTree': binding['testTree'],
+              'testApk': binding['testApk'], 'runtimeSourceCommit': RUNTIME,
+              'readerSourceCommit': READER_SOURCE, 'readerApkSha256': APK,
               'exports': driver.exports, 'passed': False}
     try:
         if driver.text('getprop', 'ro.kernel.qemu') != '1':
