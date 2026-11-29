@@ -381,3 +381,23 @@ candidate.
 All fixes are candidate-only. No offline product publication approval exists.
 The separate owned-lesson/deck follow-up, release-owner size/guide answers and
 interactive/native gaps remain as previously recorded. waiting_for_user: none.
+
+### Android build-lock continuation — 30 November 2026
+
+- The release owner's measured root-lock reconciliation also changed Hiraia
+  importers and peer graphs; it was rejected as out of scope, without asking
+  Luis to approve that broader change. Root lock stays `561eb926…ff45`.
+- The owner approved a seeded, separate six-package Tala mini-workspace lock.
+  [Android build-workspace proof](ANDROID-BUILD-WORKSPACE.md) records exact
+  scope, all mobile-only resolution changes, unchanged web/server/core closure,
+  clean frozen install and successful reader/Hermes exports outside the repo.
+  This dependency route is not active in the deploy kit yet; the owner must
+  review and implement its source-bound projection before building/signing.
+- Native preview offline-3 (`46284630824`, source `b032bda97`) ended in failure
+  at 16:47:37 UTC on 29 November. All source gates, Windows Python fixtures and
+  13 existing packaged-app checks passed on every target. Windows passed the
+  initial native OS-protection check, then failed an unlabelled saved-state
+  assertion. Both Macs failed the harness's lexical profile-path comparison.
+  The report omitted actual/expected values and stack; a separate harness fix
+  is being prepared. No complete set, native offline completion or publication
+  is claimed. Failed attempts remain retained; no unchanged retry is requested.

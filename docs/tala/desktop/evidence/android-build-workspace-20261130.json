@@ -1,0 +1,2391 @@
+{
+  "schema": 1,
+  "sourceCommit": "b032bda978247949f86662b06fa9d80325258b3a",
+  "rootLockSha256": "561eb926163ec08bcd719ec14cd98c01d6be5caaa890d3293022fd1dcb92ff45",
+  "miniLockSha256": "b7146d28e36abd584badb6e07d53265a5ffeb9ccbc572eb43bf016595d590405",
+  "miniLockBytes": 558092,
+  "importers": [
+    ".",
+    "packages/brand",
+    "packages/tala-core",
+    "packages/tala-mobile",
+    "packages/tala-mobile/modules/tala-offline",
+    "packages/tala-server",
+    "packages/tala-web"
+  ],
+  "manifests": [
+    {
+      "path": "packages/tala-mobile/package.json",
+      "bytes": 1494,
+      "sha256": "00bc9073b40f93837ca25b1b54294c615987386322e6c96e31326ec5e520d02a"
+    },
+    {
+      "path": "packages/tala-mobile/modules/tala-offline/package.json",
+      "bytes": 79,
+      "sha256": "27a1d27e5deab6a9b3243071b0aff3a17d6073e0af51074c761afcb63affc9b3"
+    },
+    {
+      "path": "packages/tala-core/package.json",
+      "bytes": 1214,
+      "sha256": "09f6ee4d30c4443a8310478179f67b914d21a5a1d4805ff847e1daa3a466feb5"
+    },
+    {
+      "path": "packages/tala-web/package.json",
+      "bytes": 1018,
+      "sha256": "cac0e934a5092cba1e299b48687f1c04edb61ea7c55c84ac0f36dd34ea044c46"
+    },
+    {
+      "path": "packages/tala-server/package.json",
+      "bytes": 1030,
+      "sha256": "150362e1133773b1601740891d92772d1dc657a62c327734b7b12acebcb9118f"
+    },
+    {
+      "path": "packages/brand/package.json",
+      "bytes": 135,
+      "sha256": "13c77e198c4fe8db76b00bbf4b965d4286fa93a586444617f8fb371ec23ec897"
+    }
+  ],
+  "sharedPackages": {
+    "count": 1237,
+    "differentVersionsOrIntegrity": 0,
+    "differentMetadata": 0,
+    "rootCanonicalSha256": "7707fbd7ab89db3b49bf4194825a1af3097b74f83c47f1ed1e3232dcd002f8f3",
+    "miniCanonicalSha256": "7707fbd7ab89db3b49bf4194825a1af3097b74f83c47f1ed1e3232dcd002f8f3"
+  },
+  "webServerCore": {
+    "snapshots": 266,
+    "packages": 266,
+    "newOrMissingSnapshots": 0,
+    "changedRuntimeEdges": 0,
+    "changedVersionsOrIntegrity": 0,
+    "optionalFlagOnlyChanges": [
+      "@img/colour@1.1.0",
+      "@playwright/test@1.58.2",
+      "playwright-core@1.58.2",
+      "playwright@1.58.2",
+      "sharp@0.34.5"
+    ],
+    "rootSnapshotGraphSha256": "665ad6a95cbf38105d37ba34a29155a41edef8c102051aaf3d4f35d7daad618c",
+    "miniSnapshotGraphSha256": "665ad6a95cbf38105d37ba34a29155a41edef8c102051aaf3d4f35d7daad618c"
+  },
+  "mobileDeclaredAdditions": [
+    {
+      "name": "@qvac/fabric-android-arm64",
+      "kind": "dependencies",
+      "specifier": "0.25.0",
+      "resolution": "0.25.0"
+    },
+    {
+      "name": "@qvac/fabric-ios",
+      "kind": "dependencies",
+      "specifier": "0.25.0",
+      "resolution": "0.25.0"
+    },
+    {
+      "name": "@qvac/sdk",
+      "kind": "dependencies",
+      "specifier": "0.23.0",
+      "resolution": "0.23.0(cbnqetfdu2u5osbfwogb6uixnm)"
+    },
+    {
+      "name": "expo-build-properties",
+      "kind": "dependencies",
+      "specifier": "~1.0.0",
+      "resolution": "1.0.10(expo@54.0.35)"
+    },
+    {
+      "name": "expo-constants",
+      "kind": "dependencies",
+      "specifier": "~18.0.0",
+      "resolution": "18.0.13(expo@54.0.35)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))"
+    },
+    {
+      "name": "expo-device",
+      "kind": "dependencies",
+      "specifier": "~8.0.0",
+      "resolution": "8.0.10(expo@54.0.35)"
+    },
+    {
+      "name": "react-native-bare-kit",
+      "kind": "dependencies",
+      "specifier": "0.16.0",
+      "resolution": "0.16.0(bare-abort-controller@1.1.2)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)"
+    },
+    {
+      "name": "bare-pack",
+      "kind": "devDependencies",
+      "specifier": "3.1.0",
+      "resolution": "3.1.0(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))(bare-url@2.5.8)"
+    },
+    {
+      "name": "bare-process",
+      "kind": "devDependencies",
+      "specifier": "4.4.1",
+      "resolution": "4.4.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)"
+    }
+  ],
+  "newPackages": [
+    {
+      "package": "@qvac/asr-ggml-darwin-arm64@0.11.2",
+      "resolution": {
+        "integrity": "sha512-Csgcc0Wb64pFWftoqV15yN59luer+XY0OfvVo1XWb0gKtZt5HR8D3nOK2/VoCS77DB9xS+ial1EcB8jwb2RK8Q=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/asr-ggml-darwin-x64@0.11.2",
+      "resolution": {
+        "integrity": "sha512-Frqf+kTBJdWKLu1X4MGJXWpgpO74Cspqs/B9bt41e8yNP5qi7UKiz9vX0gZnZTfbHpElq0fLrrxFihD13ojUOw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/asr-ggml-linux-arm64@0.11.2",
+      "resolution": {
+        "integrity": "sha512-M4QCnjBy6tLNv/JBoLMlKbx0r8wmk1jDBDssw/UZu8tdq+T2YQu+CuaSbl2VMAfK8u3yaLSuiBxPsVEPWDXJXw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/asr-ggml-linux-x64@0.11.2",
+      "resolution": {
+        "integrity": "sha512-yNGmHt8QqTuJsz9/f+KWt0ZGTwhuFr8hzWuw6CEHAXAY1Eub+OYOMMog26f5q9R4lIU0Ft72J/bp3zrKWUcqfw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/asr-ggml-win32-x64@0.11.2",
+      "resolution": {
+        "integrity": "sha512-MjvkQdUGExQJovZdZyyL+7IJB3RjVZX2K1tEoneSV+KbXCcfbctsP1NVTzbpQHCg6EC/pjRFuJFNgHHWhIT9ig=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/asr-ggml@0.11.2",
+      "resolution": {
+        "integrity": "sha512-PAErIDfsepdpEreDRso0faWs0aeFdnjjN0eqJRAxnjLaz9C1+B/h3W8GuwKwF6CE5PdAczgboqy5XD3rYztV0w=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/audiogen-ggml-darwin-arm64@0.9.1",
+      "resolution": {
+        "integrity": "sha512-dviU3IIyZiEzYNGzTnj9b/E2c95s0Wr3sPJbrUvzCoCRa/m9fX88YYZr9/vFfrfmcptkACwBq8a6zWfNNgZLkw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/audiogen-ggml-darwin-x64@0.9.1",
+      "resolution": {
+        "integrity": "sha512-0sdemSTOMvFFrgFRboLJNmfTOoaT0MzRH34uDNSTNNUAKXGJ327xpx2eUCoun4k8pW2SHK5WWiu7hXt6OIwDxw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/audiogen-ggml-linux-arm64@0.9.1",
+      "resolution": {
+        "integrity": "sha512-h9LfjfAW0cZ44ClwTdkXByWzc1UV54LbCbT1bevaR4QvVHuMPJE2sVGCPu94QcSq2HLpR1a1NNshCmYaBSAY7w=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/audiogen-ggml-linux-x64@0.9.1",
+      "resolution": {
+        "integrity": "sha512-nMvQg8iPGRvqRUMicKcHeXry5BdkCtYd6Pvs23BMCtvykh9oSgKTMMmccV40raTj1TbOqTcHNx+hoRB33r8Kmw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/audiogen-ggml-win32-x64@0.9.1",
+      "resolution": {
+        "integrity": "sha512-125zPQhH7CnQyoFrhFHQ5YUAZF9L5acV94x5h5vro5b1RjTw6xEmiEvliVFiWHij2W6Tvy+HwZ8M5IJvKGxzEw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/audiogen-ggml@0.9.1",
+      "resolution": {
+        "integrity": "sha512-uQWF8VsDkeAcR5jhagdmEoPtZr2sC+H7EJRc9qperXAXaOQAVpDEi0AoUOaQVVCVosE01cRXxEUK407FGKHsVA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/bci-whispercpp@0.14.1",
+      "resolution": {
+        "integrity": "sha512-v0e/R4Q+nJr7fZNjTJOjzqvZ1vmgZzY97c7ioudZTteaV17OPzAg8UqEh4Rx+ZoIbU8+3q97PlUH9UzvtQXJpA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/classification-ggml@0.34.1",
+      "resolution": {
+        "integrity": "sha512-jQkjcMieVz9zrJc0ztu7Q2Ch30Ud51CBjyOBvKFQbIOP6h0UXeLT09fyRBQQ2tFyDhUoUz3cF1vNE37+ijWFCQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/decoder-audio@0.8.1",
+      "resolution": {
+        "integrity": "sha512-gjvE6H7DhEGj+HsPhkqmQK0XivoGP7xXHL+XwpuTWyoT9oVuo8zG6+LJgQ78FNsFY5DYyjwBrWdOTqjN3Ksl9g=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/diffusion-cpp-darwin-arm64@0.31.0",
+      "resolution": {
+        "integrity": "sha512-60bxvljNDANEr+7HHie4XzZVFyuWmLnHGk6IJlbaJYHj0OUcAj3MVhPgbeBErpq53weZVdqezvqTB4PhpzYOgw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/diffusion-cpp-darwin-x64@0.31.0",
+      "resolution": {
+        "integrity": "sha512-LMbYEGZgDtniH7i5YPB/WEvuffoUtm/N80l/4pE+s8uiBTK9bQGWHhOiguHzd/jDzpJi7fSMH8Cfzxkjyk9azA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/diffusion-cpp-linux-arm64@0.31.0",
+      "resolution": {
+        "integrity": "sha512-fZVfBD48KhBFrgMkgw6TOJzB2x2A+1TaL/GWwy7kQT9au9MroQq3C62UzIQMp04jQVzf/TLEooCM04d8OyRg6g=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/diffusion-cpp-linux-x64@0.31.0",
+      "resolution": {
+        "integrity": "sha512-1WcynfQUGFBZfirE5BwHgpxvZlO6SX8ko7kdLBrNjLyqqMkMmoiKf1kipvSV1TEU22OUpvwYCP3qqg4TxwSXzg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/diffusion-cpp-win32-x64@0.31.0",
+      "resolution": {
+        "integrity": "sha512-v+KQZSYrA7VqDYjESRoQa7q3b4t9oSnImHglonqg7tihZ+VXmUdR2qvimdhGn7olw9ZyrIBsCNUyowCet3/zww=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/diffusion-cpp@0.31.0",
+      "resolution": {
+        "integrity": "sha512-vYY7nPnnSH1S5bvELG5rxs+R2/n5hI79V99Yw6x13FgS4dTrKxaFMQ52fwFLAEJLBSW2n1ZXseV1Ga7qCO7BDA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/embed-llamacpp@0.53.1",
+      "resolution": {
+        "integrity": "sha512-O+U0K/aoIgK0lWKvouCIz/wFsewYEHleyckGfIZixMDlCh0w10HdtElCJ/MUuNIy0cBpC6Rgyj68E/5v8LKVIQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/fabric-android-arm64@0.25.0",
+      "resolution": {
+        "integrity": "sha512-zrZddOzQYrQriVmmgYFdXpRjMsJPg/S2oO8Cmf2gAZLxVCK/ypRt1GmxPrAvj0lcXPie7jOX/dDvE4jRsM3UYA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/fabric-android-arm64",
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/fabric-darwin-arm64@0.25.0",
+      "resolution": {
+        "integrity": "sha512-ar9yeDO3xNsk5EuVajJLIxX0Til+cnNshYrkz8uIxDgj35QjxdjRxTOPy9ywcN0aunXd+uOdLOKsC+6Y4JuZAQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/fabric-darwin-x64@0.25.0",
+      "resolution": {
+        "integrity": "sha512-+F8g2Z9s9PYsw/TWvxHpOqc1bDmmaeMjgvPbJCvAm8J/ZjUQdhh5zHo21E3KFgDiz8Tm5nw3RNSJCJ6Z5MNIcQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/fabric-ios@0.25.0",
+      "resolution": {
+        "integrity": "sha512-vtOl8tEf1egRNCFnSpfrfqAYS7a88EiZMsaUZFlf7zNvkl5z/dX4Rk3pC7MuVltNuLjiClaDSFQkv+wXuQjqpQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/fabric-ios",
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/fabric-linux-arm64@0.25.0",
+      "resolution": {
+        "integrity": "sha512-5xDO9jeqkad3ZagPPARdG/3c3181rp+s6DILfWQAa2e4t5ZtYFsQpkCgPgC59CxFrrhPXWpZFf1vnzvCaGvrug=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/fabric-linux-x64@0.25.0",
+      "resolution": {
+        "integrity": "sha512-6krQuaWkG7H74cvq2KNIKC8h+0YUVi7Dw++ZyMKJA9REiyIcgVE3kKTJCvqBfGsCh9LJdHzZFL7PXTJXhXXWXw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/fabric-win32-x64@0.25.0",
+      "resolution": {
+        "integrity": "sha512-guspzwOT3ERMdwGEsIHq3IVXkMs8AA1bYzauaiFOKkYS3qPPIcVb4ay0b/KQ0dG/HapBvLl6uzfump8kn1AGFg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/fabric@0.25.0",
+      "resolution": {
+        "integrity": "sha512-YHvHTuED/bzwUyLPSicfdvBUYcQaRJ7zrSh65PvUxhCQEAVvV3+K4J0DRXFxyibx7dWiS5ikShQJIyupsKkajQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/ggml-rpc-server@0.7.1",
+      "resolution": {
+        "integrity": "sha512-RooKd5ESVl59OWYLBDMKScbB9FQoZXeIgH63cKzw3ZeURa8gC+jd7uqTOI5y/VIumkCnkCph+qG82RRE9RJxAA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/infer-base@0.8.0",
+      "resolution": {
+        "integrity": "sha512-Z0dZXXQ56UsfgjXUFKCH6hU8Gs2BYCIXWB6q0cJkZ7MGXl3KX+Q/nIJ0OwfDf4m4z/ZgWItjVRnLYbpG0ssDNQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/inference@0.23.0",
+      "resolution": {
+        "integrity": "sha512-c+kteW0MUd0vM+2WkgsKuuuBJL5Wp+0SZEh3JiGzPxAIERqi0VwmlWPZKsesjk70mflqpx569+vpsR0N4gMMqw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/llm-llamacpp@0.65.1",
+      "resolution": {
+        "integrity": "sha512-quiZbqSMm7e6OnkNZ89oJPdXtWsCHTvAy6VS5n4mKMd6swPz5iTZcI8KtCcU2ieWzg3xwXCQc9kjYSQeuMPZTw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/logging@0.1.1",
+      "resolution": {
+        "integrity": "sha512-un8/b8JZBXRW/ljezFj3VGPxALhMvONeD62F/NHaU3TGs4SmdXWDcG65Aot+Bi4rIjaKQS5iY1P4WYGKU6Chew=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/ocr-ggml@0.31.1",
+      "resolution": {
+        "integrity": "sha512-9ILay0kVW1zNAfA51K2DmIa824RtPOA0cTdFLDXED65m+J6ZHIPAImSi63JqCw+md+yqOM0v4xkE7/IGbDdqxg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/rag@0.9.0",
+      "resolution": {
+        "integrity": "sha512-cjoYirg2jDcx6Gi7bxekXJJnm9iblWs9D5lFj+T3Icobr5TcNH8/p/1L5fgYs4Xeii4S8teqinN/w+eRSx8pYg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/registry-client@0.7.0",
+      "resolution": {
+        "integrity": "sha512-NQyeM2tWYEVYd03rJwc1IEnUYvqan1Yv3/negxrd1tQS24tZwSM70H6XyqSVdspv90VmonFw1MsVTNSga1Qnag=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/registry-schema@0.4.0",
+      "resolution": {
+        "integrity": "sha512-COFGzCQe0FklBYYTZs3fmonjOsUYps6efumTLp+9sFlibJ9olmAxoarelSBJHcIQN4Oi8l+TBfhsHIrFAs1PGA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/response@0.1.2",
+      "resolution": {
+        "integrity": "sha512-xWAsUyxOd7kqOayjFwUGOGiWlwQ8z6bzy5lOTUdI3uHGCAbdsqUMivpMymktd3ub+ZvF7F/iCM4dxdDCTISSdA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/sdk@0.23.0",
+      "resolution": {
+        "integrity": "sha512-dN5QnnVp1nYdVLgxQltAP5Gm2gJQDe5OEugw5pA9wBczXyV1BTAYSiRUgIi4lmhA38XsYKJEMX6H2F2A74h6tw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/translation-nmtcpp@0.23.1",
+      "resolution": {
+        "integrity": "sha512-hz33UYep34Un16LTxRjmUMihpKVNIvEJHY7rguxl4dJ0WfbJbHb8AkN4n0HBAKhDC8Kzpyd2OHx7yxlTGlZk7Q=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/tts-ggml-darwin-arm64@0.14.1",
+      "resolution": {
+        "integrity": "sha512-TMq+T5HEXQNILv/KehDNaombqH38ZUQ8c/kM+Lgi+r+zPHxyz+Fjfya1K/nXtyfC7UNfZCy7SPVZpV+PdX8DDg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/tts-ggml-darwin-x64@0.14.1",
+      "resolution": {
+        "integrity": "sha512-iVbu/NyAdl1qpsGAAQtAUWF0fae5MhGddUBiAjm5+D0fWtUTiXgBPraW/2QPYbn64VElbii/skZ9hpIKCxJHVA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/tts-ggml-linux-arm64@0.14.1",
+      "resolution": {
+        "integrity": "sha512-Ce66V34Nr5ClMP+OKWWRWR2vCS2BBtrFdH+HwrCbXK9wv1l1VcyAwhjN8CAvRj7UTZh3q+p1GXhwneDgagv1Pw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/tts-ggml-linux-x64@0.14.1",
+      "resolution": {
+        "integrity": "sha512-3qRQJ0p+zYrvlrskvnuyAekA9xG8UvE8dS9psteISOWO42r782r1Vvc4sxJW5uI+Vd0+BfwtX6joCpTp5j+rRA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/tts-ggml-win32-x64@0.14.1",
+      "resolution": {
+        "integrity": "sha512-9rECTATkIGIspZwluY7KrvP7h6B0KbDzqK9ofnEVMoIz7KLixZgi/gTAQ2VXLMZOZ9/bmCRI6YjMiWlnSOCJrg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/tts-ggml@0.14.1",
+      "resolution": {
+        "integrity": "sha512-uTZQhuGRGcqBMU1U3Z7dUuhh2Z3Ps6PVWFwpu2AbQDev3OGciP8g/kecYvVUR+JxrSDYuf5SutpyqpIQJYMQTg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/turbovec-ggml@0.3.1",
+      "resolution": {
+        "integrity": "sha512-WdknWoGspUc8faqlMacdj6l8Zm5hF/wQYfXuCXc3SX8h5bKhOIM4NRAFjF6rXc1TlCSwo+jgMSRLj0vAXIajNA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "@qvac/vla-ggml@0.34.1",
+      "resolution": {
+        "integrity": "sha512-IlMQIJG9/fqUny/YCP5m0/9K/JahqzzaB2EGNk3tFQRVhA4ncDKlTBkeEUCvtQp+Yoq/XKqwdimFlKQ3i0JnNQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-addon-resolve@1.12.0",
+      "resolution": {
+        "integrity": "sha512-MJHQVQXD2QI0O6Lq6kkRFARfJ2/vlS9NSHdK/aXtKn+0+ysbvFjjOIaKKvNXCBs3PBxX67rny81zo7ne/mceHg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "bare-pack"
+      ]
+    },
+    {
+      "package": "bare-buffer@3.7.3",
+      "resolution": {
+        "integrity": "sha512-77owW16RX6YgdOzddHtM0oGz8wsd0/F9k/0coz6TPmjUHnr/9FwWODVMNKwyYWM/a/ESdTum855nfQxnsKUygA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-bundle@1.12.0",
+      "resolution": {
+        "integrity": "sha512-5z++cPzR3Mz6zafYfu6DckvX3Xu9XxgNM9l8R6sSCnGqjyNhXKFHPjfoEYaVDFyo+p6B9PN55gcMkVgSUC20lw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "bare-pack"
+      ]
+    },
+    {
+      "package": "bare-cov@1.2.3",
+      "resolution": {
+        "integrity": "sha512-M9XAEUxk3KKMMD2g8WwbrR0grc25RhkS95XnW6+PksSQdN1C43gYSOa0fQeun5Vo6rvTv501FEYyERKA43EzWg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-debug-log@2.0.1",
+      "resolution": {
+        "integrity": "sha512-bL1NxTmuRHGaT6XmqsZjLH0nElNPQJdKLjubyL7LZpqlCQqmqQfIZgQX8uqbvJ1J3NdvF7dKUgQJe5KplCZx7g=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-encoding@1.0.3",
+      "resolution": {
+        "integrity": "sha512-Kqf+t/azs13lUeyK4Tb7ha4wdLRXKWCXQ8w1rVmt7KtoPCPdHD/Xwt7LBIsCSwwGglrcmblo5VOLa5avkJqULA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-env@3.0.1",
+      "resolution": {
+        "integrity": "sha512-BdoLvnzaWR0YyyJreEx4zG2Od0AC/s9JSZ+EXyMZKunpn8zEgR/dGv37hdFUaY1bjDkcRKvcKkFyJIwlJ0CaYA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-format@1.0.3",
+      "resolution": {
+        "integrity": "sha512-E/LJdhZ06VSWLlquAjJKZM2B+vLr7lluthTQ6H3H0KvrHMd+Zmdyy6+bW1IITd0x5tYa+C5AYSggyY5ojL9+sg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-fs@4.8.7",
+      "resolution": {
+        "integrity": "sha512-bNBjq+x9Wezp3risJs7TaPH3jjVnyFmmSSxfpES8tp9xjvL4t6Bk9v2nC+xm5lfxJeDzChK7NBryK+JciM/pfQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-host-parser@1.0.0",
+      "resolution": {
+        "integrity": "sha512-Tzb/ty4aliZzZmMETMzQQUYhVs8s8cLSIweoJEA03xkrDfpLUvEyOkaGWunAxRaDBXMskP0HFvjpxMPCuNh7Nw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "bare-pack"
+      ]
+    },
+    {
+      "package": "bare-http-parser@2.1.4",
+      "resolution": {
+        "integrity": "sha512-6CRjxqMdrEoKKBCS6FbdZUuVsRtyqq18BUae9l9N5okSV75S9lUAF9f5aFSKTNybBS/hcnlxFNocdpXbd2Ohaw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-http1@4.6.3",
+      "resolution": {
+        "integrity": "sha512-ZkQgU73JWPyjSKOWHeB2EV1HABokjbuwXLbqnsAfmVpy6Ox3Pq4y+A4+A3r15E2HrcybYDz3TCnRBIgUfTn3zw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-https@4.0.0",
+      "resolution": {
+        "integrity": "sha512-vLKYUY5OhNSwMCU8hImxeuTWJ+JKY4LAGda8xUAszhoQL/jiUrF0e8vdm1bz92EVw4ciZ7zXHYZNwz5hL7cYUg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-inspector@6.1.0",
+      "resolution": {
+        "integrity": "sha512-PRxmZ4gF+K3TLzGubgRFvzdECybTCSKackgNsAdd4e7SdvICxMkGj+p5iX7bSKYSmgDnxgCR+2Z6UXmWykKhvw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-lief@0.2.12",
+      "resolution": {
+        "integrity": "sha512-ISxOLlbZ6wTpsQxSaD6MwDIuTGcCVXCjsgicnPWs0MNfh4OU2JZm9kicYAdpObvOAXTJXbozUyFdk8XS0p3JIQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-link@4.5.0",
+      "resolution": {
+        "integrity": "sha512-4CkGBGiFhkmWKssS63oRtr2mFf+H075VnKeqJvD3ugsho40594yzVWKpMCi5NsnWnW3pMPBIXrcelmy7S+ysew=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-module-lexer@1.7.0",
+      "resolution": {
+        "integrity": "sha512-LD5eiVhDyiMRfMtxK3E+0SeL95nkLNl37YUccXWEaErmfkJi596OECtUoH3X+YPomthwW2oQEch9c7aOOJ4ePA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "bare-pack"
+      ]
+    },
+    {
+      "package": "bare-module-traverse@2.7.6",
+      "resolution": {
+        "integrity": "sha512-nhNAlbYhUApCofs05LMAvTXi2l3I3wJsBLWruVwRrFPVRPosn1kSP5LWZn3ZbSgDP07DbnK7NPSW/qGphpeCRg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "bare-pack"
+      ]
+    },
+    {
+      "package": "bare-module-traverse@2.8.0",
+      "resolution": {
+        "integrity": "sha512-aVcz40D0nhCcasafp43/f1agsD5e8PtEKrlItPcJuJRuEl8L+W2B4rJ8VaqmVlAwXSRzW6i4fiJaPxseMSzukA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-module@6.4.0",
+      "resolution": {
+        "integrity": "sha512-Yn4V5g5EqGQL4LYUOmt7fjKzj2JPWyJOqE3lPoeZwfUH5rk4CKUfZj6JhDwbzhBYCqqmUgjgQ5aY8cihAPILLA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-os@3.9.4",
+      "resolution": {
+        "integrity": "sha512-8ktmRKEyGd9FcTKT2iiYel2bBAUanxHCOQXb+SkU/rddYkLweTgcz+nD0slw3rIuRGVRJMGFCeobvUJtkLB1wQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-pack@3.1.0",
+      "resolution": {
+        "integrity": "sha512-T7p6HJLHIXTdxXqsIN4ggROG+x/oUEa7I98ObWbYhEG34hUoga06zoXPQQReGkhtGB62mujJGSqYAFUKj2y2rQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "bare-pack"
+      ]
+    },
+    {
+      "package": "bare-path@3.1.3",
+      "resolution": {
+        "integrity": "sha512-8r+FVU/o4zcFmpCDqbqAYhHHbtXPP+cyZKo7DRGRWc7OLlNs4TMaSQEpXL/sIdzyEG0M7RHw4B7xYMGrTc+qrg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-pipe@4.4.2",
+      "resolution": {
+        "integrity": "sha512-1GI7QpAOMisNkHnjLB5WeXyVcGNYYp1j9FTiv2tOy8yNhGJA4BpP86NHl8qUe9m57NEfmHuNrKKg+luMLa7Onw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-posix@1.0.2",
+      "resolution": {
+        "integrity": "sha512-JC9Uw5a31F8fnP5XOKGC02jUtRdPi4hisZIEnjBblR58a/vZx4LU+q4dUHhUtFE1VqhvzopRO4dCPTKW6dAuOw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-process@4.5.1",
+      "resolution": {
+        "integrity": "sha512-CaAvy1trputD49mtwfJ6G75vydhnirLrW/F3Sznp4H556e1uZn8YMo9ELicBTrGYy7RBNUgPl9bpB/ERzRCiDw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-rpc@1.5.0",
+      "resolution": {
+        "integrity": "sha512-R26nV7D6ObZXOpxK7MgBaiknaFmxnCGiqxHaFb26smvcfxH28CdWPXnMsrggheG+xhvQwdoWGuU9sygAFKW8Hg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-android-arm64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-ly8kRjL4NnI47SNRzzcnhxSLKHS2QXvtNgQgaEd1qxzUaOaI4eTBF7AfO44S60q4MRlSZqQQrquOmTyR8kT7rA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-android-arm@1.39.0",
+      "resolution": {
+        "integrity": "sha512-N7ms/FKtarqggQvrSw6vfhZq5n7EY31gQEQGwu5Hf1jQVIRcDxAnYGNZSa6Lt2jzLsUc7Wtj1kiwYr1az/O3gQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-android-ia32@1.39.0",
+      "resolution": {
+        "integrity": "sha512-Nw9+erDWmXPTlSY+mxHGKCR3c2a89sbvZbLAU20nTjtqHmYslEYQDQY09Nau9DH0xsbvzkR58YRpnPiM3M32Sg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-android-x64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-oJ0aSK565OCI2rv4TQdt+AXUx+LF/2dIh1J7YQLIVGUjYnCZUcBO1NcomiN2nJ1RmVbpiCjjgqfgrh9aaRJ7Xg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-darwin-arm64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-cjxTJcKg/ZvbRnMLfjpeRAni+P/yNSwIJA54fZr8rk23CW9Qnu9MOqUU6Atgp1Lg8v6zq8XT6G0xo/BnakQ8Nw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-darwin-x64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-uv0GXAkHt0zgo0niL9gRB0R5iUBJL2qsnyF8GFEsHjfWRnPFDONruTdeisTPg1DXb8Aw0SaYF0QsyXJf9HvDgw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-ios-arm64-simulator@1.39.0",
+      "resolution": {
+        "integrity": "sha512-2kaCFAN2Dgl3C9F7gzzkR+G+4/WdoqrZJJwFpMsWTrbtQ2C40LwAcROhwHEJa87rpDY8cwJ3cavowyCUeRUQMQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-ios-arm64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-lL1wgUsW6OjkDLjm3wt8vpxKf1bqNQ9pJXlMa08WOQ+kIvixt0cC8UgS9XTDn+1Tj6zwdbyt940r8R78mV3/QQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-ios-x64-simulator@1.39.0",
+      "resolution": {
+        "integrity": "sha512-lo7OfNNZjvt8WcCM+eIC4lZH9rc69FKTOvV+ipZAlo2XBwZRrOJKoVsrtdQjRFLF9A5pOrH05FmHSG884H4RYw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-linux-arm64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-+yDhwt86rjnTZeF7+nWgVE2hD+J6myQrzhhTWpU9e0IVjv5gll+uCbyvd2ev9+YQlDUHTE73z+eXsoKlm+0t+A=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-linux-x64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-baR1Zg5g1mEu3hfIaOOAieKkbEMtCpM4rLOJKKHjy1O477GvLWQGhxt3ycuXhgqVC0aVMclB7JhDoATXzZt6ww=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-win32-arm64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-H3DQlF5lp20lh4eYJFJShPPC0/e2vF70968rgs5UzEYC/qkGJxvQxbeYQP8MqKDLW55nT72rzlrMzeXJ8Rh44Q=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime-win32-x64@1.39.0",
+      "resolution": {
+        "integrity": "sha512-AuZcSCYp95AA8DRPbQH+AwHZM2Mo3MV0x1s9lZkP4Lf3FSlsbaGpE4AlkHEc97ksuUWN2mTwT1wc6514BK0QTw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-runtime@1.39.0",
+      "resolution": {
+        "integrity": "sha512-VxibJjbpHpZdPbvTWZfqji7RuYOrqTu3gxT8W7K+yJwrl9X/MLLb3M9T7ArXG/ZPt9YGSin8fQfdxE1WIbZDaw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-signals@5.0.1",
+      "resolution": {
+        "integrity": "sha512-cdClWq35Tpjm/8C4h6gajbxWhODmSlDZI+8UMvF+1fwC/syrRlMDrTyksEzeWhD1lWhEc1DH3OPZBdUq0YAqgA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-stream@2.13.3",
+      "resolution": {
+        "integrity": "sha512-Kc+brLqvEqGkjyfiwJmImAOqLZL7OsoLKuavx+hJjgVV3nLTOjloJyPMFxjUPerGGHrNH0fLU06jjykMLWrERQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "bare-pack"
+      ]
+    },
+    {
+      "package": "bare-structured-clone@2.0.1",
+      "resolution": {
+        "integrity": "sha512-F/n/etzjf4YlW4OCF0kpe0H6UOcCXZg0LrPMCY2dP9fg2R7fME5crkmQlM1Hl62iKipMQFaT9S2eSyx0tBCJ8g=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-stylize@0.0.1",
+      "resolution": {
+        "integrity": "sha512-l3MjmIl476bWijYWf3RbE+osl4iuXSOMudzp0vAqzIK7gPgn/+G3oAxp8Oin9CFF911KBP0LO9kts8Ci8mGZaQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-subprocess@6.2.3",
+      "resolution": {
+        "integrity": "sha512-Qz9T1Ej+xTdsWdh5uTL4CSaMtUlcK+Hji+6QktP8kWWHc91N3V79OsjUigaYWdBSpoPf8ZgGeXAXkn7T2LXimQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-tcp@2.6.1",
+      "resolution": {
+        "integrity": "sha512-8f8UFP7O27gIGaVWJPysQ2am8LSD6YCuVSbnTbOrQjUD0RkWEZexvi2Q66P99MLxSephlyjoU0mLxWmozRJMnA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-tls@4.2.0",
+      "resolution": {
+        "integrity": "sha512-skWnOwNHYsOEX7ln1hAuOBJ7WZR/6cEniPXck+0cEvzlDh7jAbR3JSZm0NsjRDYgv2TpeuiadasQPZ79AtaIAg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-type-stripper@0.1.7",
+      "resolution": {
+        "integrity": "sha512-kiYTY1PqJnCQmaGT4Q23gskKCTtxqinPdA0SKMO80rjyLMdZhkT+mALf+/UryvovV6ysXtYXGSNPZR4wFhCI/g=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-type@1.6.0",
+      "resolution": {
+        "integrity": "sha512-MxcXJP14DYFVQVmsKuROEuFsevwbf80kyWnai3cd8nio2OIjSkoYq+60KK31OE6LyIrXq190ER1MNcmUpVEmYA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-url@2.5.8",
+      "resolution": {
+        "integrity": "sha512-G5KTe5Bj6z5pqIxcn3lWlIFIv0rkXbccx0T0Xuf7t4RapfSWvFlcVbrwYXxFZ00PC4lp57OCIk6uXP/r3GbpDw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "bare-pack"
+      ]
+    },
+    {
+      "package": "bare-utils@1.6.1",
+      "resolution": {
+        "integrity": "sha512-k3yAod0yDg/qctLnbhefmtwdufkzbpDFqmcympxenmRwGk7euZ0ll6gha2bC6rM230G5XS5BHyzcHyYSuXcfzQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-v8-to-istanbul@1.0.4",
+      "resolution": {
+        "integrity": "sha512-aYdse9SdVep4NT18jyMehBShfZgvyQ36Tm+oha2nQIHGcxvdBk0xZLbcYsDPzCTqGdJ5SfXa3VvZUSWyoa3L4w=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-ws@3.3.0",
+      "resolution": {
+        "integrity": "sha512-q91Bom9rttEn6DH7b7Bgsnj1h7gXZBSyX8cRNJiR3pCuaZpddZucybWTJMMexU39cnuMjwNmqxFcpwTykOQ/bg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "bare-zlib@1.4.2",
+      "resolution": {
+        "integrity": "sha512-ZnEEAQIZ+jGlRTHrCs7rgpR+ilIhUMRdJFAHZMEkAgLeAQQysHCbaY71/DHCx1wyX5xisT9vGUjbZfeu5y7fIw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "brittle@3.19.1",
+      "resolution": {
+        "integrity": "sha512-4Ted1Mt9o9B6oIA6ImJJCtB/Fv++ZO3IDNQgRcHOXWSYGRUidgxchaGrUBaRn+4mlneXrgInPkCPzi0jO8qKbA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "corestore@7.16.1",
+      "resolution": {
+        "integrity": "sha512-Zk2lirmXxNKxdKp7aqObnPxQKUzc+DmAfzff45EZDxSeW2k8UbXlEEPrg35Xme5OC6E/ZkZgSZaAe3Ki9NI44w=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "globbie@1.0.6",
+      "resolution": {
+        "integrity": "sha512-GcxSSfWinZNZNW3+RsPBi2nW4jJcUJsOKiJvuXoeO3Y8pdd045NVPILCAoNCzYUsPw5XAUA/GXwRXF+ABcAeOQ=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "hypercore-storage@3.4.0",
+      "resolution": {
+        "integrity": "sha512-qwqW0QSH2YQW0/7T8WdHSmQBPqz3IbGcbqysJnnYgPvIp17Qr0CFD7bRGC/b9vo4FPBiW4QV9vytmkfCYJRr9A=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "hypercore@11.40.5",
+      "resolution": {
+        "integrity": "sha512-v1zxAOb5HOp6Z8PIsiIwebaA6BoUgDVX8LbZjQCLyWJBf/Zb+mHZ81op5HKoDN3SUdJHccUTEYD0qEduI+ZqHg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "hyperdrive@13.3.4",
+      "resolution": {
+        "integrity": "sha512-cbh4Zoov2l6GMn6NCYs8VNBzPU3C2M5/otOjIR1qagsrLbKZsfSC4Q7ryTbnDrj8FK32Jkdo0jLU1NeRmTkj3Q=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "picomatch@4.0.7",
+      "resolution": {
+        "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "react-native-bare-kit@0.16.0",
+      "resolution": {
+        "integrity": "sha512-j3jlvsf+q2506a4+6apKtJsj/TzywAdC/QGPTgBuEkh61bYDJxaZYROnqgRcewfH1U9As6RVpJuO98VdRaKEcg=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk",
+        "react-native-bare-kit"
+      ]
+    },
+    {
+      "package": "rocksdb-native@3.20.0",
+      "resolution": {
+        "integrity": "sha512-j10On3+wN6AnzyS8JAx59q3xoHNkgZcr9ZA66kRcZBjyJWv/QNYMhrTuNcf461q57Qf3Cf6Y4RsoC1v/h0o1bA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "same-object@1.0.2",
+      "resolution": {
+        "integrity": "sha512-csHWhvUsLbIOHDM/nP+KHWM+BLPsIzWkFa8HbzaI0G7BqKXgx+7FJpKTGgLXyz5amfdY2OVBcmXTqYOMEk04og=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "semver@7.8.6",
+      "resolution": {
+        "integrity": "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "test-tmp@1.4.0",
+      "resolution": {
+        "integrity": "sha512-GVggxGg+jXqP2Wbju50JVLo+9E+nIOPPyWqgr63EbOnNItIKu1cEbJpTWAJeflnyGqXOtcMI7ijHRp88GUkfDA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "tmatch@5.0.0",
+      "resolution": {
+        "integrity": "sha512-Ib9OtBkpHn07tXP04SlN1SYRxFgTk6wSM2EBmjjxug4u5RXPRVLkdFJSS1PmrQidaSB8Lru9nRtViQBsbxzE5Q=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "v8-to-istanbul@9.3.0",
+      "resolution": {
+        "integrity": "sha512-kiGUalWN+rgBJ/1OHZsBtU4rXZOfj/7rKQxULKlIzwzQSvMJUUNgPwJEEh7gU6xEVxC0ahoOBvN2YI8GH6FNgA=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    },
+    {
+      "package": "zod@4.6.5",
+      "resolution": {
+        "integrity": "sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q=="
+      },
+      "reachableFromMobile": true,
+      "reachableFromNewDeclaredEntries": [
+        "@qvac/sdk"
+      ]
+    }
+  ],
+  "snapshotEdgeChanges": [
+    {
+      "snapshot": "@expo/cli@54.0.25(expo-router@6.0.24)(expo@54.0.35)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(typescript@5.9.3)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "optionalDependencies": {
+          "root": {
+            "expo-router": "6.0.24(imfpke4miqwdc2zkon2o3zn6pi)",
+            "react-native": "0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0)"
+          },
+          "mini": {
+            "expo-router": "6.0.24(ktnpdh73vzsz73wfzn7vtublam)",
+            "react-native": "0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0)"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "@expo/metro-config@54.0.16(expo@54.0.35)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "optionalDependencies": {
+          "root": {
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.7))(react@19.2.7)(typescript@5.9.3)"
+          },
+          "mini": {
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "@expo/prebuild-config@54.0.8(expo@54.0.35)(typescript@5.9.3)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "@expo/config": "12.0.13",
+            "@expo/config-plugins": "54.0.4",
+            "@expo/config-types": "54.0.10",
+            "@expo/image-utils": "0.8.14(typescript@5.9.3)",
+            "@expo/json-file": "10.2.0",
+            "@react-native/normalize-colors": "0.81.5",
+            "debug": "4.4.3",
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.7))(react@19.2.7)(typescript@5.9.3)",
+            "resolve-from": "5.0.0",
+            "semver": "7.8.1",
+            "xml2js": "0.6.0"
+          },
+          "mini": {
+            "@expo/config": "12.0.13",
+            "@expo/config-plugins": "54.0.4",
+            "@expo/config-types": "54.0.10",
+            "@expo/image-utils": "0.8.14(typescript@5.9.3)",
+            "@expo/json-file": "10.2.0",
+            "@react-native/normalize-colors": "0.81.5",
+            "debug": "4.4.3",
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)",
+            "resolve-from": "5.0.0",
+            "semver": "7.8.1",
+            "xml2js": "0.6.0"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "babel-preset-expo@54.0.11(@babel/core@7.29.7)(@babel/runtime@7.29.7)(expo@54.0.35)(react-refresh@0.14.2)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "optionalDependencies": {
+          "root": {
+            "@babel/runtime": "7.29.7",
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.7))(react@19.2.7)(typescript@5.9.3)"
+          },
+          "mini": {
+            "@babel/runtime": "7.29.7",
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-ansi-escapes@2.2.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          },
+          "mini": {
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-crypto@1.15.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-assert": "1.2.0(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          },
+          "mini": {
+            "bare-assert": "1.2.0(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-fetch@3.0.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-form-data": "1.2.2(bare-abort-controller@1.1.2)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-http1": "4.5.6(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-url@2.4.3)",
+            "bare-https": "3.0.0(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))(bare-url@2.4.3)",
+            "bare-mime": "1.0.0",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-url": "2.4.3",
+            "bare-zlib": "1.3.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          },
+          "mini": {
+            "bare-form-data": "1.2.2(bare-abort-controller@1.1.2)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-http1": "4.5.6(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-url@2.4.3)",
+            "bare-https": "3.0.0(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))(bare-url@2.4.3)",
+            "bare-mime": "1.0.0",
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-url": "2.4.3",
+            "bare-zlib": "1.3.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-form-data@1.2.2(bare-abort-controller@1.1.2)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-buffer": "3.6.0",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          },
+          "mini": {
+            "bare-buffer": "3.6.0",
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-fs@4.7.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-events": "2.8.3(bare-abort-controller@1.1.2)",
+            "bare-path": "3.0.1",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.8.3(bare-abort-controller@1.1.2))",
+            "bare-url": "2.4.3",
+            "fast-fifo": "1.3.2"
+          },
+          "mini": {
+            "bare-events": "2.9.1(bare-abort-controller@1.1.2)",
+            "bare-path": "3.0.1",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-url": "2.4.3",
+            "fast-fifo": "1.3.2"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-http1@4.5.6(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-url@2.4.3)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-events": "2.9.1(bare-abort-controller@1.1.2)",
+            "bare-http-parser": "1.1.4",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-tcp": "2.2.13(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)"
+          },
+          "mini": {
+            "bare-events": "2.9.1(bare-abort-controller@1.1.2)",
+            "bare-http-parser": "1.1.4",
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-tcp": "2.2.13(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-net@2.3.2(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-events": "2.9.1(bare-abort-controller@1.1.2)",
+            "bare-pipe": "4.1.5(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-tcp": "2.2.13(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)"
+          },
+          "mini": {
+            "bare-events": "2.9.1(bare-abort-controller@1.1.2)",
+            "bare-pipe": "4.1.5(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "bare-tcp": "2.2.13(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-rpc@1.3.2(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "b4a": "1.8.1",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "compact-encoding": "3.1.0",
+            "safety-catch": "1.0.3"
+          },
+          "mini": {
+            "b4a": "1.8.1",
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+            "compact-encoding": "3.1.0",
+            "safety-catch": "1.0.3"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-signals@4.2.0(bare-abort-controller@1.1.2)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-events": "2.8.3(bare-abort-controller@1.1.2)",
+            "bare-os": "3.9.1"
+          },
+          "mini": {
+            "bare-events": "2.9.1(bare-abort-controller@1.1.2)",
+            "bare-os": "3.9.1"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-tcp@2.2.13(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-dns": "2.1.4",
+            "bare-events": "2.9.1(bare-abort-controller@1.1.2)",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          },
+          "mini": {
+            "bare-dns": "2.1.4",
+            "bare-events": "2.9.1(bare-abort-controller@1.1.2)",
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-tls@3.1.5(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-net": "2.3.2(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          },
+          "mini": {
+            "bare-net": "2.3.2(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "bare-zlib@1.3.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-stream": "2.13.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          },
+          "mini": {
+            "bare-stream": "2.13.3(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)(bare-events@2.9.1(bare-abort-controller@1.1.2))"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "expo-build-properties@1.0.10(expo@54.0.35)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "ajv": "8.20.0",
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.7))(react@19.2.7)(typescript@5.9.3)",
+            "semver": "7.8.1"
+          },
+          "mini": {
+            "ajv": "8.20.0",
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)",
+            "semver": "7.8.1"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "expo-device@8.0.10(expo@54.0.35)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.7))(react@19.2.7)(typescript@5.9.3)",
+            "ua-parser-js": "0.7.41"
+          },
+          "mini": {
+            "expo": "54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)",
+            "ua-parser-js": "0.7.41"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "expo@54.0.35(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "optionalDependencies": {
+          "root": {
+            "@expo/metro-runtime": "6.1.2(expo@54.0.35)(react-dom@19.1.0(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)"
+          },
+          "mini": {
+            "@expo/metro-runtime": "6.1.2(expo@54.0.35)(react-dom@19.2.7(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)"
+          }
+        }
+      }
+    },
+    {
+      "snapshot": "hyperschema@1.21.0(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+      "reachableFromMobile": true,
+      "reachableFromWebServerCore": false,
+      "changes": {
+        "dependencies": {
+          "root": {
+            "bare-fs": "4.7.1(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+            "compact-encoding": "3.1.0",
+            "generate-object-property": "2.0.0",
+            "generate-string": "1.0.1"
+          },
+          "mini": {
+            "bare-fs": "4.8.7(bare-abort-controller@1.1.2)(bare-buffer@3.6.0)",
+            "compact-encoding": "3.1.0",
+            "generate-object-property": "2.0.0",
+            "generate-string": "1.0.1"
+          }
+        }
+      }
+    }
+  ],
+  "optionalFlagChanges": {
+    "count": 289,
+    "snapshots": [
+      "@babel/plugin-transform-template-literals@7.29.7(@babel/core@7.29.7)",
+      "@egjs/hammerjs@2.0.17",
+      "@electron-forge/plugin-base@7.11.1",
+      "@electron-forge/shared-types@7.11.1",
+      "@electron-forge/tracer@7.11.1",
+      "@electron/asar@3.4.1",
+      "@electron/get@3.1.0",
+      "@electron/node-gyp@https://codeload.github.com/electron/node-gyp/tar.gz/06b29aafb7708acef8b3669835c8a7857ebc92d2",
+      "@electron/notarize@2.5.0",
+      "@electron/osx-sign@1.3.3",
+      "@electron/packager@18.4.4",
+      "@electron/rebuild@3.7.2",
+      "@electron/universal@2.0.3",
+      "@electron/windows-sign@1.2.2",
+      "@gar/promisify@1.1.3",
+      "@img/colour@1.1.0",
+      "@malept/cross-spawn-promise@2.0.0",
+      "@npmcli/fs@2.1.2",
+      "@npmcli/move-file@2.0.1",
+      "@playwright/test@1.58.2",
+      "@radix-ui/primitive@1.1.3",
+      "@radix-ui/react-compose-refs@1.1.2(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-context@1.1.2(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-direction@1.1.1(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-focus-guards@1.1.3(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-id@1.1.1(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-slot@1.2.0(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-slot@1.2.3(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-use-callback-ref@1.1.1(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-use-controllable-state@1.2.2(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-use-effect-event@0.0.2(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-use-escape-keydown@1.1.1(@types/react@19.1.17)(react@19.1.0)",
+      "@radix-ui/react-use-layout-effect@1.1.1(@types/react@19.1.17)(react@19.1.0)",
+      "@react-native/babel-plugin-codegen@0.85.3(@babel/core@7.29.7)",
+      "@react-native/babel-preset@0.85.3(@babel/core@7.29.7)",
+      "@react-native/codegen@0.85.3(@babel/core@7.29.7)",
+      "@react-native/js-polyfills@0.85.3",
+      "@react-native/metro-babel-transformer@0.85.3(@babel/core@7.29.7)",
+      "@react-native/metro-config@0.85.3(@babel/core@7.29.7)",
+      "@react-native/normalize-colors@0.74.89",
+      "@react-navigation/bottom-tabs@7.16.2(@react-navigation/native@7.2.5(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-safe-area-context@5.6.2(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-screens@4.16.0(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "@react-navigation/core@7.17.5(react@19.1.0)",
+      "@react-navigation/elements@2.9.19(@react-navigation/native@7.2.5(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-safe-area-context@5.6.2(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "@react-navigation/native-stack@7.16.0(@react-navigation/native@7.2.5(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-safe-area-context@5.6.2(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-screens@4.16.0(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "@react-navigation/native@7.2.5(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "@react-navigation/routers@7.5.5",
+      "@sindresorhus/is@4.6.0",
+      "@szmarczak/http-timer@4.0.6",
+      "@tootallnate/once@2.0.1",
+      "@types/cacheable-request@6.0.3",
+      "@types/hammerjs@2.0.46",
+      "@types/http-cache-semantics@4.2.0",
+      "@types/keyv@3.1.4",
+      "@types/responselike@1.0.3",
+      "abbrev@1.1.1",
+      "agent-base@6.0.2",
+      "agentkeepalive@4.6.0",
+      "aggregate-error@3.1.0",
+      "ansi-escapes@5.0.0",
+      "aria-hidden@1.2.6",
+      "at-least-node@1.0.0",
+      "author-regex@1.0.0",
+      "babel-plugin-syntax-hermes-parser@0.33.3",
+      "bluebird@3.7.2",
+      "boolean@3.2.0",
+      "buffer-crc32@0.2.13",
+      "cacache@16.1.3",
+      "cacheable-lookup@5.0.4",
+      "cacheable-request@7.0.4",
+      "chownr@2.0.0",
+      "chrome-trace-event@1.0.4",
+      "clean-stack@2.2.0",
+      "cli-cursor@3.1.0",
+      "cli-cursor@4.0.0",
+      "cli-truncate@3.1.0",
+      "clone-response@1.0.3",
+      "color-string@1.9.1",
+      "color@4.2.3",
+      "colorette@2.0.20",
+      "commander@5.1.0",
+      "commander@9.5.0",
+      "compare-version@0.1.2",
+      "cross-dirname@0.1.0",
+      "cross-fetch@3.2.0(encoding@0.1.13)",
+      "css-in-js-utils@3.1.0",
+      "decode-uri-component@0.2.2",
+      "defer-to-connect@2.0.1",
+      "define-data-property@1.1.4",
+      "define-properties@1.2.1",
+      "detect-node-es@1.1.0",
+      "detect-node@2.1.0",
+      "dir-compare@4.2.0",
+      "env-paths@2.2.1",
+      "err-code@2.0.3",
+      "error-ex@1.3.4",
+      "es-define-property@1.0.1",
+      "es6-error@4.1.1",
+      "eventemitter3@5.0.4",
+      "expo-linking@8.0.12(expo@54.0.35)(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "extract-zip@2.0.1",
+      "fbjs-css-vars@1.0.2",
+      "fbjs@3.0.5(encoding@0.1.13)",
+      "fd-slicer@1.1.0",
+      "filename-reserved-regex@2.0.0",
+      "filenamify@4.3.0",
+      "filter-obj@1.1.0",
+      "find-up@2.1.0",
+      "flora-colossus@2.0.0",
+      "fs-extra@10.1.0",
+      "fs-extra@11.4.1",
+      "fs-extra@8.1.0",
+      "fs-extra@9.1.0",
+      "fs-minipass@2.1.0",
+      "galactus@1.0.0",
+      "get-nonce@1.0.1",
+      "get-package-info@1.0.0",
+      "get-stream@5.2.0",
+      "glob@8.1.0",
+      "global-agent@3.0.0",
+      "globalthis@1.0.4",
+      "gopd@1.2.0",
+      "got@11.8.6",
+      "has-property-descriptors@1.0.2",
+      "hermes-estree@0.33.3",
+      "hermes-parser@0.33.3",
+      "hoist-non-react-statics@3.3.2",
+      "hosted-git-info@2.8.9",
+      "http-cache-semantics@4.2.0",
+      "http-proxy-agent@5.0.0",
+      "http2-wrapper@1.0.3",
+      "https-proxy-agent@5.0.1",
+      "humanize-ms@1.2.1",
+      "hyphenate-style-name@1.1.0",
+      "indent-string@4.0.0",
+      "infer-owner@1.0.4",
+      "inline-style-prefixer@7.0.1",
+      "ip-address@10.7.2",
+      "is-arrayish@0.2.1",
+      "is-arrayish@0.3.4",
+      "is-fullwidth-code-point@4.0.0",
+      "is-interactive@1.0.0",
+      "is-lambda@1.0.1",
+      "is-unicode-supported@0.1.0",
+      "isbinaryfile@4.0.10",
+      "json-buffer@3.0.1",
+      "json-stringify-safe@5.0.1",
+      "jsonfile@4.0.0",
+      "jsonfile@6.2.1",
+      "junk@3.1.0",
+      "keyv@4.5.4",
+      "listr2@7.0.2",
+      "load-json-file@2.0.0",
+      "locate-path@2.0.0",
+      "lodash.get@4.4.2",
+      "log-symbols@4.1.0",
+      "log-update@5.0.1",
+      "lowercase-keys@2.0.0",
+      "lru-cache@7.18.3",
+      "make-fetch-happen@10.2.1",
+      "matcher@3.0.0",
+      "memoize-one@6.0.0",
+      "metro-babel-transformer@0.84.4",
+      "metro-cache-key@0.84.4",
+      "metro-cache@0.84.4",
+      "metro-config@0.84.4",
+      "metro-core@0.84.4",
+      "metro-file-map@0.84.4",
+      "metro-minify-terser@0.84.4",
+      "metro-resolver@0.84.4",
+      "metro-runtime@0.84.4",
+      "metro-source-map@0.84.4",
+      "metro-symbolicate@0.84.4",
+      "metro-transform-plugins@0.84.4",
+      "metro-transform-worker@0.84.4",
+      "metro@0.84.4",
+      "mimic-fn@2.1.0",
+      "mimic-response@1.0.1",
+      "minimatch@5.1.9",
+      "minipass-collect@1.0.2",
+      "minipass-fetch@2.1.2",
+      "minipass-flush@1.0.7",
+      "minipass-pipeline@1.2.4",
+      "minipass-sized@1.0.3",
+      "minipass@3.3.6",
+      "minipass@5.0.0",
+      "minizlib@2.1.2",
+      "node-api-version@0.2.1",
+      "node-fetch@2.7.0(encoding@0.1.13)",
+      "nopt@6.0.0",
+      "normalize-package-data@2.5.0",
+      "normalize-url@6.1.0",
+      "ob1@0.84.4",
+      "object-keys@1.1.1",
+      "onetime@5.1.2",
+      "ora@5.4.1",
+      "p-cancelable@2.1.1",
+      "p-limit@1.3.0",
+      "p-locate@2.0.0",
+      "p-map@4.0.0",
+      "p-try@1.0.0",
+      "parse-author@2.0.0",
+      "parse-json@2.2.0",
+      "path-exists@3.0.0",
+      "path-type@2.0.0",
+      "pe-library@1.0.1",
+      "pend@1.2.0",
+      "playwright-core@1.58.2",
+      "playwright@1.58.2",
+      "postject@1.0.0-alpha.6",
+      "prettier@3.8.3",
+      "proc-log@2.0.1",
+      "promise-inflight@1.0.1",
+      "promise-retry@2.0.1",
+      "promise@7.3.1",
+      "query-string@7.1.3",
+      "quick-lru@5.1.1",
+      "react-fast-compare@3.2.2",
+      "react-freeze@1.0.4(react@19.1.0)",
+      "react-is@16.13.1",
+      "react-is@19.2.6",
+      "react-native-gesture-handler@2.28.0(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "react-native-is-edge-to-edge@1.3.1(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "react-native-reanimated@4.1.7(react-native-worklets@0.8.3(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "react-native-safe-area-context@5.6.2(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "react-native-screens@4.16.0(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "react-native-worklets@0.8.3(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(react-native@0.81.5(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)",
+      "react-remove-scroll-bar@2.3.8(@types/react@19.1.17)(react@19.1.0)",
+      "react-remove-scroll@2.7.2(@types/react@19.1.17)(react@19.1.0)",
+      "react-style-singleton@2.2.3(@types/react@19.1.17)(react@19.1.0)",
+      "read-binary-file-arch@1.0.6",
+      "read-pkg-up@2.0.0",
+      "read-pkg@2.0.0",
+      "resedit@2.0.3",
+      "resolve-alpn@1.2.1",
+      "responselike@2.0.1",
+      "restore-cursor@3.1.0",
+      "restore-cursor@4.0.0",
+      "retry@0.12.0",
+      "rfdc@1.4.1",
+      "roarr@2.15.4",
+      "safer-buffer@2.1.2",
+      "scheduler@0.27.0",
+      "semver-compare@1.0.0",
+      "semver@5.7.2",
+      "semver@7.6.3",
+      "serialize-error@7.0.1",
+      "server-only@0.0.1",
+      "setimmediate@1.0.5",
+      "sf-symbols-typescript@2.2.0",
+      "shallowequal@1.1.0",
+      "sharp@0.34.5",
+      "simple-swizzle@0.2.4",
+      "slice-ansi@5.0.0",
+      "smart-buffer@4.2.0",
+      "socks-proxy-agent@7.0.0",
+      "socks@2.8.10",
+      "spdx-correct@3.2.0",
+      "spdx-exceptions@2.5.0",
+      "spdx-expression-parse@3.0.1",
+      "spdx-license-ids@3.0.24",
+      "split-on-first@1.1.0",
+      "sprintf-js@1.1.3",
+      "ssri@9.0.1",
+      "strict-uri-encode@2.0.0",
+      "strip-bom@3.0.0",
+      "strip-outer@1.0.1",
+      "styleq@0.1.3",
+      "sumchecker@3.0.1",
+      "tar@6.2.1",
+      "terser@5.51.2",
+      "tr46@0.0.3",
+      "trim-repeated@1.0.0",
+      "type-fest@0.13.1",
+      "type-fest@1.4.0",
+      "ua-parser-js@1.0.41",
+      "unique-filename@2.0.1",
+      "unique-slug@3.0.0",
+      "universalify@0.1.2",
+      "universalify@2.0.1",
+      "use-callback-ref@1.3.3(@types/react@19.1.17)(react@19.1.0)",
+      "use-latest-callback@0.2.6(react@19.1.0)",
+      "use-sidecar@1.1.3(@types/react@19.1.17)(react@19.1.0)",
+      "use-sync-external-store@1.6.0(react@19.1.0)",
+      "validate-npm-package-license@3.0.4",
+      "warn-once@0.1.1",
+      "webidl-conversions@3.0.1",
+      "whatwg-url@5.0.0",
+      "yallist@4.0.0",
+      "yauzl@2.10.0"
+    ],
+    "skippedInFrozenInstall": []
+  },
+  "frozenInstallInventory": {
+    "lockSnapshots": 1404,
+    "installedVirtualStorePackages": 1297,
+    "skipped": [
+      "@emnapi/runtime@1.10.0",
+      "@esbuild/aix-ppc64@0.28.0",
+      "@esbuild/android-arm64@0.28.0",
+      "@esbuild/android-arm@0.28.0",
+      "@esbuild/android-x64@0.28.0",
+      "@esbuild/darwin-arm64@0.28.0",
+      "@esbuild/darwin-x64@0.28.0",
+      "@esbuild/freebsd-arm64@0.28.0",
+      "@esbuild/freebsd-x64@0.28.0",
+      "@esbuild/linux-arm64@0.28.0",
+      "@esbuild/linux-arm@0.28.0",
+      "@esbuild/linux-ia32@0.28.0",
+      "@esbuild/linux-loong64@0.28.0",
+      "@esbuild/linux-mips64el@0.28.0",
+      "@esbuild/linux-ppc64@0.28.0",
+      "@esbuild/linux-riscv64@0.28.0",
+      "@esbuild/linux-s390x@0.28.0",
+      "@esbuild/netbsd-arm64@0.28.0",
+      "@esbuild/netbsd-x64@0.28.0",
+      "@esbuild/openbsd-arm64@0.28.0",
+      "@esbuild/openbsd-x64@0.28.0",
+      "@esbuild/openharmony-arm64@0.28.0",
+      "@esbuild/sunos-x64@0.28.0",
+      "@esbuild/win32-arm64@0.28.0",
+      "@esbuild/win32-ia32@0.28.0",
+      "@esbuild/win32-x64@0.28.0",
+      "@img/sharp-darwin-arm64@0.34.5",
+      "@img/sharp-darwin-x64@0.34.5",
+      "@img/sharp-libvips-darwin-arm64@1.2.4",
+      "@img/sharp-libvips-darwin-x64@1.2.4",
+      "@img/sharp-libvips-linux-arm64@1.2.4",
+      "@img/sharp-libvips-linux-arm@1.2.4",
+      "@img/sharp-libvips-linux-ppc64@1.2.4",
+      "@img/sharp-libvips-linux-riscv64@1.2.4",
+      "@img/sharp-libvips-linux-s390x@1.2.4",
+      "@img/sharp-libvips-linuxmusl-arm64@1.2.4",
+      "@img/sharp-linux-arm64@0.34.5",
+      "@img/sharp-linux-arm@0.34.5",
+      "@img/sharp-linux-ppc64@0.34.5",
+      "@img/sharp-linux-riscv64@0.34.5",
+      "@img/sharp-linux-s390x@0.34.5",
+      "@img/sharp-linuxmusl-arm64@0.34.5",
+      "@img/sharp-wasm32@0.34.5",
+      "@img/sharp-win32-arm64@0.34.5",
+      "@img/sharp-win32-ia32@0.34.5",
+      "@img/sharp-win32-x64@0.34.5",
+      "@next/swc-darwin-arm64@15.5.19",
+      "@next/swc-darwin-x64@15.5.19",
+      "@next/swc-linux-arm64-gnu@15.5.19",
+      "@next/swc-linux-arm64-musl@15.5.19",
+      "@next/swc-win32-arm64-msvc@15.5.19",
+      "@next/swc-win32-x64-msvc@15.5.19",
+      "@node-rs/argon2-android-arm-eabi@2.2.2",
+      "@node-rs/argon2-android-arm64@2.2.2",
+      "@node-rs/argon2-darwin-arm64@2.2.2",
+      "@node-rs/argon2-darwin-x64@2.2.2",
+      "@node-rs/argon2-freebsd-x64@2.2.2",
+      "@node-rs/argon2-linux-arm-gnueabihf@2.2.2",
+      "@node-rs/argon2-linux-arm64-gnu@2.2.2",
+      "@node-rs/argon2-linux-arm64-musl@2.2.2",
+      "@node-rs/argon2-win32-arm64-msvc@2.2.2",
+      "@node-rs/argon2-win32-ia32-msvc@2.2.2",
+      "@node-rs/argon2-win32-x64-msvc@2.2.2",
+      "@qvac/asr-ggml-darwin-arm64@0.11.2",
+      "@qvac/asr-ggml-darwin-x64@0.11.2",
+      "@qvac/asr-ggml-linux-arm64@0.11.2",
+      "@qvac/asr-ggml-win32-x64@0.11.2",
+      "@qvac/audiogen-ggml-darwin-arm64@0.9.1",
+      "@qvac/audiogen-ggml-darwin-x64@0.9.1",
+      "@qvac/audiogen-ggml-linux-arm64@0.9.1",
+      "@qvac/audiogen-ggml-win32-x64@0.9.1",
+      "@qvac/diffusion-cpp-darwin-arm64@0.31.0",
+      "@qvac/diffusion-cpp-darwin-x64@0.31.0",
+      "@qvac/diffusion-cpp-linux-arm64@0.31.0",
+      "@qvac/diffusion-cpp-win32-x64@0.31.0",
+      "@qvac/fabric-darwin-arm64@0.25.0",
+      "@qvac/fabric-darwin-x64@0.25.0",
+      "@qvac/fabric-linux-arm64@0.25.0",
+      "@qvac/fabric-win32-x64@0.25.0",
+      "@qvac/tts-ggml-darwin-arm64@0.14.1",
+      "@qvac/tts-ggml-darwin-x64@0.14.1",
+      "@qvac/tts-ggml-linux-arm64@0.14.1",
+      "@qvac/tts-ggml-win32-x64@0.14.1",
+      "bare-runtime-android-arm64@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-android-arm@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-android-ia32@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-android-x64@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-darwin-arm64@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-darwin-x64@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-ios-arm64-simulator@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-ios-arm64@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-ios-x64-simulator@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-linux-arm64@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-win32-arm64@1.39.0(bare-url@2.5.8)",
+      "bare-runtime-win32-x64@1.39.0(bare-url@2.5.8)",
+      "fsevents@2.3.2",
+      "fsevents@2.3.3",
+      "lightningcss-android-arm64@1.32.0",
+      "lightningcss-darwin-arm64@1.32.0",
+      "lightningcss-darwin-x64@1.32.0",
+      "lightningcss-freebsd-x64@1.32.0",
+      "lightningcss-linux-arm-gnueabihf@1.32.0",
+      "lightningcss-linux-arm64-gnu@1.32.0",
+      "lightningcss-linux-arm64-musl@1.32.0",
+      "lightningcss-win32-arm64-msvc@1.32.0",
+      "lightningcss-win32-x64-msvc@1.32.0",
+      "require-asset@1.2.2(bare-url@2.5.8)"
+    ],
+    "pendingBuilds": [],
+    "noOptionalFlagChangedPackageSkipped": true
+  },
+  "peerWarnings": [
+    "react-dom@19.2.7 requires react@^19.2.7, found 19.1.0 (optional Expo peer branch)",
+    "@types/react-dom@19.2.3 requires @types/react@^19.2.0, found 19.1.17"
+  ],
+  "warnings": [
+    "13 deprecated subdependencies; see lock-generation log",
+    "existing git-hosted @electron/node-gyp requires preparation; scripts intentionally ignored during lock-only resolution"
+  ],
+  "approvalReferences": [
+    "55f5877366e94d31aca41e7bc0099504",
+    "a025702e887349c9a594ff836a64fef4",
+    "d9637070161540b9a0b9f5d1a4158abe"
+  ],
+  "verificationEnvironment": {
+    "os": "Linux x64",
+    "node": "22.23.4",
+    "lockGenerationNode": "24.21.0",
+    "pnpm": "9.15.9",
+    "projectionOutsideRepository": true,
+    "ancestorNodeModules": false,
+    "NODE_PATH": "unset",
+    "sourceFilesChecked": 1146,
+    "sourceMappingSha256": "729220e5e56fac8c6056bdcfb5ae17aaae7a3bc335c20528e86f580631ff1d0f",
+    "sourceMutationCountAfterInstallAndExports": 0
+  },
+  "checks": {
+    "lock-generation": {
+      "argv": [
+        "node",
+        "pnpm",
+        "install",
+        "--lockfile-only",
+        "--ignore-scripts",
+        "--no-frozen-lockfile"
+      ],
+      "exit": 0,
+      "seconds": 8.531,
+      "logBytes": 1496,
+      "logSha256": "e856638ae4793cd087c68f30ab27724b7ac60b6c70ff368254e3d77cfdeba768"
+    },
+    "frozen-install": {
+      "argv": [
+        "node",
+        "pnpm",
+        "install",
+        "--frozen-lockfile"
+      ],
+      "exit": 0,
+      "seconds": 9.594,
+      "node": "v22.23.4",
+      "pnpm": "9.15.9",
+      "lockBefore": "b7146d28e36abd584badb6e07d53265a5ffeb9ccbc572eb43bf016595d590405",
+      "lockAfter": "b7146d28e36abd584badb6e07d53265a5ffeb9ccbc572eb43bf016595d590405",
+      "logBytes": 1193,
+      "logSha256": "af2d1b05fa7e2dceffa51b2d7e29fa2b86c859aa5ad9764034925a877971fd64"
+    },
+    "reader-build-1": {
+      "argv": [
+        "node",
+        "packages/tala-desktop/scripts/build-offline.cjs",
+        "android"
+      ],
+      "exit": 0,
+      "seconds": 1.163,
+      "logBytes": 809,
+      "logSha256": "2a2c0fc18e31fd852e7da59dfd6e4f885629ca656efe0294bc949fd91913da1f"
+    },
+    "reader-trace": {
+      "exit": 0,
+      "seconds": 1.131,
+      "appBefore": "006ab2c5ad5d11a3721eeaadf335cb9107d678214c597aee169464f4030ac05b",
+      "appAfter": "006ab2c5ad5d11a3721eeaadf335cb9107d678214c597aee169464f4030ac05b",
+      "logSha256": "2a2c0fc18e31fd852e7da59dfd6e4f885629ca656efe0294bc949fd91913da1f"
+    },
+    "expo-export": {
+      "argv": [
+        "node",
+        "pnpm",
+        "exec",
+        "expo",
+        "export",
+        "--platform",
+        "android",
+        "--max-workers",
+        "1",
+        "--source-maps"
+      ],
+      "exit": 0,
+      "seconds": 20.719,
+      "logBytes": 887,
+      "logSha256": "af3593027da850f471f35d2113728d568a6744bc8750a68ee514789a261fdc61"
+    },
+    "expo-budget": {
+      "argv": [
+        "node",
+        "scripts/check-budget.mjs"
+      ],
+      "exit": 0,
+      "seconds": 0.031,
+      "logBytes": 109,
+      "logSha256": "c7a84814fd8fe987543794442d368a7afdad52751c92eaac6e3ddf55b2206eb2"
+    }
+  },
+  "buildTools": {
+    "tsx": {
+      "version": "4.22.4",
+      "file": "node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/package.json"
+    },
+    "esbuild": {
+      "version": "0.28.0",
+      "file": "node_modules/.pnpm/esbuild@0.28.0/node_modules/esbuild/package.json"
+    },
+    "postcss": {
+      "version": "8.5.15",
+      "file": "node_modules/.pnpm/postcss@8.5.15/node_modules/postcss/package.json"
+    },
+    "tailwindcss": {
+      "version": "3.4.19",
+      "file": "node_modules/.pnpm/tailwindcss@3.4.19_tsx@4.22.4_yaml@2.9.0/node_modules/tailwindcss/package.json"
+    },
+    "autoprefixer": {
+      "version": "10.5.0",
+      "file": "node_modules/.pnpm/autoprefixer@10.5.0_postcss@8.5.15/node_modules/autoprefixer/package.json"
+    }
+  },
+  "readerDependencies": {
+    "react": "19.1.0",
+    "reactDom": "19.1.0",
+    "reactInputBytes": [
+      {
+        "path": "node_modules/.pnpm/react@19.1.0/node_modules/react/cjs/react.production.js",
+        "bytesInOutput": 7687
+      },
+      {
+        "path": "node_modules/.pnpm/react@19.1.0/node_modules/react/index.js",
+        "bytesInOutput": 51
+      },
+      {
+        "path": "node_modules/.pnpm/react-dom@19.1.0_react@19.1.0/node_modules/react-dom/cjs/react-dom.production.js",
+        "bytesInOutput": 3343
+      },
+      {
+        "path": "node_modules/.pnpm/react-dom@19.1.0_react@19.1.0/node_modules/react-dom/index.js",
+        "bytesInOutput": 253
+      },
+      {
+        "path": "node_modules/.pnpm/react-dom@19.1.0_react@19.1.0/node_modules/react-dom/cjs/react-dom-client.production.js",
+        "bytesInOutput": 169642
+      },
+      {
+        "path": "node_modules/.pnpm/react-dom@19.1.0_react@19.1.0/node_modules/react-dom/client.js",
+        "bytesInOutput": 253
+      },
+      {
+        "path": "node_modules/.pnpm/react@19.1.0/node_modules/react/cjs/react-jsx-runtime.production.js",
+        "bytesInOutput": 364
+      },
+      {
+        "path": "node_modules/.pnpm/react@19.1.0/node_modules/react/jsx-runtime.js",
+        "bytesInOutput": 50
+      }
+    ],
+    "mismatchedOptionalReactDom1927Installed": true,
+    "mismatchedOptionalReactDom1927IncludedInReader": false,
+    "reactDomTypes1923Installed": true,
+    "reactDomTypesIncludedInReader": false,
+    "all193EsbuildInputsWithinProjection": true,
+    "noNextImplementationBytes": true
+  },
+  "expo": {
+    "mapSourceCount": 737,
+    "matches": {
+      "reactDom": [],
+      "reactDomTypes": [],
+      "qvac": [],
+      "nativeAi": [],
+      "stubAi": [
+        "/packages/tala-mobile/src/features/local-ai/engine.stub.ts"
+      ]
+    },
+    "files": [
+      {
+        "path": "packages/tala-mobile/dist/_expo/static/js/android/index-7a7ed9889e019a3b6216ed470d4c3520.hbc",
+        "bytes": 2011268,
+        "sha256": "49752dd8758dec40ac9f2008d745365bea350d668fe9afe00f14d9ec8af31318"
+      },
+      {
+        "path": "packages/tala-mobile/dist/_expo/static/js/android/index-7a7ed9889e019a3b6216ed470d4c3520.hbc.map",
+        "bytes": 6124457,
+        "sha256": "a71e5403b3e4fd88d6460b50609e0077255c6578b6d341d278fd83544c3065d7"
+      },
+      {
+        "path": "packages/tala-mobile/dist/assets/3b842e2ae0c9ca0f410e748492b6d5cf",
+        "bytes": 73016,
+        "sha256": "fabd1be6cd302fd3841a2464219378211fbd65ab1f80c29c4f2fbf3bc511f445"
+      },
+      {
+        "path": "packages/tala-mobile/dist/assets/e1c4f214de67be56accedcaa49e17c39",
+        "bytes": 39238,
+        "sha256": "708b6e56b978f6d153a87ae87720106b926d521a9dccc587455fc5114d14f5a7"
+      },
+      {
+        "path": "packages/tala-mobile/dist/metadata.json",
+        "bytes": 275,
+        "sha256": "541b5e3c510b963c5ab5096188577a764bb8bf7412413ec9b5b436d3cfde4941"
+      },
+      {
+        "path": "packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/app.css",
+        "bytes": 75229,
+        "sha256": "c4c6b2ed75841b1b5c8ecb26b3a5517e3ebdb41832691b9219e49cc23bc437b8"
+      },
+      {
+        "path": "packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/app.js",
+        "bytes": 627635,
+        "sha256": "006ab2c5ad5d11a3721eeaadf335cb9107d678214c597aee169464f4030ac05b"
+      },
+      {
+        "path": "packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/contracts.cjs",
+        "bytes": 69352,
+        "sha256": "7236e394150fe718ba106ecd5609d511c605433e3164393c9da8f2430c1942d8"
+      },
+      {
+        "path": "packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/fraunces-semibold.woff2",
+        "bytes": 31216,
+        "sha256": "ce173132ce695b30fcaef1f225aff52b0663dabacd0fe914504c37bf221fd2a1"
+      },
+      {
+        "path": "packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/index.html",
+        "bytes": 317,
+        "sha256": "fc3d3e00d761ceb63b1be6c72bc169272249d04e282a5dab17932822e4afd361"
+      },
+      {
+        "path": "packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/tala-slide-sans-bold.woff2",
+        "bytes": 23428,
+        "sha256": "c15445eacd39c43ad4d852c76df25ddd2b290f2e23b1895fb00401623fa4adc6"
+      },
+      {
+        "path": "packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/tala-slide-sans-regular.woff2",
+        "bytes": 22672,
+        "sha256": "a00c5e33459642754287bc506488518515d420bc86aa93d856ca692d075ed74c"
+      },
+      {
+        "path": "packages/tala-mobile/modules/tala-offline/android/src/main/assets/tala-offline/tala-slide-serif-bold.woff2",
+        "bytes": 14572,
+        "sha256": "67a4545fce15d6306af77c4dd20ab6ce8e1e3823a7c065b9b74bb94b4ffe819a"
+      }
+    ]
+  },
+  "limits": [
+    "Source-only reader and Hermes export; no APK, signing, Android runtime or installer built by this verification.",
+    "The independent native desktop preview offline-3 failed in harness assertions; it is not Android evidence.",
+    "Existing root lock and source manifests are unchanged. The release-owner deploy-kit projection remains a proposed integration until reviewed and implemented."
+  ]
+}
