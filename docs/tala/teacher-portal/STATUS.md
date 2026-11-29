@@ -2162,3 +2162,29 @@ this ledger had no entry).
   signing or notarisation, no disabling of OS protections. Owners unchanged: release owner b11-dev:12af59a8, desktop
   owner b11-002:648960f2 (notified over the bridge). The file-name case fix (`prose.ts` → `prose-text.ts`, already
   part of the reviewed desktop branch) ships with it because the desktop build needs it on Windows and Mac.
+- **29 Nov 15:28 Manila — RELEASED tala-v1-demo.21: homepage Download section and the Tala desktop 0.1.0 previews**
+  (Luis rq_vcfhuwyk, 09:53). Commit `3e5147553` (tag object `b63de1a39`); backup `/var/backups/tala/20261129T072553Z`;
+  rollback `deploy.sh tala-v1-demo.20` (web), move `desktop-latest.json` away (desktop set hidden), restore the backed-up
+  nginx site. Published on the existing Tala host, permanently and without GitHub sign-in:
+  https://tala.hiraia.org/download/desktop/tala-desktop-preview-production-1/c8d99c04851ea824877975e7f8503974d3382886/
+  Tala-0.1.0-win-x64.exe (`a0e6922e…`, 121,509,249 B), Tala-0.1.0-mac-arm64.dmg (`fb99be74…`, 120,573,315 B),
+  Tala-0.1.0-mac-x64.dmg (`04cdc7a0…`, 126,586,012 B): the exact set that passed the native and production checks, its
+  original manifest unchanged (`c87fbd2c…`); whole-set pointer `desktop-latest.json` sha256 `0cf73d3f…`.
+  - **Why it ran at 15:25, not 12:30:** the release owner had ended its turn waiting on an in-session timer; Paseo
+    unloaded the idle agent at 12:20:30 Manila ("Idle agent unloaded; it resumes on demand"), which killed the timer
+    (its output reads "[killed]" at 12:20), so nothing resumed. Nothing had run: no tag pushed, no backup, no host change.
+    Resumed on Luis's 15:20 message (rq_ad78ffjm). Lesson: never hand a production step to an in-session timer.
+  - **One retry, changed condition:** promote's own HTTPS read-back got 403 from Cloudflare, which refuses the default
+    "Python-urllib" agent (curl and a named agent are served); the pointer was not written. Re-run once with a named
+    User-Agent, the reviewed tool and its checks unchanged: read-back passed, pointer written.
+  - Verified live: 27/27 anonymous checks (full downloads match hash and size, correct type, attachment, nosniff,
+    immutable cache, Range 206, 404 for everything else, Android unchanged, pages link exactly the three files),
+    244/244 browser checks of the Download section (EN/FIL, 1366–320 px, foldable, tabs, deep links, /download), hero
+    pixel-identical (8/8), public pages 200, 26/26 private routes 401 signed out, rows and libraries unchanged.
+  - Regressions: homepage owner's walk 162/164 (the two misses are demo.20-era assumptions: the new Android card links
+    the APK directly, which is not an HTML page, and the page now has five outside links, all answering); signed-in
+    English walk 35/35; multigrade 19/20 (its turn-label check read the page while the walk's own new plan was still
+    sending; reopened afterwards, all four labels are there). The desktop owner's independent anonymous read-back
+    passed (hashes, sizes, manifest, headers, pointer; Android manifests unchanged).
+  - The demo.21 tag also ran the desktop build workflow (run 46237956731, success on all three platforms): CI
+    artifacts only, not published; the page keeps showing the tested set.
