@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { Id, IsoDateTime, Lang, Ok, Page, QueryBool } from './common';
 import { CalendarPreset, CheckSummary, CurriculumIndex, CurriculumPack } from './curriculum';
 import { PackDetail, PackIndex, PackLang, PackSubject } from './packs';
+import { OfflinePack, OFFLINE_MAX_ASSET_BYTES } from './offline';
 import {
   DeckCreateRequest,
   DeckDetail,
@@ -558,6 +559,17 @@ export const API = {
   }),
 
   /* teaching packs — Hiraia's prebuilt weekly packs (read-only reference content; docs/tala/teaching-packs) */
+  /** Offline copies use the same entryFor/canView checks as the online library. No writes or export prefetch. */
+  'packs.offline': route({
+    method: 'GET', path: '/packs/offline/:packId', auth: 'none', owner: 'packs',
+    query: z.object({ lang: PackLang.default('en') }), response: OfflinePack,
+  }),
+  'packs.offlineAsset': route({
+    method: 'GET', path: '/packs/offline/:packId/assets/:sha256', auth: 'none', owner: 'packs',
+    query: z.object({ lang: PackLang.default('en'), offset: z.coerce.number().int().min(0).max(OFFLINE_MAX_ASSET_BYTES - 1).default(0), encoding: z.enum(['identity', 'gzip']).default('identity') }).refine(q => q.encoding !== 'gzip' || q.offset === 0, 'Gzip transfers start at zero; resume uses decoded identity bytes.'),
+    response: z.unknown(), binary: true,
+  }),
+
   'packs.index': route({
     method: 'GET',
     path: '/packs/index',
