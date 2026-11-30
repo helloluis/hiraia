@@ -1,5 +1,66 @@
 # Disposable Android module: real-input verification source
 
+## Walk-6 Back diagnostics: source proposal only
+
+This two-path test/docs delta starts at exact `d6cfe5f619a9f4e8a8fc026b238cd43cac92713c`.
+Walk-6's four completed checks remain recorded, including the native safe
+viewport and original PDF/PPTX byte checks. Its fifth real tap was injected
+inside the safe area, then the catalogue-counts predicate timed out. There is
+no historical post-tap DOM/event/error snapshot. No cause is established by
+that timeout, and no presentation, system export or cold-phase pass is claimed.
+
+The test installs passive, capture-phase DOM observers after reader load and
+the safe-viewport assertion, before the first existing input. They record
+pointer down/up/cancel, touch start/end/cancel and click, plus scroll events
+observed at the window and document scrolling element. Each entry carries the
+event's `timeStamp`, observation performance time, trust/cancellation fields
+and fixed target categories. A scroll entry records both window and scrolling
+element positions. The same event can be observed at both listener locations;
+those entries are not two independent movements. `defaultPreventedAtCapture`
+is the state at capture time, not the final state after application handlers.
+
+These traces can distinguish observed pointer/touch input without a click from
+a delivered click. Continuing scroll/fling is only one possible explanation
+for a missing click; the trace does not label it as the cause. A truncated or
+empty series cannot establish that the page was still. No observer prevents,
+stops, replaces or dispatches events, changes page content, or calls the client,
+native bridge, transport or storage. Error/rejection records use fixed error
+names, type/line/column and message-presence metadata, never messages, stacks,
+URLs, page text, input values or account data.
+
+Back now has its own action/failure label. Its selector, real input helper,
+coordinates, UID guard and `600 × 100 ms` counts-presence wait are unchanged.
+One read-only evaluation immediately before Back adds **observation overhead**
+in every run; it is not a readiness check, wait or retry. State is also observed
+after the same input returns, after the original predicate succeeds, on failure
+and before teardown. Snapshots record reader/catalogue/counts presence, local
+state counts, active target category, scroll/viewport and modal/fullscreen state.
+They bracket the JS evaluation with native uptime and retain performance time
+and the existing input-record index. Browser and native clocks are not assumed
+to share an origin; there is no added round trip beside DOWN/UP.
+
+Bounds are explicit: last 96 input events, 128 scroll observations and 8
+error/rejection records per buffer, with cumulative total/taken/dropped and
+truncated fields. Taking a snapshot drains the buffers, preserving the counters.
+The report holds at most 8 snapshots, 64 KiB of DOM JSON per snapshot and 120 KiB
+of snapshot rows in total; the complete diagnostic object is capped at 128 KiB.
+The encoded evaluation response is capped at 131,072 characters before parsing.
+At most 8 diagnostic failures are retained. Dropped snapshots/failures and
+payload truncation are reported. Error collection cannot replace the original
+action exception or erase completed results. The final observer operation
+removes its listeners and test-owned global in a `finally`, even if its state
+snapshot fails; unavailable WebView/evaluation failures are recorded separately
+and ordinary Activity teardown remains in place.
+
+DOM observations cannot reveal native bridge calls or latency. A delivered
+click followed by a catalogue without counts may require a separately reviewed
+native-bridge diagnostic; that is outside this delta. Runtime e70, original
+e3/05b reader assets, `OfflineRealInput`, `OfflineInstrumentation`, binder, host driver,
+locks and workflows remain unchanged. Browser/model controls and SDK source
+compilation are not native evidence. Changed Kotlin requires a newly reviewed
+final-source binding and artifact; historical ed988/d6 is never relabelled.
+No APK build, install, reset, device observation or retry is authorized here.
+
 ## Binding follow-up on the preserved layout merge
 
 This source-only binding follow-up starts at release-owner merge

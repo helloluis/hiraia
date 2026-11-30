@@ -42,7 +42,129 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
     private val inputs = JSONArray()
     private val presentation = JSONArray()
     private val exportsWritten = JSONArray()
+    private val backObservations = JSONArray()
+    private val observationFailures = JSONArray()
+    private var observationBytes = 0
+    private var observationsDropped = 0
+    private var observationFailuresDropped = 0
+    private var observerInstalled = false
+    private var backSequence = 0
     private val token = "synthetic-offline-android-token-one" // authored test data, never valid on a server
+    internal companion object {
+        // Emitted verbatim for the external browser controls. Test-owned,
+        // passive observation only: no client, bridge, storage or input calls.
+        fun backObserverSource(): String = """
+          (()=>{
+            const key='__talaBackObservation1';
+            if(Object.prototype.hasOwnProperty.call(window,key)) throw new Error('observer collision');
+            const listeners=[];
+            let stopped=false,observerFaults=0;
+            const capCount=n=>Math.min(1000000000,n+1);
+            const number=v=>Number.isFinite(v)?Math.max(-1e15,Math.min(1e15,v)):null;
+            const buffer=cap=>{
+              const rows=[];let total=0,dropped=0,taken=0;
+              return {add(row){total=capCount(total);if(rows.length===cap){rows.shift();dropped=capCount(dropped);}rows.push(row);},
+                take(){const records=rows.splice(0);taken=Math.min(1000000000,taken+records.length);
+                  return {cap,total,dropped,taken,truncated:dropped>0,records};}};
+            };
+            const events=buffer(96),scrolls=buffer(128),errors=buffer(8);
+            const category=target=>{
+              if(target===window)return 'window';if(target===document)return 'document';
+              const e=target instanceof Element?target:null;if(!e)return 'other';
+              if(e.closest('[data-verified-offline-open] > button'))return 'back';
+              const file=e.closest('[data-offline-export]');
+              if(file){const kind=file.getAttribute('data-offline-export');return ['plans','guide','slides'].includes(kind)?'export-'+kind:'export-other';}
+              for(const [selector,name] of [['[data-offline-counts]','counts'],['[data-offline-edition]','edition'],
+                ['[data-offline-reader]','reader'],['[data-verified-offline-open]','open-saved'],['[data-offline-materials]','catalogue']])
+                if(e.closest(selector))return name;
+              return e===document.documentElement?'html':e===document.body?'body':'other-element';
+            };
+            const stamp=e=>({eventTimeStamp:number(e.timeStamp),observedAtMs:number(performance.now()),
+              isTrusted:e.isTrusted,phase:'capture',eventPhase:e.eventPhase,defaultPreventedAtCapture:e.defaultPrevented});
+            const positions=()=>({scrollingElementLeft:number(document.scrollingElement?.scrollLeft),
+              scrollingElementTop:number(document.scrollingElement?.scrollTop),windowX:number(window.scrollX),windowY:number(window.scrollY)});
+            const listen=(target,type,fn)=>{
+              const handler=e=>{if(stopped)return;try{fn(e);}catch(_){observerFaults=capCount(observerFaults);}};
+              target.addEventListener(type,handler,{capture:true,passive:true});listeners.push([target,type,handler]);
+            };
+            const stop=()=>{stopped=true;for(const [target,type,handler] of listeners)target.removeEventListener(type,handler,true);listeners.length=0;};
+            const errorName=value=>{
+              const name=value&&typeof value==='object'?value.name:null;
+              return ['Error','TypeError','SyntaxError','ReferenceError','RangeError','EvalError','URIError','AggregateError',
+                'DOMException','AbortError','SecurityError','InvalidStateError','QuotaExceededError'].includes(name)?name:'other';
+            };
+            const snapshot=()=>{
+              const states={};for(const name of ['online-only','downloading','saved','failed','partial','paused','cancelled','update-available'])
+                states[name]=document.querySelectorAll('[data-local-state="'+name+'"]').length;
+              return {observedAtMs:number(performance.now()),performanceTimeOrigin:number(performance.timeOrigin),readyState:document.readyState,
+                reader:!!document.querySelector('[data-verified-offline-open]'),catalogue:!!document.querySelector('[data-offline-materials]'),
+                counts:!!document.querySelector('[data-offline-counts]'),localStates:states,
+                rootChildCount:document.getElementById('app')?.childElementCount??null,activeTarget:category(document.activeElement),
+                viewport:{width:innerWidth,height:innerHeight},scroll:positions(),
+                openDialogs:document.querySelectorAll('dialog[open]').length,modalDialogs:document.querySelectorAll('dialog:modal').length,
+                fullscreen:!!document.fullscreenElement,events:events.take(),scrolls:scrolls.take(),errors:errors.take(),observerFaults};
+            };
+            try{
+              for(const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','touchcancel','click'])listen(document,type,e=>{
+                const touch=e.changedTouches?.[0];
+                events.add({...stamp(e),type,target:category(e.target),pointerType:['mouse','touch','pen'].includes(e.pointerType)?e.pointerType:null,
+                  x:number(touch?touch.clientX:e.clientX),y:number(touch?touch.clientY:e.clientY)});
+              });
+              const scrolled=source=>e=>scrolls.add({...stamp(e),source,target:category(e.target),...positions()});
+              listen(window,'scroll',scrolled('window'));
+              if(document.scrollingElement)listen(document.scrollingElement,'scroll',scrolled('scrolling-element'));
+              listen(window,'error',e=>errors.add({...stamp(e),kind:'error',name:errorName(e.error),
+                line:number(e.lineno),column:number(e.colno),hasMessage:typeof e.message==='string'&&e.message.length>0}));
+              listen(window,'unhandledrejection',e=>errors.add({...stamp(e),kind:'unhandledrejection',name:errorName(e.reason),reasonType:typeof e.reason}));
+              window[key]=Object.freeze({take:snapshot,finish(){try{return snapshot();}finally{stop();delete window[key];}}});
+              return true;
+            }catch(error){stop();throw error;}
+          })()
+        """.trimIndent()
+    }
+    /** Diagnostics cannot substitute their exception for the action's failure. */
+    private fun observationOnly(label: String, operation: () -> Unit) {
+        try { operation() } catch (error: Throwable) {
+            try {
+                if (observationFailures.length() < 8) observationFailures.put(JSONObject()
+                    .put("label", label.take(32)).put("type", error.javaClass.simpleName.take(80)))
+                else observationFailuresDropped++
+            } catch (_: Throwable) { observationFailuresDropped++ }
+        }
+    }
+    private fun observeBack(label: String, finish: Boolean = false) {
+        if (!observerInstalled) return
+        observationOnly(label) {
+            val before = android.os.SystemClock.uptimeMillis()
+            val raw = js(if (finish) "JSON.stringify(window.__talaBackObservation1.finish())"
+                else "JSON.stringify(window.__talaBackObservation1.take())")
+            val after = android.os.SystemClock.uptimeMillis()
+            if (raw.length > 131072) { observationsDropped++; return@observationOnly }
+            val value = JSONTokener(raw).nextValue() as String
+            if (value.toByteArray(Charsets.UTF_8).size > 65536) { observationsDropped++; return@observationOnly }
+            val row = JSONObject().put("label", label).put("backSequence", backSequence)
+                .put("inputRecordsBeforeSnapshot", inputs.length()).put("nativeUptimeBeforeMs", before)
+                .put("nativeUptimeAfterMs", after).put("dom", JSONObject(value))
+            val bytes = row.toString().toByteArray(Charsets.UTF_8).size
+            if (backObservations.length() < 8 && observationBytes + bytes <= 122880) {
+                backObservations.put(row); observationBytes += bytes
+            } else observationsDropped++
+        }
+        if (finish) observerInstalled = false
+    }
+    private fun backDiagnosticReport(): JSONObject {
+        val value = JSONObject().put("schema", 1).put("observations", backObservations)
+            .put("failures", observationFailures).put("observationsDropped", observationsDropped)
+            .put("failuresDropped", observationFailuresDropped).put("recordedObservationBytes", observationBytes)
+            .put("truncated", observationsDropped > 0 || observationFailuresDropped > 0)
+            .put("limits", JSONObject().put("events", 96).put("scrolls", 128).put("errors", 8)
+                .put("snapshots", 8).put("responseChars", 131072).put("snapshotBytes", 65536).put("reportBytes", 131072))
+        // A malformed/oversized diagnostic can only lose diagnostics, never the
+        // original native exception or completed result entries.
+        return if (value.toString().toByteArray(Charsets.UTF_8).size <= 131072) value
+            else JSONObject().put("schema", 1).put("reportTruncated", true)
+                .put("observationsDropped", backObservations.length() + observationsDropped)
+    }
     private fun js(source: String): String {
         val latch = CountDownLatch(1); var value = ""
         test.runOnMainSync { web!!.evaluateJavascript(source) { value = it; latch.countDown() } }
@@ -76,12 +198,20 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
         checkCase("reader viewport is inside native system-bar and cutout safe area before input") {
             input.assertSafeViewport("reader loaded before first tap")
         }
+        observationOnly("install") { check(js(backObserverSource()) == "true"); observerInstalled = true }
     }
     private fun button(text: String, scope: String = "document") =
         "Array.from($scope.querySelectorAll('button')).find(b=>b.textContent===${JSONObject.quote(text)})"
     private fun back() {
+        step = "back to saved catalogue"
+        backSequence++
+        // One declared observation evaluation, not a wait/readiness gate. Its
+        // clock bracket is separate from the unchanged input's uptime records.
+        observeBack("before-back")
         input.tap("document.querySelector('[data-verified-offline-open] > button')", "back to saved catalogue")
+        observeBack("after-input")
         until("!!document.querySelector('[data-offline-counts]')")
+        observeBack("predicate-success")
     }
     private fun open(id: String, kind: Int) {
         val selector = "[data-offline-edition='$id:en'] button"
@@ -330,7 +460,10 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
             if (phase == "save") receipt.writeText(report.toString())
         } catch (e: Throwable) {
             report.put("failure", JSONObject().put("check", step).put("type", e.javaClass.simpleName).put("message", e.message?.take(160)))
+            observeBack("failure")
         } finally {
+            observeBack("final", finish = true)
+            observationOnly("report") { report.put("backDiagnostics", backDiagnosticReport()) }
             activity?.let { test.runOnMainSync { it.finish() } }
             OfflineSession.current = null; OfflineSession.generation.incrementAndGet() // Retain encrypted restore binding for the cold process.
             report.put("nativeTransport", "Process-local synthetic HTTPS responder; cold phase refuses before reading any bytes; no sockets")
