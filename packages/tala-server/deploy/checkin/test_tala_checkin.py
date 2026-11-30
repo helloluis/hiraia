@@ -97,7 +97,7 @@ apk="${@: -1}"
 if [ "$apk" = "$FAKE_EXPECTED_APK" ]; then
   echo "package: name='com.hiraia.tala.next' versionCode='1' versionName='1.0.0-demo.1' platformBuildVersionName='16'"
 else
-  echo "package: name='${FAKE_PACKAGE:-com.hiraia.tala.next}' versionCode='${FAKE_VERSION_CODE:-3}' versionName='${FAKE_VERSION_NAME:-1.0.0-demo.3}' platformBuildVersionName='16'"
+  echo "package: name='${FAKE_PACKAGE:-com.hiraia.tala.next}' versionCode='${FAKE_VERSION_CODE:-4}' versionName='${FAKE_VERSION_NAME:-1.0.0-demo.4}' platformBuildVersionName='16'"
 fi
 '''
 
@@ -116,10 +116,10 @@ for out in dist/_expo/static/js/android/index.hbc modules/tala-offline/android/s
   mkdir -p "$(dirname "$package/$out")"; echo "generated $out" > "$package/$out"
 done
 mkdir -p "$FAKE_APK_OUT"; touch "$FAKE_APK_OUT/.script-ran"; apk="$FAKE_APK_OUT/$variant.apk"
-head -c 4096 /dev/urandom > "$apk"; printf '%s' "${FAKE_APK_VERSION:-1.0.0-demo.3}" >> "$apk"
+head -c 4096 /dev/urandom > "$apk"; printf '%s' "${FAKE_APK_VERSION:-1.0.0-demo.4}" >> "$apk"
 sha="$(sha256sum "$apk" | cut -d' ' -f1)"; [ -z "${FAKE_BAD_MANIFEST:-}" ] || sha=0000
-printf '{"file":"/download/%s.apk","version":"%s","versionCode":3,"buildDate":"2026-11-29T00:00:00Z","sha256":"%s","bytes":%s,"minAndroid":"7.0 (API 24)","applicationId":"com.hiraia.tala.next"}\n' \
-  "$variant" "${FAKE_APK_VERSION:-1.0.0-demo.3}" "$sha" "$(stat -c %s "$apk")" > "$FAKE_APK_OUT/$variant-apk.json"
+printf '{"file":"/download/%s.apk","version":"%s","versionCode":4,"buildDate":"2026-11-29T00:00:00Z","sha256":"%s","bytes":%s,"minAndroid":"7.0 (API 24)","applicationId":"com.hiraia.tala.next"}\n' \
+  "$variant" "${FAKE_APK_VERSION:-1.0.0-demo.4}" "$sha" "$(stat -c %s "$apk")" > "$FAKE_APK_OUT/$variant-apk.json"
 '''
 
 
@@ -635,7 +635,7 @@ class Android(unittest.TestCase):
         spec.loader.exec_module(mod)
         return mod, mod.load_gate(self.s.checkout)
 
-    def build(self, variant='demo', version='1.0.0-demo.3', ref='tala-v1-demo.2', out=None, fixed=None,
+    def build(self, variant='demo', version='1.0.0-demo.4', ref='tala-v1-demo.2', out=None, fixed=None,
               projection=None, expected_signer=None, **extra):
         """build-apk around the (fixture) package build script, in process. FIXTURE-ONLY SUBSTITUTIONS, explicit:
         APK_OUT (the scripts' fixed /tmp/tala-apk) is patched to a temporary folder, so no test touches the real one,
@@ -717,7 +717,7 @@ class Android(unittest.TestCase):
         self.assertIn('pnpm install --frozen-lockfile', self.s.calls())
         receipt = json.loads(built.read_text())
         lock = hashlib.sha256((self.s.upstream / root_metadata['pnpm-lock.yaml']).read_bytes()).hexdigest()
-        self.assertTrue(receipt['operation'].startswith(f'tala-android-build demo version=1.0.0-demo.3 sha256={self.sha(apk)}'))
+        self.assertTrue(receipt['operation'].startswith(f'tala-android-build demo version=1.0.0-demo.4 sha256={self.sha(apk)}'))
         for fact in (f"projection tree {record['tree']}", f'build-workspace lock {lock}', self.sha(apk), self.sha(manifest)):
             self.assertIn(fact, receipt['verification'])
         self.assertEqual(sorted(x['name'] for x in receipt['artifacts']),
@@ -728,7 +728,7 @@ class Android(unittest.TestCase):
         signer = json.loads((self.run_dir / 'android-signer-check.json').read_text())
         self.assertEqual((signer['demo1']['certificateSha256'], signer['candidate']['certificateSha256']), (['ab' * 32],) * 2)
         self.assertEqual({k: signer['candidate'][k] for k in ('package', 'versionCode', 'versionName')},
-                         {'package': 'com.hiraia.tala.next', 'versionCode': '3', 'versionName': '1.0.0-demo.3'})
+                         {'package': 'com.hiraia.tala.next', 'versionCode': '4', 'versionName': '1.0.0-demo.4'})
         self.assertEqual((signer['demo1']['versionCode'], signer['demo1']['versionName']), ('1', '1.0.0-demo.1'))
         locks = json.loads((self.run_dir / 'android-lock-record.json').read_text())
         self.assertEqual(locks['buildWorkspaceLock']['sha256'], lock)
@@ -848,7 +848,7 @@ class Android(unittest.TestCase):
     def test_build_apk_requires_demo1_signer_and_identity(self):
         for extra, says in (({'FAKE_CANDIDATE_CERT': 'cd' * 32}, "not demo.1's"),
                             ({'FAKE_PACKAGE': 'com.example.other'}, 'The candidate package'),
-                            ({'FAKE_VERSION_CODE': '2'}, 'The candidate versionCode'),
+                            ({'FAKE_VERSION_CODE': '3'}, 'The candidate versionCode'),
                             ({'FAKE_VERSION_NAME': '1.0.0-demo.9'}, 'The candidate versionName')):
             with self.subTest(extra):
                 self.assert_build_refused(self.build(**extra)[0], says, built=True)

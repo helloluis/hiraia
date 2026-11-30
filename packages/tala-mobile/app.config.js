@@ -3,7 +3,7 @@ const { applicationId } = require('./config.cjs');
 const qvac = process.env.TALA_QVAC === '1';
 module.exports = {
   ...base,
-  version: qvac ? '1.0.0-demo.1' : '1.0.0-demo.3',
+  version: qvac ? '1.0.0-demo.1' : '1.0.0-demo.4',
   name: qvac ? 'Tala (on-device AI)' : base.name,
   plugins: [
     ...base.plugins,
@@ -16,10 +16,11 @@ module.exports = {
         ]
       : ['./plugins/with-standard-isolation.cjs', './plugins/with-portal-insets.cjs']),
   ],
+  ...(qvac ? {} : { androidStatusBar: { barStyle: 'dark-content', backgroundColor: '#ffffff' } }),
   android: {
     ...base.android,
     package: qvac ? 'com.hiraia.tala.next.qvac' : applicationId(process.env),
-    versionCode: qvac ? 1 : 3,
+    versionCode: qvac ? 1 : 4,
     usesCleartextTraffic: false,
     blockedPermissions: [
       'android.permission.READ_EXTERNAL_STORAGE',

@@ -118,7 +118,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('week'),
     [page, setPage] = useState<Page>('main');
   const labels = portalCopy[language];
-  const { width, height } = useWindowDimensions();
+  const window = useWindowDimensions();
+  const [viewport, setViewport] = useState<{ width: number; height: number } | null>(null);
+  const { width, height } = viewport ?? window;
   const rail = width >= sizes.wideBreakpoint && height >= 430;
   const [showSync, setShowSync] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
@@ -206,6 +208,9 @@ export default function App() {
     if (profile) {
       setLanguage(profile.data.uiLanguage);
       setConditions((old) => ({ ...old, dataSaver: profile.data.dataSaver }));
+    } else {
+      const savedLanguage = await runtime.store.getMeta('language');
+      if (savedLanguage === 'en' || savedLanguage === 'fil') setLanguage(savedLanguage);
     }
     setBytes(Number((await runtime.store.getMeta('network.bytes')) ?? 0));
   }
@@ -254,8 +259,6 @@ export default function App() {
         unsubscribeTasks = runtime.features.tasks.subscribe(() => void refreshTasks());
         history.current = sectionHistory(runtime.engine, newId, () => new Date());
         await refresh(runtime);
-        const preference = await runtime.store.getMeta('language');
-        if (preference) setLanguage(preference === 'en' ? 'en' : 'fil');
         setConditions((c) => ({
           ...c,
           dataSaver: c.dataSaver,
@@ -892,7 +895,16 @@ export default function App() {
     );
   };
   return (
-    <View style={styles.screen}>
+    <View
+      style={styles.screen}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        if (width > 0 && height > 0)
+          setViewport((old) =>
+            old?.width === width && old?.height === height ? old : { width, height }
+          );
+      }}
+    >
       <StatusBar barStyle="dark-content" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -1112,6 +1124,7 @@ export default function App() {
             )}
             {page === 'main' && tab === 'library' && (
               <LibraryHome
+                wide={rail}
                 labels={labels}
                 community={t('community')}
                 onOpen={openMaterials}

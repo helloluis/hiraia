@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { colors, fonts } from '@hiraia/tala-core/tokens';
 import { Body, Button, Icon, Meta, PageTitle, Title, styles } from './components';
 import type { PortalLabels } from './PortalChrome';
@@ -115,17 +115,18 @@ export function WeekOpening({
   );
 }
 export function LibraryHome({
+  wide,
   labels,
   community,
   onOpen,
   onCommunity,
 }: {
+  wide: boolean;
   labels: PortalLabels;
   community: string;
   onOpen: () => void;
   onCommunity: () => void;
 }) {
-  const wide = useWindowDimensions().width >= 840;
   return (
     <ScrollView contentContainerStyle={styles.pad}>
       <Text style={styles.kicker}>{labels.subjects}</Text>
