@@ -113,8 +113,20 @@ internal class OfflineRealInput(
           const e=($expression); if(!e) return {missing:true};
           const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
           const hit=document.elementFromPoint(x,y);
+          const strip=e.closest('.strip');
+          let reveal=null;
+          if(strip && strip.scrollWidth>strip.clientWidth && y>0 && y<innerHeight) {
+            const box=strip.getBoundingClientRect();
+            const left=Math.max(0,box.left),right=Math.min(innerWidth,box.right);
+            if(right>left && (x<=left || x>=right) && y>box.top && y<box.bottom) {
+              const a=left+(right-left)*0.25,b=left+(right-left)*0.75;
+              // The real swipe must start and end inside this visible scroll container.
+              if([a,b].every(px=>strip.contains(document.elementFromPoint(px,y))))
+                reveal={from:x>=right?b:a,to:x>=right?a:b,y};
+            }
+          }
           return {x,y,width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight,
-            inside:x>0&&y>0&&x<innerWidth&&y<innerHeight,
+            reveal,inside:x>0&&y>0&&x<innerWidth&&y<innerHeight,
             hit:!!hit&&(hit===e||e.contains(hit)),disabled:!!e.disabled};
         })())"""
         return JSONObject(JSONTokener(read(query)).nextValue() as String)
@@ -138,10 +150,31 @@ internal class OfflineRealInput(
         val d = dimensions(); val x = d[0] + d[2] * 0.5f
         val from = d[1] + d[3] * (if (downward) 0.78f else 0.28f)
         val to = d[1] + d[3] * (if (downward) 0.28f else 0.78f)
+        swipe(x, from, x, to)
+    }
+    private fun revealStrip(g: JSONObject, reveal: JSONObject) {
+        val snapshot = screen()
+        val d = snapshot.web
+        val scale = d[2] / g.getDouble("viewportWidth")
+        val from = (d[0] + reveal.getDouble("from") * scale).toFloat()
+        val to = (d[0] + reveal.getDouble("to") * scale).toFloat()
+        val y = (d[1] + reveal.getDouble("y") * scale).toFloat()
+        check(snapshot.insetsAvailable && y.isFinite() && y >= d[1] && y < d[1] + d[3])
+        for (x in listOf(from, to)) {
+            check(x.isFinite() && x >= d[0] && x < d[0] + d[2])
+            check(!pointInsideInset(x, y, snapshot.window, snapshot.bars) &&
+                !pointInsideInset(x, y, snapshot.window, snapshot.cutout))
+        }
+        swipe(from, y, to, y)
+    }
+    private fun swipe(x1: Float, y1: Float, x2: Float, y2: Float) {
         val start = SystemClock.uptimeMillis()
-        pointer(start, MotionEvent.ACTION_DOWN, x, from)
-        for (n in 1..8) { SystemClock.sleep(16); pointer(start, MotionEvent.ACTION_MOVE, x, from + (to - from) * n / 8) }
-        pointer(start, MotionEvent.ACTION_UP, x, to)
+        pointer(start, MotionEvent.ACTION_DOWN, x1, y1)
+        for (n in 1..8) {
+            SystemClock.sleep(16)
+            pointer(start, MotionEvent.ACTION_MOVE, x1 + (x2 - x1) * n / 8, y1 + (y2 - y1) * n / 8)
+        }
+        pointer(start, MotionEvent.ACTION_UP, x2, y2)
         test.waitForIdleSync(); SystemClock.sleep(80)
     }
     fun tap(expression: String, label: String, waitIdle: Boolean = true) {
@@ -149,7 +182,13 @@ internal class OfflineRealInput(
         repeat(100) {
             val g = geometry(expression)
             if (!g.optBoolean("missing") && g.optDouble("width") > 0 && g.optDouble("height") > 0 && !g.optBoolean("disabled")) {
-                if (!g.getBoolean("inside")) {
+                val reveal = g.optJSONObject("reveal")
+                if (reveal != null) {
+                    check(++swipes <= 8) { "Real swipe limit: $label" }
+                    revealStrip(g, reveal)
+                } else if (!g.getBoolean("inside")) {
+                    val y = g.getDouble("y")
+                    check(y <= 0 || y >= g.getDouble("viewportHeight")) { "No visible scroll strip for: $label" }
                     check(++swipes <= 8) { "Real swipe limit: $label" }
                     scroll(g.getDouble("y") >= g.getDouble("viewportHeight"))
                 } else {

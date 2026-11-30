@@ -35,6 +35,7 @@ ALLOWED = {
     'packages/tala-mobile/scripts/test_offline_input_driver.py',
     'packages/tala-mobile/scripts/test_offline_input_binding.py',
     'packages/tala-mobile/modules/tala-offline/android/src/androidTest/java/org/hiraia/tala/offline/OfflineMaterialWalk.kt',
+    'packages/tala-mobile/modules/tala-offline/android/src/androidTest/java/org/hiraia/tala/offline/OfflineRealInput.kt',
     'docs/tala/desktop/ANDROID-REAL-INPUT-TEST.md',
 }
 
