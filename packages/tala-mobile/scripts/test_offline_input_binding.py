@@ -273,6 +273,20 @@ class BindingControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Unexpected binding/source change'):
                 self.b.source_binding()
 
+    def test_reviewed_real_input_helper_is_allowed_but_other_helpers_are_not(self):
+        directory = self.b.PREFIX + 'android/src/androidTest/java/org/hiraia/tala/offline/'
+        name = directory + 'OfflineRealInput.kt'
+        self.write(name, 'reviewed horizontal strip gesture')
+        self.commit()
+        self.binding()
+        with patch.object(self.b, 'ALLOWED', self.b.ALLOWED - {name}):
+            with self.assertRaisesRegex(ValueError, 'Unexpected binding/source change'):
+                self.b.source_binding()
+        self.write(directory + 'AnotherInput.kt', 'other helper')
+        self.commit()
+        with self.assertRaisesRegex(ValueError, 'Unexpected binding/source change'):
+            self.b.source_binding()
+
     def test_no_resource_or_other_test_addition_is_allowed(self):
         for suffix in ('res/values/styles.xml', 'java/org/hiraia/tala/offline/Extra.kt'):
             name = self.b.PREFIX + 'android/src/androidTest/' + suffix

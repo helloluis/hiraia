@@ -117,16 +117,23 @@ internal class OfflineRealInput(
           let reveal=null;
           if(strip && strip.scrollWidth>strip.clientWidth && y>0 && y<innerHeight) {
             const box=strip.getBoundingClientRect();
-            const left=Math.max(0,box.left),right=Math.min(innerWidth,box.right);
+            let left=Math.max(0,box.left),right=Math.min(innerWidth,box.right);
+            for(let parent=strip.parentElement;parent;parent=parent.parentElement) {
+              if(getComputedStyle(parent).overflowX!=='visible') {
+                const clip=parent.getBoundingClientRect(),start=clip.left+parent.clientLeft;
+                left=Math.max(left,start);right=Math.min(right,start+parent.clientWidth);
+              }
+            }
             if(right>left && (x<=left || x>=right) && y>box.top && y<box.bottom) {
               const a=left+(right-left)*0.25,b=left+(right-left)*0.75;
-              // The real swipe must start and end inside this visible scroll container.
-              if([a,b].every(px=>strip.contains(document.elementFromPoint(px,y))))
+              // Check every sampled point on the Android gesture path, including its endpoints.
+              if(Array.from({length:9},(_,n)=>a+(b-a)*n/8)
+                  .every(px=>strip.contains(document.elementFromPoint(px,y))))
                 reveal={from:x>=right?b:a,to:x>=right?a:b,y};
             }
           }
           return {x,y,width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight,
-            reveal,inside:x>0&&y>0&&x<innerWidth&&y<innerHeight,
+            ...(reveal?{reveal}:{}),inside:x>0&&y>0&&x<innerWidth&&y<innerHeight,
             hit:!!hit&&(hit===e||e.contains(hit)),disabled:!!e.disabled};
         })())"""
         return JSONObject(JSONTokener(read(query)).nextValue() as String)

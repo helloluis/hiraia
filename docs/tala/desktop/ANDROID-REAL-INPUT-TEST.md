@@ -1,5 +1,21 @@
 # Disposable Android module: real-input verification source
 
+## Lesson-day navigation on phone screens
+
+Walk 8 saved both fixture editions and returned to the catalogue. Its cold phase
+opened the saved Science pack and verified its original files. The fourth day
+button lay to the right of the visible horizontal strip. The old input helper
+tried to reach it by scrolling the page vertically and exhausted eight swipes.
+
+The helper measures the target centre, the strip and its clipping ancestors.
+For a horizontally clipped button it sends a real touchscreen swipe inside the
+visible strip after checking the gesture path and native insets. It then measures
+the same button again before tapping. Vertical and horizontal gestures share
+the existing total of eight swipes. Only transient scroll geometry contains
+the swipe endpoints. Completed tap records retain their previous shape.
+The binder permits this exact helper as its eighth test-source path. The
+runtime and eight reader assets use the bindings described below.
+
 ## Walk-7 follow-up: test theme and bounded native observations
 
 This five-path source proposal starts at exact
