@@ -7,7 +7,10 @@ export type Destination = 'week' | 'library' | 'lessons' | 'class' | 'community'
 export const portalCopy = {
   en: {
     library: 'Library',
-    weeklyPacks: 'Weekly teaching packs',
+    weeklyPacks: 'Teaching packs',
+    subjects: 'Science · Mathematics',
+    competency: 'DepEd competency',
+    freshOffline: 'Connect to sign in, or try a sample class offline.',
     browse: 'Browse teaching packs',
     libraryInfo: 'Lesson plans, teacher guides and slides for your class.',
     communityInfo: 'Find and share lessons with other teachers.',
@@ -46,7 +49,10 @@ export const portalCopy = {
   },
   fil: {
     library: 'Library',
-    weeklyPacks: 'Mga pack para sa bawat linggo',
+    weeklyPacks: 'Mga teaching pack',
+    subjects: 'Agham · Matematika',
+    competency: 'Kasanayang pampagkatuto ng DepEd',
+    freshOffline: 'Kumonekta para mag-sign in, o subukan ang halimbawang klase nang offline.',
     browse: 'Tingnan ang mga teaching pack',
     libraryInfo: 'Mga banghay-aralin, gabay ng guro at slide para sa iyong klase.',
     communityInfo: 'Maghanap at magbahagi ng mga aralin sa ibang guro.',

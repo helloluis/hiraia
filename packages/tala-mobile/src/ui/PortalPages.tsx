@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { colors, fonts } from '@hiraia/tala-core/tokens';
 import { Body, Button, Icon, Meta, PageTitle, Title, styles } from './components';
 import type { PortalLabels } from './PortalChrome';
@@ -52,6 +52,7 @@ export function WeekOpening({
   onNext,
   heroDate,
   sessions,
+  termWeek,
   children,
 }: React.PropsWithChildren<{
   title: string;
@@ -63,6 +64,7 @@ export function WeekOpening({
   onNext: () => void;
   heroDate?: string;
   sessions: number;
+  termWeek: { term: number; week: number } | null;
 }>) {
   return (
     <View style={{ gap: 14, paddingBottom: 4 }}>
@@ -74,6 +76,13 @@ export function WeekOpening({
           style={[styles.kicker, { flexShrink: 1, textAlign: 'center' }]}
         >
           {displayDate(start, language)} – {displayDate(end, language)}
+          {termWeek &&
+            '\n' +
+              (language === 'fil' ? 'Termino ' : 'Term ') +
+              termWeek.term +
+              ' · ' +
+              (language === 'fil' ? 'Linggo ' : 'Week ') +
+              termWeek.week}
         </Text>
         <WeekArrow next label={labels.nextWeek} onPress={onNext} />
       </View>
@@ -116,18 +125,24 @@ export function LibraryHome({
   onOpen: () => void;
   onCommunity: () => void;
 }) {
+  const wide = useWindowDimensions().width >= 840;
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <PageTitle>{labels.library}</PageTitle>
+      <Text style={styles.kicker}>{labels.subjects}</Text>
+      <PageTitle>{labels.weeklyPacks}</PageTitle>
       <View style={[styles.card, { padding: 0, overflow: 'hidden' }]}>
-        <Image
-          source={require('../../assets/portal/library.jpg')}
-          accessible={false}
-          resizeMode="cover"
-          style={{ width: '100%', aspectRatio: 2.5, backgroundColor: colors.cream }}
-        />
+        {wide && (
+          <View style={{ width: '100%', height: 148, overflow: 'hidden' }}>
+            <Image
+              source={require('../../assets/portal/library.jpg')}
+              accessible={false}
+              resizeMode="cover"
+              style={{ width: '100%', height: '100%', backgroundColor: colors.cream }}
+            />
+          </View>
+        )}
         <View style={{ padding: 16, gap: 10 }}>
-          <Title>{labels.weeklyPacks}</Title>
+          <Title>{labels.materials}</Title>
           <Body>{labels.libraryInfo}</Body>
           <Button primary icon="book" label={labels.browse} onPress={onOpen} />
         </View>

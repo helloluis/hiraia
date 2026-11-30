@@ -46,7 +46,9 @@ export async function timelineInput(
       .filter((c) => !c.archived && c.schoolYearId === year.id),
     assignments: (await engine.list('assignment')).map((r) => r.data),
     tracks: (await engine.list('pacing_track')).map((r) => r.data),
-    calendarDays: (await engine.list('calendar_day')).map((r) => r.data),
+    calendarDays: (await engine.list('calendar_day'))
+      .map((r) => r.data)
+      .filter((d) => d.schoolYearId === year.id),
     competencies: packs.flatMap((p) => p.competencies),
     checks: (await engine.list('competency_check')).map((r) => r.data),
     marks: (await engine.list('session_mark')).map((r) => r.data),
@@ -60,6 +62,7 @@ async function setupClassDraft(
   input: {
     name: string;
     teacherName?: string;
+    uiLanguage?: 'en' | 'fil';
     school: string;
     subject: string;
     grades: GradeLevel[];
@@ -84,6 +87,7 @@ async function setupClassDraft(
     TeacherProfile.parse({
       ...profile?.data,
       id: 'profile',
+      uiLanguage: profile?.data.uiLanguage ?? input.uiLanguage,
       displayName: profile?.data.displayName ?? input.teacherName ?? 'Tala',
       schoolName: input.school,
       activeSchoolYearId: year.id,

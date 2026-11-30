@@ -5,7 +5,7 @@ import { OnDeviceScreen } from './features/local-ai/OnDeviceScreen';
 import { localAiBuild } from './features/local-ai/runtime';
 import { AboutScreen } from './features/AboutScreen';
 import { markReady } from './runtime/diagnostics';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import {
   View,
   Image,
@@ -81,7 +81,9 @@ import {
   styles,
 } from './ui/components';
 import { Navigation, PortalHeader, portalCopy, type Destination } from './ui/PortalChrome';
-import { LibraryHome, WeekOpening } from './ui/PortalPages';
+import { LibraryHome, WeekOpening, displayDate } from './ui/PortalPages';
+import { topicTitle } from '../../tala-web/src/data/topics';
+import { termWeekFor } from '../../tala-web/src/data/recommend';
 import { addDays, mondayOf } from '../../tala-web/src/data/ids';
 import { ContentEditor } from './ui/ContentEditor';
 import { en, type StringKey } from './i18n/en';
@@ -412,6 +414,37 @@ export default function App() {
     const handle = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => handle.remove();
   }, [page, tab, showSync, authenticated, classes.length, selected]);
+  const rangeStart = addDays(mondayOf(today()), weekOffset * 7),
+    rangeEnd = addDays(rangeStart, 6);
+  const slotTimes = useMemo(
+    () =>
+      new Map(
+        (input?.assignments ?? []).flatMap((a) =>
+          a.slots.map((slot) => [a.id + '/' + slot.id, slot.startTime] as const)
+        )
+      ),
+    [input]
+  );
+  const weekEntries = useMemo(() => {
+    if (!input) return [];
+    const timeline =
+      rangeStart >= input.from && rangeEnd <= input.to
+        ? entries
+        : pacing.buildTimeline({ ...input, from: rangeStart, to: rangeEnd });
+    const startTime = (e: TimelineEntry) =>
+      slotTimes.get(e.assignmentId + '/' + e.slotId) ?? '99:99';
+    return timeline
+      .filter((e) => e.date >= rangeStart && e.date <= rangeEnd)
+      .sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          startTime(a).localeCompare(startTime(b)) ||
+          a.subjectName.localeCompare(b.subjectName)
+      );
+  }, [input, entries, slotTimes, rangeStart, rangeEnd]);
+  const heroDate = weekEntries.find(
+    (e) => (weekOffset !== 0 || e.date >= today()) && e.kind !== 'before_tala'
+  )?.date;
   if (!rt)
     return (
       <View style={styles.screen}>
@@ -450,7 +483,7 @@ export default function App() {
       setPage('setup');
       return;
     }
-    const entry = entries.find(
+    const entry = [...weekEntries, ...entries].find(
       (e) => e.date === date && e.assignmentId === assignmentId && e.classId === cls.id
     );
     const assignment = input?.assignments.find((a) => a.id === assignmentId);
@@ -549,6 +582,7 @@ export default function App() {
       const cls = await setupClass(engine, {
         name: sample ? t('sampleLabel') : className || t('class'),
         teacherName: name || t('sampleLabel'),
+        uiLanguage: language,
         school,
         subject,
         grades: parsed,
@@ -781,12 +815,6 @@ export default function App() {
       }
     });
   }
-  const rangeStart = addDays(mondayOf(today()), weekOffset * 7),
-    rangeEnd = addDays(rangeStart, 6);
-  const weekEntries = entries.filter((e) => e.date >= rangeStart && e.date <= rangeEnd);
-  const heroDate = weekEntries.find(
-    (e) => (weekOffset !== 0 || e.date >= today()) && e.kind !== 'before_tala'
-  )?.date;
   const navLabels = {
     week: t('week'),
     library: labels.library,
@@ -799,10 +827,19 @@ export default function App() {
     setTab(key);
     setPage('main');
   };
-  const selectedClass = classes.find((c) => c.id === classChoice) ?? classes[0];
+  const selectedClass =
+    classes.find((c) => c.id === classChoice) ??
+    classes.find((c) => c.id === input?.classes[0]?.id) ??
+    classes[0];
   const pending = (status?.pending ?? 0) + featurePending;
-  const renderEntry = ({ item: e }: { item: TimelineEntry }) =>
-    e.kind === 'before_tala' ? (
+  const renderEntry = ({ item: e }: { item: TimelineEntry }) => {
+    const cls = classes.find((c) => c.id === e.classId)?.data;
+    const topics = [...new Set(Object.values(e.byGroup).flat())]
+      .map((id) => input?.competencies.find((c) => c.id === id))
+      .filter((c) => c !== undefined);
+    const titles = [...new Set(topics.map(topicTitle))];
+    const time = slotTimes.get(e.assignmentId + '/' + e.slotId);
+    return e.kind === 'before_tala' ? (
       <View style={styles.card}>
         <Body>
           {e.date} · {e.subjectName}
@@ -811,17 +848,20 @@ export default function App() {
       </View>
     ) : (
       <View style={styles.card}>
-        {classes.find((c) => c.id === e.classId)?.data.isSample && <Body>{t('sampleLabel')}</Body>}
-        <Body>
-          {e.date} · {e.subjectName}
-        </Body>
-        <Title>
-          {Object.values(e.byGroup)
-            .flat()
-            .map((id) => input?.competencies.find((c) => c.id === id)?.text ?? id)
-            .join('\n') || e.subjectName}
-        </Title>
-        <Body>{e.mark ? t(e.mark) : t(e.planState === 'none' ? 'noPlan' : e.planState)}</Body>
+        {cls?.isSample && <Meta>{t('sampleLabel')}</Meta>}
+        <Meta>
+          {[displayDate(e.date, language), time, e.minutes + ' min'].filter(Boolean).join(' · ')}
+        </Meta>
+        <Text style={styles.kicker}>{[e.subjectName, cls?.name].filter(Boolean).join(' · ')}</Text>
+        <Title>{titles.length ? titles.join(' · ') : e.subjectName}</Title>
+        <Meta>{e.mark ? t(e.mark) : t(e.planState === 'none' ? 'noPlan' : e.planState)}</Meta>
+        {topics.length > 0 && (
+          <Disclosure label={labels.competency}>
+            {topics.map((c) => (
+              <Body key={c.id}>{c.text}</Body>
+            ))}
+          </Disclosure>
+        )}
         <Button
           label={t(e.planId ? 'view' : 'write')}
           onPress={() => {
@@ -850,6 +890,7 @@ export default function App() {
         </Disclosure>
       </View>
     );
+  };
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
@@ -888,14 +929,19 @@ export default function App() {
         )}
         {ladder.banner && (
           <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
-            <Notice warning>{t(ladder.banner as StringKey)}</Notice>
+            <Notice warning>
+              {page === 'auth' && !authenticated && !classes.length && !conditions.connected
+                ? labels.freshOffline
+                : t(ladder.banner as StringKey)}
+            </Notice>
           </View>
         )}
-        {message && (
-          <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
-            <Notice>{t(message)}</Notice>
-          </View>
-        )}
+        {message &&
+          (message !== 'signInAgain' || authenticated || classes.some((c) => !c.data.isSample)) && (
+            <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
+              <Notice>{t(message)}</Notice>
+            </View>
+          )}
         {busy && (
           <Button
             label={t('cancel')}
@@ -931,6 +977,7 @@ export default function App() {
                       onPrevious={() => setWeekOffset((w) => w - 1)}
                       onNext={() => setWeekOffset((w) => w + 1)}
                       heroDate={heroDate}
+                      termWeek={termWeekFor(input?.schoolYear ?? null, rangeStart)}
                       sessions={
                         heroDate ? weekEntries.filter((e) => e.date === heroDate).length : 0
                       }
