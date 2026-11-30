@@ -87,10 +87,10 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
                 else -> "other-view"
             }
             val theme = JSONObject()
-            val attrs = web.context.theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowActionBar,
-                android.R.attr.windowActionBarOverlay, android.R.attr.windowNoTitle))
+            val attrs = web.context.theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowNoTitle,
+                android.R.attr.windowActionBar, android.R.attr.windowActionBarOverlay))
             try {
-                for ((i, name) in listOf("windowActionBar", "windowActionBarOverlay", "windowNoTitle").withIndex()) {
+                for ((i, name) in listOf("windowNoTitle", "windowActionBar", "windowActionBarOverlay").withIndex()) {
                     val type = attrs.peekValue(i)?.type
                     theme.put(name, JSONObject().put("present", attrs.hasValue(i)).put("type", type ?: JSONObject.NULL)
                         .put("value", if (type == TypedValue.TYPE_INT_BOOLEAN) attrs.getBoolean(i, false) else JSONObject.NULL))
