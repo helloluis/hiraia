@@ -5,6 +5,11 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.webkit.WebView
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.graphics.Rect
+import android.util.TypedValue
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -49,8 +54,148 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
     private var observationFailuresDropped = 0
     private var observerInstalled = false
     private var backSequence = 0
+    private val nativeObservations = JSONArray()
+    private val nativeFailures = JSONArray()
+    private var nativeBytes = 0
+    private var nativeAttempted = 0
+    private var nativeDropped = 0
+    private var nativeFailuresDropped = 0
     private val token = "synthetic-offline-android-token-one" // authored test data, never valid on a server
     internal companion object {
+        const val REPORT_UTF16_LIMIT = 262144
+        private fun utf8(value: JSONObject) = value.toString().toByteArray(Charsets.UTF_8).size
+        fun prettyUnits(value: JSONObject) = value.toString(2).length + 1 // finish() adds one newline
+
+        /** Public API reads only, on the main thread. Rectangles describe
+         * potential coverage, never dispatch order or the consuming view. */
+        fun nativeDecorSnapshot(web: WebView, window: Window): JSONObject {
+            val root = web.rootView
+            fun frame(view: View): JSONObject {
+                val xy = IntArray(2); view.getLocationOnScreen(xy)
+                return JSONObject().put("x", xy[0]).put("y", xy[1]).put("width", view.width).put("height", view.height)
+            }
+            fun rect(value: Rect?) = value?.let { JSONObject().put("left", it.left).put("top", it.top)
+                .put("right", it.right).put("bottom", it.bottom) } ?: JSONObject.NULL
+            fun number(value: Float): Any = if (value.isFinite()) value else JSONObject.NULL
+            fun category(view: View): String = when {
+                view === web -> "reader-webview"
+                view.javaClass.simpleName in setOf("DecorView", "ActionBarOverlayLayout", "ActionBarContainer", "Toolbar") -> view.javaClass.simpleName
+                view is WebView -> "other-webview"
+                view is android.widget.FrameLayout -> "frame-layout"
+                view is android.widget.LinearLayout -> "linear-layout"
+                view is ViewGroup -> "other-group"
+                else -> "other-view"
+            }
+            val theme = JSONObject()
+            val attrs = web.context.theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowActionBar,
+                android.R.attr.windowActionBarOverlay, android.R.attr.windowNoTitle))
+            try {
+                for ((i, name) in listOf("windowActionBar", "windowActionBarOverlay", "windowNoTitle").withIndex()) {
+                    val type = attrs.peekValue(i)?.type
+                    theme.put(name, JSONObject().put("present", attrs.hasValue(i)).put("type", type ?: JSONObject.NULL)
+                        .put("value", if (type == TypedValue.TYPE_INT_BOOLEAN) attrs.getBoolean(i, false) else JSONObject.NULL))
+                }
+            } finally { attrs.recycle() }
+            val nodes = JSONArray()
+            val value = JSONObject().put("coordinates", "frames: screen; globalVisible: root coordinates; clipBounds: local")
+                .put("rootFrame", frame(root)).put("webViewFrame", frame(web)).put("frameworkThemeAttributes", theme)
+                .put("windowFeatures", JSONObject().put("actionBar", window.hasFeature(Window.FEATURE_ACTION_BAR))
+                    .put("actionBarOverlay", window.hasFeature(Window.FEATURE_ACTION_BAR_OVERLAY))
+                    .put("noTitle", window.hasFeature(Window.FEATURE_NO_TITLE))).put("nodes", nodes)
+            var visited = 0; var omittedChildren = 0; var depthPruned = false; var bytesPruned = false
+            fun visit(view: View, parent: Int, childIndex: Int, depth: Int) {
+                if (visited >= 48 || bytesPruned) { omittedChildren++; return }
+                visited++
+                val visible = Rect(); val hasVisibleRect = view.getGlobalVisibleRect(visible)
+                val row = JSONObject().put("index", nodes.length()).put("parent", parent).put("childIndex", childIndex)
+                    .put("depth", depth).put("category", category(view)).put("id", view.id).put("frame", frame(view))
+                    .put("measuredWidth", view.measuredWidth).put("measuredHeight", view.measuredHeight)
+                    .put("visibility", view.visibility).put("shown", view.isShown).put("alpha", number(view.alpha))
+                    .put("z", number(view.z)).put("translationX", number(view.translationX)).put("translationY", number(view.translationY))
+                    .put("scaleX", number(view.scaleX)).put("scaleY", number(view.scaleY)).put("rotation", number(view.rotation))
+                    .put("hasGlobalVisibleRect", hasVisibleRect).put("globalVisible", rect(if (hasVisibleRect) visible else null))
+                    .put("clipBounds", rect(view.clipBounds)).put("laidOut", view.isLaidOut).put("layoutRequested", view.isLayoutRequested)
+                val index = nodes.length(); nodes.put(row)
+                // Reserve space for the final counters and the enclosing sample.
+                if (utf8(value) > 14336) { nodes.remove(index); bytesPruned = true; return }
+                if (view is ViewGroup) {
+                    row.put("childCount", view.childCount).put("clipChildren", view.clipChildren).put("clipToPadding", view.clipToPadding)
+                    if (depth == 12) { if (view.childCount > 0) depthPruned = true; omittedChildren += view.childCount }
+                    else for (n in 0 until view.childCount) {
+                        if (visited >= 48 || bytesPruned) { omittedChildren += view.childCount - n; break }
+                        visit(view.getChildAt(n), index, n, depth + 1)
+                    }
+                }
+            }
+            visit(root, -1, 0, 0)
+            return value.put("visited", visited).put("retainedNodes", nodes.length())
+                .put("unvisitedDirectChildren", omittedChildren).put("depthPruned", depthPruned).put("bytesPruned", bytesPruned)
+                .put("truncated", omittedChildren > 0 || depthPruned || bytesPruned)
+                .put("limits", JSONObject().put("visitedNodes", 48).put("depth", 12).put("sampleBytes", 16384))
+        }
+
+        /** Output-only reduction for this finite, reviewed two-pack walk.
+         * A source handoff requires every finite-case proof to fit. Arbitrarily
+         * oversized protected input is outside that contract: never drop it or
+         * replace an action failure with a sizing exception. */
+        fun budgetReport(report: JSONObject): JSONObject {
+            val budget = JSONObject().put("limitUtf16UnitsIncludingNewline", REPORT_UTF16_LIMIT)
+                .put("domain", "reviewed finite two-pack save/cold walk")
+                .put("withinFiniteWalkLimit", false)
+                .put("originalUtf16UnitsIncludingNewline", prettyUnits(report)).put("reductions", JSONArray())
+            report.put("reportBudget", budget)
+            val reductions = budget.getJSONArray("reductions")
+            fun measured(): Int {
+                // Updating the size field can change its own digit count.
+                repeat(3) { budget.put("finalUtf16UnitsIncludingNewline", prettyUnits(report)) }
+                return prettyUnits(report)
+            }
+            fun marker(old: JSONObject, retained: Int, original: Int) = JSONObject().put("truncated", true)
+                .put("reason", "whole-report UTF-16 budget").put("originalUtf16Units", old.toString(2).length)
+                .put("originalRecords", original).put("retainedRecords", retained).put("droppedRecords", original - retained)
+            if (measured() > REPORT_UTF16_LIMIT) {
+                val before = measured()
+                for (key in listOf("nativeDecorDiagnostics", "backDiagnostics")) report.optJSONObject(key)?.let { old ->
+                    val count = old.optJSONArray("observations")?.length() ?: 0
+                    report.put(key, marker(old, 0, count).put("priorDropped", old.optInt("observationsDropped"))
+                        .put("priorFailures", old.optJSONArray("failures")?.length() ?: 0))
+                }
+                reductions.put(JSONObject().put("stage", "observation payloads").put("beforeUtf16Units", before))
+                reductions.getJSONObject(reductions.length() - 1).put("afterUtf16Units", measured())
+            }
+            val records = report.optJSONArray("inputs") ?: JSONArray()
+            if (measured() > REPORT_UTF16_LIMIT) {
+                val before = measured(); var changed = 0; var dropped = 0
+                for (i in 0 until records.length()) {
+                    val helper = records.optJSONObject(i)?.optJSONObject("nativeLayout")?.optJSONObject("insetHelper") ?: continue
+                    val history = helper.optJSONArray("observations") ?: continue
+                    val count = history.length(); val last = JSONArray()
+                    if (count > 0) last.put(history.get(count - 1))
+                    helper.put("observations", last).put("reportHistoryReduction", JSONObject().put("truncated", count > last.length())
+                        .put("originalRecords", count).put("retainedRecords", last.length()).put("droppedRecords", count - last.length()))
+                    changed++; dropped += count - last.length()
+                }
+                reductions.put(JSONObject().put("stage", "repeated inset histories").put("beforeUtf16Units", before)
+                    .put("inputRecords", changed).put("observationsDropped", dropped))
+                reductions.getJSONObject(reductions.length() - 1).put("afterUtf16Units", measured())
+            }
+            if (measured() > REPORT_UTF16_LIMIT) {
+                val before = measured(); var changed = 0
+                for (i in 0 until records.length()) records.optJSONObject(i)?.let { row -> row.optJSONObject("nativeLayout")?.let { old ->
+                    val helper = old.optJSONObject("insetHelper")
+                    val history = helper?.optJSONObject("reportHistoryReduction")?.optInt("originalRecords")
+                        ?: (helper?.optJSONArray("observations")?.length() ?: 0)
+                    row.put("nativeLayout", marker(old, 0, history).put("diagnosticSubtreeRemoved", true)); changed++
+                } }
+                reductions.put(JSONObject().put("stage", "verbose nativeLayout subtrees").put("beforeUtf16Units", before)
+                    .put("inputRecords", changed))
+                reductions.getJSONObject(reductions.length() - 1).put("afterUtf16Units", measured())
+            }
+            budget.put("withinFiniteWalkLimit", measured() <= REPORT_UTF16_LIMIT)
+            measured() // Exact final measure after all markers, including the boolean.
+            return report
+        }
+
         // Emitted verbatim for the external browser controls. Test-owned,
         // passive observation only: no client, bridge, storage or input calls.
         fun backObserverSource(): String = """
@@ -165,6 +310,41 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
             else JSONObject().put("schema", 1).put("reportTruncated", true)
                 .put("observationsDropped", backObservations.length() + observationsDropped)
     }
+    private fun observeNative(label: String) {
+        // Deliberately independent of observerInstalled, and never called from
+        // the input record callback. Queue delay is measured, not bounded here.
+        try {
+            if (nativeAttempted >= 8) { nativeDropped++; return }
+            nativeAttempted++
+            val before = android.os.SystemClock.uptimeMillis()
+            var value: JSONObject? = null
+            var fault: Throwable? = null
+            test.runOnMainSync { try { value = nativeDecorSnapshot(web!!, activity!!.window) } catch (error: Throwable) { fault = error } }
+            fault?.let { throw it }
+            val after = android.os.SystemClock.uptimeMillis()
+            val row = JSONObject().put("label", label).put("backSequence", backSequence)
+                .put("inputRecordsBeforeSnapshot", inputs.length()).put("nativeUptimeBeforeMs", before)
+                .put("nativeUptimeAfterMs", after).put("decor", value)
+            val bytes = utf8(row)
+            if (bytes <= 16384 && nativeBytes + bytes <= 30720) { nativeObservations.put(row); nativeBytes += bytes }
+            else nativeDropped++
+        } catch (error: Throwable) {
+            try {
+                if (nativeFailures.length() < 8) nativeFailures.put(JSONObject().put("label", label.take(32))
+                    .put("type", error.javaClass.simpleName.take(80))) else nativeFailuresDropped++
+            } catch (_: Throwable) { nativeFailuresDropped++ }
+        }
+    }
+    private fun nativeDiagnosticReport(): JSONObject {
+        val value = JSONObject().put("schema", 1).put("observations", nativeObservations).put("failures", nativeFailures)
+            .put("samplesAttempted", nativeAttempted)
+            .put("observationsDropped", nativeDropped).put("failuresDropped", nativeFailuresDropped)
+            .put("recordedObservationBytes", nativeBytes).put("truncated", nativeDropped > 0 || nativeFailuresDropped > 0)
+            .put("limits", JSONObject().put("samples", 8).put("nodes", 48).put("depth", 12)
+                .put("sampleBytes", 16384).put("reportBytes", 32768))
+        return if (utf8(value) <= 32768) value else JSONObject().put("schema", 1).put("reportTruncated", true)
+            .put("observationsDropped", nativeObservations.length() + nativeDropped).put("failuresDropped", nativeFailures.length() + nativeFailuresDropped)
+    }
     private fun js(source: String): String {
         val latch = CountDownLatch(1); var value = ""
         test.runOnMainSync { web!!.evaluateJavascript(source) { value = it; latch.countDown() } }
@@ -198,6 +378,7 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
         checkCase("reader viewport is inside native system-bar and cutout safe area before input") {
             input.assertSafeViewport("reader loaded before first tap")
         }
+        observeNative("loaded-reader")
         observationOnly("install") { check(js(backObserverSource()) == "true"); observerInstalled = true }
     }
     private fun button(text: String, scope: String = "document") =
@@ -208,7 +389,9 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
         // One declared observation evaluation, not a wait/readiness gate. Its
         // clock bracket is separate from the unchanged input's uptime records.
         observeBack("before-back")
+        observeNative("before-back")
         input.tap("document.querySelector('[data-verified-offline-open] > button')", "back to saved catalogue")
+        observeNative("after-input")
         observeBack("after-input")
         until("!!document.querySelector('[data-offline-counts]')")
         observeBack("predicate-success")
@@ -464,12 +647,13 @@ internal class OfflineMaterialWalk(private val test: Instrumentation, private va
         } finally {
             observeBack("final", finish = true)
             observationOnly("report") { report.put("backDiagnostics", backDiagnosticReport()) }
+            observationOnly("native-report") { report.put("nativeDecorDiagnostics", nativeDiagnosticReport()) }
             activity?.let { test.runOnMainSync { it.finish() } }
             OfflineSession.current = null; OfflineSession.generation.incrementAndGet() // Retain encrypted restore binding for the cold process.
             report.put("nativeTransport", "Process-local synthetic HTTPS responder; cold phase refuses before reading any bytes; no sockets")
                 .put("deniedAttempts", denied.get()).put("requestCounts", JSONObject(counts.mapValues { it.value.get() }))
                 .put("sampledHighPssKiB", highPss).put("limitations", "Disposable reader module, not signed-candidate or Expo navigation acceptance. Synthetic fake transport. FullscreenObserved distinguishes real fullscreen from the supported dialog fallback. No physical-device/storage-full claim. ABI/translation evidence is supplied by the host driver.")
         }
-        return report
+        return budgetReport(report)
     }
 }

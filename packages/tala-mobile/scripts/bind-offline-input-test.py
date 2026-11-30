@@ -29,6 +29,7 @@ RUNTIME_PATHS = (
     'expo-module.config.json', 'package.json',
 )
 ALLOWED = {
+    'packages/tala-mobile/modules/tala-offline/android/src/androidTest/AndroidManifest.xml',
     'packages/tala-mobile/scripts/bind-offline-input-test.py',
     'packages/tala-mobile/scripts/run-offline-input-test.py',
     'packages/tala-mobile/scripts/test_offline_input_driver.py',

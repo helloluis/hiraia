@@ -264,6 +264,34 @@ class BindingControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'binding differs'):
             self.b.verify_test_apk(p, self.binding())
 
+    def test_exact_test_manifest_is_allowed_but_prior_allowlist_refuses_it(self):
+        name = self.b.PREFIX + 'android/src/androidTest/AndroidManifest.xml'
+        self.write(name, '<manifest><application theme="existing-no-action-bar-parent" /></manifest>')
+        self.commit()
+        self.binding()
+        with patch.object(self.b, 'ALLOWED', self.b.ALLOWED - {name}):
+            with self.assertRaisesRegex(ValueError, 'Unexpected binding/source change'):
+                self.b.source_binding()
+
+    def test_no_resource_or_other_test_addition_is_allowed(self):
+        for suffix in ('res/values/styles.xml', 'java/org/hiraia/tala/offline/Extra.kt'):
+            name = self.b.PREFIX + 'android/src/androidTest/' + suffix
+            self.write(name, 'unreviewed addition')
+            self.commit()
+            with self.subTest(path=name), self.assertRaisesRegex(ValueError, 'Unexpected binding/source change'):
+                self.b.source_binding()
+            self.git('reset', '--hard', 'HEAD~1')  # This disposable fixture repository only.
+
+    def test_previous_walk6_and_walk7_source_metadata_cannot_bind_new_source(self):
+        expected = self.binding()
+        for commit, tree in (
+                ('d6cfe5f619a9f4e8a8fc026b238cd43cac92713c', '1753f0d3b5821c60692cc50a603d57e393f009a4'),
+                ('58af6c2d571b0830dd700730918bb727e6bb3545', 'e620707f05aa7874a782242dbf6ffc9c1dc0877b')):
+            old = copy.deepcopy(expected)
+            old.update(testSourceCommit=commit, testSourceTree=tree)
+            with self.subTest(source=commit), self.assertRaisesRegex(ValueError, 'binding differs'):
+                self.b.verify_test_apk(self.archive(old), expected)
+
     def test_host_receipt_and_native_identity_reject_mixed_sources(self):
         d = module('run-offline-input-test')
         expected = self.binding()

@@ -1,5 +1,84 @@
 # Disposable Android module: real-input verification source
 
+## Walk-7 follow-up: test theme and bounded native observations
+
+This five-path source proposal starts at exact
+`58af6c2d571b0830dd700730918bb727e6bb3545`. Walk-7 remains failed at
+Back-to-catalogue. Four checks completed, including the safe viewport and
+original-file hashes. The retained, untruncated document observers saw no new
+pointer, touch or click event after the fifth injected tap. They did not measure
+the native consumer or directly instrument React's handler. Presentation,
+system export and cold reopening were not reached.
+
+The disposable test manifest previously had no explicit application theme.
+The signed app uses an AppTheme whose native decor parent is
+`Theme.AppCompat.DayNight.NoActionBar`; that parent resource is already packaged
+in the test APK. The test manifest now selects this existing parent. It does
+not copy the product's colors or all AppTheme attributes, change the runtime
+manifest, add a resource or change permissions. This corrects a test/product
+theme mismatch; it does not establish what consumed the old tap. A later artifact
+would contain both the theme correction and these observations. Its samples
+describe the **new** decor, never a reconstruction of walk-7's native hierarchy.
+
+Native observations occur after the loaded-reader safe-viewport assertion and
+at the before-Back and after-input brackets. They are independent of successful
+DOM observer installation. The input callback stays exactly `{ inputs.put(it) }`.
+No collection occurs after downTime capture, between DOWN and UP, or inside that
+callback. Coordinates, eventTime/downTime construction, source, selector, counts
+predicate, waits and phase deadlines remain unchanged. These main-thread reads
+add declared elapsed-time overhead outside the gesture. Each has its own uptime
+bracket and input-record index for later correlation; no extra JS round trip is
+added. A busy main looper can delay a read: node and byte caps do not bound that
+queue delay. The reads are not readiness waits and never retry the input.
+
+The collector uses `web.rootView`, public view geometry, `Window.hasFeature`
+and recycled `Theme.obtainStyledAttributes`. It does not call `getDecorView`,
+`getActionBar`, reflection or hidden APIs. Framework theme attributes and window
+features are separate; missing or unresolved attributes remain distinct from
+false. Fixed class categories, numeric IDs/order, measured and laid-out frames,
+visibility/clipping, alpha/transforms and layout flags contain no text, content
+descriptions, tags, URLs, account data or storage. Frame coordinates are labelled
+as screen coordinates; global-visible rectangles are in root coordinates and
+clip bounds are local. Rectangles indicate potential coverage, not actual input
+consumption, custom drawing order or dispatch behavior.
+
+Native limits are eight attempted samples, 48 visited nodes, depth 12, 16 KiB
+per sample and 32 KiB aggregate, including metadata. Drops, faults and traversal
+truncation are explicit. No native sample is added at failure or final teardown.
+Diagnostic errors never replace an action exception or completed result.
+
+After actions and existing receipt handling, the walk measures the unchanged
+instrumentation stream expression, `result.toString(2) + "\n"`, as UTF-16 code
+units. The ceiling is **262,144 units**, including all final markers and newline.
+That is about 512 KiB before Bundle overhead, a precaution with headroom below
+the usual shared Binder buffer, not a measured transport guarantee. Both AOSP
+finish hops are synchronous; no asynchronous half-buffer limit is assumed.
+
+If needed, output-only reduction first replaces native/Back observations with
+counted truncation markers, then retains only the last repeated inset-helper
+observation, then replaces verbose per-input `nativeLayout` subtrees. All input
+core records, results, original failure, pass/fail, identities/binding, presentation,
+export evidence and request/saved counts remain unchanged. Each reduction and the
+exact final size are recorded. The proof domain is the reviewed finite two-pack
+save/cold walk: 12 slides per pack, three exports per pack, six presentation
+records, **56 tap intent/outcome pairs and 28 key records** in cold. The two tab
+taps in each restored-control check are included. Sixteen helper observations
+per input and full diagnostic budgets are exercised in external JVM controls.
+
+This is a finite-source contract, not arbitrary-input transport safety. A source
+handoff stops if any valid finite case cannot fit after diagnostic reduction;
+there is no core-dropping, replacement-exception or pass/fail-changing fallback.
+An artificial oversized protected core remains intact and is explicitly outside
+that accepted domain. Historical receipts and evidence are never rewritten.
+
+The binder adds only the exact test manifest to its **seven-path allowlist**.
+New `androidTest/res` files and other additions remain refused. Runtime e70's
+11 files, original signed e3/05b reader bytes, source-derived final test identity,
+reuse refusals and single-snapshot ZIP checks stay unchanged. Previous ed988/d6
+and 2a32/58af metadata cannot bind a new source commit. SDK/JVM controls are
+source evidence only. Preparation, APK build, artifact acceptance and any device
+operation require separate decisions; this proposal authorizes none of them.
+
 ## Walk-6 Back diagnostics: source proposal only
 
 This two-path test/docs delta starts at exact `d6cfe5f619a9f4e8a8fc026b238cd43cac92713c`.
