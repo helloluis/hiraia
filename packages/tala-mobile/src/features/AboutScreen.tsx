@@ -1,9 +1,10 @@
+import { PageTitle } from '../ui/components';
 import React from 'react';
-import { Platform, ScrollView } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { isLoaded } from 'expo-font';
-import { Body, Button, Title, styles } from '../ui/components';
+import { Body, Button, Meta, styles } from '../ui/components';
 import { storageDiagnostics } from '../storage/native';
 import { startupMeasurement } from '../runtime/diagnostics';
 import type { FeatureProps } from './ui';
@@ -41,11 +42,12 @@ export function AboutScreen({ t, onBack }: Pick<FeatureProps, 't' | 'onBack'>) {
   ];
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Title>{t('aboutDiagnostics')}</Title>
+      <PageTitle>{t('aboutDiagnostics')}</PageTitle>
       {fields.map(([label, value]) => (
-        <Body key={label}>
-          {label}: {String(value)}
-        </Body>
+        <View key={label} style={styles.card}>
+          <Meta>{label}</Meta>
+          <Body>{String(value)}</Body>
+        </View>
       ))}
       <Body>{t('diagnosticStartupNote')}</Body>
       <Button label={t('back')} onPress={onBack} />

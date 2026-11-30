@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { Runtime } from '../runtime/runtime';
 import type { Plan } from '@hiraia/tala-core/contracts';
 import type { StringKey } from '../i18n/en';
-import { Body, Button, styles } from '../ui/components';
+import { Body, Button, Notice, styles } from '../ui/components';
 import { messageForError } from '../runtime/errors';
 export interface FeatureProps {
   rt: Runtime;
@@ -46,7 +46,7 @@ export function Feedback({
   return (
     <View style={styles.row}>
       {busy && <Body>{t('workingBackground')}</Body>}
-      {error && <Body>{error}</Body>}
+      {error && <Notice warning>{error}</Notice>}
     </View>
   );
 }

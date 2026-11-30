@@ -19,8 +19,8 @@ test('ordinary V1 builds cannot use the live Tala 0.4 application id', () => {
 test('public demo identity, HTTPS policy and optional activity exclusion stay explicit', () => {
   const config = require('../../app.config.js');
   const pkg = require('../../package.json');
-  assert.equal(config.version, '1.0.0-demo.2');
-  assert.equal(config.android.versionCode, 2);
+  assert.equal(config.version, '1.0.0-demo.3');
+  assert.equal(config.android.versionCode, 3);
   assert.equal(config.android.usesCleartextTraffic, false);
   assert.equal(config.extra.apiBase, 'https://tala.hiraia.org');
   assert.ok(pkg.expo.autolinking.exclude.includes('tala-activity'));

@@ -1,5 +1,6 @@
+import { Notice, Meta, PageTitle } from '../ui/components';
 import React, { useEffect, useState } from 'react';
-import { View, FlatList, ScrollView, Alert, Switch } from 'react-native';
+import { View, FlatList, ScrollView, Alert, Switch, BackHandler } from 'react-native';
 import type {
   ArtifactSummary,
   LearningArea,
@@ -74,6 +75,16 @@ export function CommunityScreen(
         )
       );
   }, [rt, online]);
+  useEffect(() => {
+    if (!report && !detail && !filters) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (report) setReport(false);
+      else if (detail) setDetail(null);
+      else setFilters(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [report, detail, filters]);
   async function open(id: string, versionId?: string) {
     setDetail(await rt.features.community.detail(id, online, versionId));
     setReport(false);
@@ -81,7 +92,7 @@ export function CommunityScreen(
   if (detail)
     return (
       <ScrollView contentContainerStyle={styles.pad}>
-        <Title>{detail.title}</Title>
+        <PageTitle>{detail.title}</PageTitle>
         <Body>{detail.summary}</Body>
         <Body>
           {t('authorSelfDeclared')}: {detail.authorDisplayName}
@@ -89,7 +100,7 @@ export function CommunityScreen(
         {detail.authorSchool && <Body>{detail.authorSchool}</Body>}
         <Body>{detail.license}</Body>
         <Body>{t('savedOnPhone')}</Body>
-        <Body>{t('communityCheckNotice')}</Body>
+        <Meta>{t('communityCheckNotice')}</Meta>
         <Body>
           {detail.copyCount} {t('copies')}
         </Body>
@@ -220,11 +231,11 @@ export function CommunityScreen(
           void action.run(() => search(true));
       }}
       ListHeaderComponent={
-        <>
-          <Title>{t('community')}</Title>
+        <View style={{ gap: 12, paddingBottom: 12 }}>
+          <PageTitle>{t('community')}</PageTitle>
           <PostQueue rt={rt} t={t} onOpen={props.onOpen} />
-          <Body>{t('communityCheckNotice')}</Body>
-          {!online && <Body>{t('savedCommunityOffline')}</Body>}
+          <Meta>{t('communityCheckNotice')}</Meta>
+          {!online && <Notice>{t('savedCommunityOffline')}</Notice>}
           <Feedback {...action} t={t} />
           <Field
             label={t('searchLessons')}
@@ -323,7 +334,7 @@ export function CommunityScreen(
               />
             </>
           )}
-        </>
+        </View>
       }
       ListEmptyComponent={<Body>{t('noCommunityResults')}</Body>}
       renderItem={({ item }) => (
@@ -377,33 +388,35 @@ export function PostScreen(props: FeatureProps & { plan: Plan }) {
   }
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pad}>
-      <Title>{t('postLesson')}</Title>
-      <Body>{t('postPrivacy')}</Body>
-      <Body>{t('communityCheckNotice')}</Body>
+      <PageTitle>{t('postLesson')}</PageTitle>
+      <Notice>{t('postPrivacy')}</Notice>
+      <Meta>{t('communityCheckNotice')}</Meta>
       <Feedback {...action} t={t} />
-      <Field label={t('title')} value={title} onChange={(v) => change(() => setTitle(v))} />
-      <Field
-        label={t('summary')}
-        value={summary}
-        multiline
-        onChange={(v) => change(() => setSummary(v))}
-      />
-      <Field
-        label={t('publicDisplayName')}
-        value={displayName}
-        onChange={(v) => change(() => setDisplayName(v))}
-      />
-      <Field
-        label={t('filter_region')}
-        value={region}
-        onChange={(v) => change(() => setRegion(v))}
-      />
-      <Body>{t('showSchool')}</Body>
-      <Switch
-        accessibilityLabel={t('showSchool')}
-        value={showSchool}
-        onValueChange={(v) => change(() => setShowSchool(v))}
-      />
+      <View style={styles.card}>
+        <Field label={t('title')} value={title} onChange={(v) => change(() => setTitle(v))} />
+        <Field
+          label={t('summary')}
+          value={summary}
+          multiline
+          onChange={(v) => change(() => setSummary(v))}
+        />
+        <Field
+          label={t('publicDisplayName')}
+          value={displayName}
+          onChange={(v) => change(() => setDisplayName(v))}
+        />
+        <Field
+          label={t('filter_region')}
+          value={region}
+          onChange={(v) => change(() => setRegion(v))}
+        />
+        <Body>{t('showSchool')}</Body>
+        <Switch
+          accessibilityLabel={t('showSchool')}
+          value={showSchool}
+          onValueChange={(v) => change(() => setShowSchool(v))}
+        />
+      </View>
       <Button
         primary={!preview}
         disabled={!canWrite || action.busy || title.trim().length < 3 || !displayName.trim()}

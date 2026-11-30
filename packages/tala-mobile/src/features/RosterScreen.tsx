@@ -1,5 +1,6 @@
 import { localAi, localAiBuild, localAiSupported } from './local-ai/runtime';
 import { rosterPrompt } from './local-ai/roster';
+import { Notice, Meta, PageTitle } from '../ui/components';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, View, FlatList, Switch } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -155,13 +156,13 @@ export function RosterScreen(props: FeatureProps & { classId: string }) {
       maxToRenderPerBatch={10}
       windowSize={3}
       ListHeaderComponent={
-        <>
-          <Title>{t('importRoster')}</Title>
-          <Body>{rosterNotices[route === 'off' ? 'rules' : route][language]}</Body>
+        <View style={{ gap: 12, paddingBottom: 12 }}>
+          <PageTitle>{t('importRoster')}</PageTitle>
+          <Notice>{rosterNotices[route === 'off' ? 'rules' : route][language]}</Notice>
           <Feedback {...action} t={t} />
           {!review && (
             <>
-              <Button label={t('pickFile')} onPress={() => void action.run(pick)} />
+              <Button icon="file" label={t('pickFile')} onPress={() => void action.run(pick)} />
               <Field
                 label={t('pasteNames')}
                 multiline
@@ -174,7 +175,7 @@ export function RosterScreen(props: FeatureProps & { classId: string }) {
                   setCloudAck(false);
                 }}
               />
-              <Body>{filename}</Body>
+              <Meta>{filename}</Meta>
               <Field label={t('sheetName')} value={sheet} onChange={setSheet} />
               <Button
                 primary
@@ -370,7 +371,7 @@ export function RosterScreen(props: FeatureProps & { classId: string }) {
               )}
             </>
           )}
-        </>
+        </View>
       }
       renderItem={({ item }) => {
         if (!('rowIndex' in item))

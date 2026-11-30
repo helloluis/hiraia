@@ -1,3 +1,4 @@
+import { Notice, Meta, PageTitle } from '../ui/components';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, View, Alert } from 'react-native';
 import { GenerationInput, BUILTIN_TEMPLATES } from '@hiraia/tala-core/contracts';
@@ -142,12 +143,12 @@ export function GenerationScreen(props: FeatureProps & { plan: Plan }) {
   }
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pad}>
-      <Title>{t('generateLesson')}</Title>
-      <Body>{t('generationPrivacy')}</Body>
+      <PageTitle>{t('generateLesson')}</PageTitle>
+      <Notice>{t('generationPrivacy')}</Notice>
       <Body>
         {plan.subjectName} · {plan.grades.join(', ')}
       </Body>
-      <Body>{t('checkBeforeUse')}</Body>
+      <Meta>{t('checkBeforeUse')}</Meta>
       {allowance && (
         <Body>
           {t('allowance')}: {allowance.fullRemainingToday} / {allowance.sectionRemainingToday}
@@ -208,10 +209,17 @@ export function GenerationScreen(props: FeatureProps & { plan: Plan }) {
           </View>
         );
       })}
-      <Field label={t('minutes')} value={minutes} onChange={setMinutes} />
-      <Field label={t('customObjectives')} multiline value={objectives} onChange={setObjectives} />
-      <Field label={t('materials')} multiline value={materials} onChange={setMaterials} />
-      <Field label={t('guidance')} multiline value={guidance} onChange={setGuidance} />
+      <View style={styles.card}>
+        <Field inputMode="numeric" label={t('minutes')} value={minutes} onChange={setMinutes} />
+        <Field
+          label={t('customObjectives')}
+          multiline
+          value={objectives}
+          onChange={setObjectives}
+        />
+        <Field label={t('materials')} multiline value={materials} onChange={setMaterials} />
+        <Field label={t('guidance')} multiline value={guidance} onChange={setGuidance} />
+      </View>
       {Object.entries(counts).map(([id, count], index) => (
         <Field
           key={id}
@@ -247,7 +255,7 @@ export function GenerationScreen(props: FeatureProps & { plan: Plan }) {
           {job?.result && (
             <>
               <Body>{t('aiDraft')}</Body>
-              <Body>{t('checkBeforeUse')}</Body>
+              <Meta>{t('checkBeforeUse')}</Meta>
               {job.result.sections.map((s) => (
                 <View key={s.key}>
                   <Title>{t(s.key as never) ?? s.key}</Title>

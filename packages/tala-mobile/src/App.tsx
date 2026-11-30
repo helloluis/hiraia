@@ -1,6 +1,6 @@
-import {openOfflineMaterials,lockOfflineMaterials} from '../modules/tala-offline/src';
-import {offlineEn} from '../../tala-web/src/i18n/parts/offline.en';
-import {offlineFil} from '../../tala-web/src/i18n/parts/offline.fil';
+import { openOfflineMaterials, lockOfflineMaterials } from '../modules/tala-offline/src';
+import { offlineEn } from '../../tala-web/src/i18n/parts/offline.en';
+import { offlineFil } from '../../tala-web/src/i18n/parts/offline.fil';
 import { OnDeviceScreen } from './features/local-ai/OnDeviceScreen';
 import { localAiBuild } from './features/local-ai/runtime';
 import { AboutScreen } from './features/AboutScreen';
@@ -18,7 +18,9 @@ import {
   Alert,
   Share,
   Switch,
-  SafeAreaView,
+  BackHandler,
+  StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SecureStore from 'expo-secure-store';
@@ -64,7 +66,23 @@ import { sectionHistory } from './runtime/history';
 import { referenceCache } from './runtime/reference';
 import { today, newId, timelineInput, setupClass, createPlan, samplePreset } from './runtime/model';
 import { exportWithFallback, printPageSize, type PrintInput } from './runtime/print';
-import { Body, Title, Button, Field, styles } from './ui/components';
+import {
+  ActionRow,
+  Body,
+  Brand,
+  Button,
+  Disclosure,
+  Field,
+  Icon,
+  Meta,
+  Notice,
+  PageTitle,
+  Title,
+  styles,
+} from './ui/components';
+import { Navigation, PortalHeader, portalCopy, type Destination } from './ui/PortalChrome';
+import { LibraryHome, WeekOpening } from './ui/PortalPages';
+import { addDays, mondayOf } from '../../tala-web/src/data/ids';
 import { ContentEditor } from './ui/ContentEditor';
 import { en, type StringKey } from './i18n/en';
 import { fil } from './i18n/fil';
@@ -73,7 +91,7 @@ import { RosterScreen } from './features/RosterScreen';
 import { CommunityScreen, PostScreen } from './features/CommunityScreen';
 import { staged } from './features/atomic';
 import { applyPreviews } from './features/realignment';
-type Tab = 'week' | 'lessons' | 'community' | 'class';
+type Tab = Destination;
 type Page =
   | 'main'
   | 'setup'
@@ -97,6 +115,12 @@ export default function App() {
   const t = (k: StringKey) => (language === 'fil' ? fil : en)[k];
   const [tab, setTab] = useState<Tab>('week'),
     [page, setPage] = useState<Page>('main');
+  const labels = portalCopy[language];
+  const { width, height } = useWindowDimensions();
+  const rail = width >= sizes.wideBreakpoint && height >= 430;
+  const [showSync, setShowSync] = useState(false);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [classChoice, setClassChoice] = useState<string | null>(null);
   const [conditions, setConditions] = useState<Conditions>(initialConditions);
   const conditionRef = useRef(conditions);
   conditionRef.current = conditions;
@@ -361,18 +385,39 @@ export default function App() {
   useEffect(() => {
     if (rt && fontLoaded) markReady();
   }, [rt, fontLoaded]);
+  function goBack() {
+    if (showSync) {
+      setShowSync(false);
+      return true;
+    }
+    if (page === 'main' && tab === 'community') {
+      setTab('library');
+      return true;
+    }
+    if (page === 'main' && tab !== 'week') {
+      setTab('week');
+      return true;
+    }
+    if (page === 'main' || (page === 'auth' && !authenticated && !classes.length)) return false;
+    const destination: Page =
+      page === 'about' || page === 'local-ai'
+        ? 'settings'
+        : (page === 'post' || page === 'conflict' || page === 'generation') && selected
+          ? 'lesson'
+          : 'main';
+    void queue.current.then(() => setPage(destination));
+    return true;
+  }
+  useEffect(() => {
+    const handle = BackHandler.addEventListener('hardwareBackPress', goBack);
+    return () => handle.remove();
+  }, [page, tab, showSync, authenticated, classes.length, selected]);
   if (!rt)
     return (
-      <SafeAreaView style={styles.screen}>
+      <View style={styles.screen}>
+        <StatusBar barStyle="dark-content" />
         <View style={styles.pad}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: sizes.touchGap }}>
-            <Image
-              source={require('../assets/hiraia-glyph.png')}
-              accessibilityLabel="Hiraia"
-              style={{ width: sizes.touchTarget, height: sizes.touchTarget }}
-            />
-            <Title>Tala</Title>
-          </View>
+          <Brand />
           <Body>{t(bootError ? 'encryptedBuild' : 'loading')}</Body>
           {[0, 1, 2].map((i) => (
             <View key={i} style={styles.placeholder} />
@@ -387,7 +432,7 @@ export default function App() {
             />
           )}
         </View>
-      </SafeAreaView>
+      </View>
     );
   const currentSections = sections.filter((s) => s.data.planId === selected?.id),
     conflict = currentSections.find((s) => s.conflict);
@@ -705,6 +750,57 @@ export default function App() {
     setPreviews(previewNoClass(input, day));
     setPage('preview');
   }
+  function changeLanguage() {
+    const next = language === 'en' ? 'fil' : 'en';
+    setLanguage(next);
+    save(async () => {
+      const profile = await rt!.engine.get('profile', 'profile');
+      if (profile) await rt!.engine.put('profile', { ...profile.data, uiLanguage: next });
+      else await rt!.store.commit({ meta: { language: next } });
+    });
+  }
+  function openMaterials() {
+    void act(async () => {
+      try {
+        await openOfflineMaterials(await SecureStore.getItemAsync('tala.session'), language);
+      } catch (error) {
+        const copy = language === 'fil' ? offlineFil : offlineEn,
+          code = (error as { code?: string })?.code;
+        Alert.alert(
+          copy['offline.title'],
+          copy[
+            code === 'access_denied'
+              ? 'offline.accountLocked'
+              : code === 'storage_full'
+                ? 'offline.storageFull'
+                : code === 'network_failed'
+                  ? 'offline.networkFailed'
+                  : 'offline.storageUnavailable'
+          ]
+        );
+      }
+    });
+  }
+  const rangeStart = addDays(mondayOf(today()), weekOffset * 7),
+    rangeEnd = addDays(rangeStart, 6);
+  const weekEntries = entries.filter((e) => e.date >= rangeStart && e.date <= rangeEnd);
+  const heroDate = weekEntries.find(
+    (e) => (weekOffset !== 0 || e.date >= today()) && e.kind !== 'before_tala'
+  )?.date;
+  const navLabels = {
+    week: t('week'),
+    library: labels.library,
+    lessons: t('lessons'),
+    community: t('community'),
+    class: t('class'),
+  };
+  const chooseTab = (key: Tab) => {
+    setShowSync(false);
+    setTab(key);
+    setPage('main');
+  };
+  const selectedClass = classes.find((c) => c.id === classChoice) ?? classes[0];
+  const pending = (status?.pending ?? 0) + featurePending;
   const renderEntry = ({ item: e }: { item: TimelineEntry }) =>
     e.kind === 'before_tala' ? (
       <View style={styles.card}>
@@ -719,12 +815,12 @@ export default function App() {
         <Body>
           {e.date} · {e.subjectName}
         </Body>
-        <Body>
+        <Title>
           {Object.values(e.byGroup)
             .flat()
             .map((id) => input?.competencies.find((c) => c.id === id)?.text ?? id)
-            .join('\n')}
-        </Body>
+            .join('\n') || e.subjectName}
+        </Title>
         <Body>{e.mark ? t(e.mark) : t(e.planState === 'none' ? 'noPlan' : e.planState)}</Body>
         <Button
           label={t(e.planId ? 'view' : 'write')}
@@ -737,784 +833,904 @@ export default function App() {
             }
           }}
         />
-        {(['taught', 'partial', 'not_taught'] as const).map((mark) => (
-          <Button
-            key={mark}
-            disabled={!ladder.canWrite}
-            label={t(mark)}
-            onPress={() =>
-              save(async () => {
-                const undoMark = await markSession(rt!.engine, e, mark, newId);
-                setUndo(() => undoMark);
-              })
-            }
-          />
-        ))}
+        <Disclosure label={labels.marks}>
+          {(['taught', 'partial', 'not_taught'] as const).map((mark) => (
+            <Button
+              key={mark}
+              disabled={!ladder.canWrite}
+              label={t(mark)}
+              onPress={() =>
+                save(async () => {
+                  const undoMark = await markSession(rt!.engine, e, mark, newId);
+                  setUndo(() => undoMark);
+                })
+              }
+            />
+          ))}
+        </Disclosure>
       </View>
     );
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
+      <StatusBar barStyle="dark-content" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.pad}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: sizes.touchGap }}>
-            <Image
-              source={require('../assets/hiraia-glyph.png')}
-              accessibilityLabel="Hiraia"
-              style={{ width: sizes.touchTarget, height: sizes.touchTarget }}
-            />
-            <Title>Tala</Title>
+        <PortalHeader
+          auth={page === 'auth'}
+          back={page !== 'main' && (page !== 'auth' || classes.length > 0)}
+          onBack={goBack}
+          backLabel={t('back')}
+          settings={t('settings')}
+          onSettings={() => {
+            setShowSync(false);
+            setPage('settings');
+          }}
+          sync={labels.sync}
+          online={conditions.connected && !conditions.serverDown}
+          onSync={() => setShowSync((v) => !v)}
+          language={language}
+          onLanguage={changeLanguage}
+        />
+        {showSync && (
+          <View style={{ padding: 10, backgroundColor: colors.white }}>
+            <Meta>
+              {pending} {t('waiting')} · {t('lastSync')}:{' '}
+              {status?.lastSyncedAt
+                ? new Date(status.lastSyncedAt).toLocaleString(
+                    language === 'fil' ? 'fil-PH' : 'en-PH'
+                  )
+                : t('never')}{' '}
+              · {status?.conflicts ?? 0} {t('conflicts')}
+            </Meta>
           </View>
-          {ladder.banner && <Body>{t(ladder.banner as StringKey)}</Body>}
-          <Body>
-            {(status?.pending ?? 0) + featurePending} {t('waiting')} · {t('lastSync')}:{' '}
-            {status?.lastSyncedAt ?? t('never')} · {status?.conflicts ?? 0} {t('conflicts')}
-          </Body>
-          {message && <Body>{t(message)}</Body>}
-          {busy && (
-            <Button
-              label={t('cancel')}
-              onPress={() => {
-                cancel.current = true;
-                abort.current?.();
-                setBusy(false);
-              }}
-            />
-          )}
-          {page !== 'main' && (
-            <Button
-              label={t('back')}
-              onPress={() => {
-                void queue.current.then(() => setPage('main'));
-              }}
-            />
-          )}
-        </View>
-        {page === 'main' && tab === 'week' && (
-          <FlatList
-            data={entries.filter(
-              (e) => e.date <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
-            )}
-            keyExtractor={(e) => `${e.date}.${e.assignmentId}.${e.slotId}`}
-            renderItem={renderEntry}
-            initialNumToRender={5}
-            maxToRenderPerBatch={5}
-            windowSize={3}
-            contentContainerStyle={styles.pad}
-            ListHeaderComponent={
-              <>
-                <Title>{t('week')}</Title>
-                <Button
-                  label={t('write')}
-                  primary
-                  disabled={!ladder.canWrite}
-                  onPress={() => void act(() => write())}
-                />
-                <Button
-                  label={t('noClass')}
-                  disabled={!ladder.canWrite}
-                  onPress={() => void act(noClass)}
-                />
-                <Title>{t('month')}</Title>
-                <Body>
-                  {entries.length} · {t('scheduled')}
-                </Body>
-                <Title>{t('attention')}</Title>
-                {input?.tracks.map((track) => {
-                  const term = input.schoolYear.terms.find((t) => t.id === track.termId),
-                    assignment = input.assignments.find((a) => a.id === track.assignmentId);
-                  if (!term || !assignment) return null;
-                  const pace = pacing.computePacing({
-                    track,
-                    term,
-                    assignment,
-                    schoolYear: input.schoolYear,
-                    calendarDays: input.calendarDays,
-                    competencies: input.competencies.filter((c) => c.termIndex === term.index),
-                    checks: input.checks,
-                    marks: input.marks,
-                    today: today(),
-                    defaults: DEFAULT_PACING_PARAMS,
-                  });
-                  return (
-                    <Body key={track.id}>
-                      {assignment.subjectName}: {pace.sessionsBehind} {t('behind')} ·{' '}
-                      {pace.atRisk.length} {t('attention')}
-                    </Body>
-                  );
-                })}
-              </>
-            }
-            ListEmptyComponent={
-              <>
-                <Body>{t('noTimeline')}</Body>
-                <Button label={t('setup')} onPress={() => setPage('setup')} />
-              </>
-            }
+        )}
+        {ladder.banner && (
+          <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
+            <Notice warning>{t(ladder.banner as StringKey)}</Notice>
+          </View>
+        )}
+        {message && (
+          <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
+            <Notice>{t(message)}</Notice>
+          </View>
+        )}
+        {busy && (
+          <Button
+            label={t('cancel')}
+            onPress={() => {
+              cancel.current = true;
+              abort.current?.();
+              setBusy(false);
+            }}
           />
         )}
-        {page === 'main' && tab === 'lessons' && (
-          <FlatList
-            data={plans}
-            keyExtractor={(p) => p.id}
-            initialNumToRender={20}
-            maxToRenderPerBatch={20}
-            windowSize={3}
-            contentContainerStyle={styles.pad}
-            ListHeaderComponent={
-              <>
-                <Title>{t('lessons')}</Title>
-                <Button
-                  label={
-                    BUILTIN_TEMPLATES.find((t) => t.id === templateChoice)?.name[language] ??
-                    t('templateDefault')
-                  }
-                  onPress={() => {
-                    const ids = ['', 'tpl.dlp.v1', 'tpl.dll.v1', 'tpl.multigrade.v1'];
-                    setTemplateChoice(ids[(ids.indexOf(templateChoice) + 1) % ids.length]!);
-                  }}
-                />
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          {rail && page !== 'auth' && (
+            <Navigation rail active={tab} labels={navLabels} onSelect={chooseTab} />
+          )}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {page === 'main' && tab === 'week' && (
+              <FlatList
+                data={weekEntries}
+                keyExtractor={(e) => `${e.date}.${e.assignmentId}.${e.slotId}`}
+                renderItem={renderEntry}
+                initialNumToRender={5}
+                maxToRenderPerBatch={5}
+                windowSize={3}
+                contentContainerStyle={styles.pad}
+                ListHeaderComponent={
+                  <View style={{ gap: 12, paddingBottom: 12 }}>
+                    <WeekOpening
+                      title={t('week')}
+                      start={rangeStart}
+                      end={rangeEnd}
+                      language={language}
+                      labels={labels}
+                      onPrevious={() => setWeekOffset((w) => w - 1)}
+                      onNext={() => setWeekOffset((w) => w + 1)}
+                      heroDate={heroDate}
+                      sessions={
+                        heroDate ? weekEntries.filter((e) => e.date === heroDate).length : 0
+                      }
+                    >
+                      <Disclosure label={labels.actions}>
+                        <Button
+                          label={t('write')}
+                          primary
+                          icon="pencil"
+                          disabled={!ladder.canWrite}
+                          onPress={() => void act(() => write())}
+                        />
+                        <Button
+                          label={t('noClass')}
+                          icon="calendar"
+                          disabled={!ladder.canWrite}
+                          onPress={() => void act(noClass)}
+                        />
+                        <Button
+                          label={labels.browse}
+                          icon="book"
+                          onPress={() => chooseTab('library')}
+                        />
+                        <Meta>
+                          {t('month')} · {entries.length} {t('scheduled')}
+                        </Meta>
+                      </Disclosure>
+                      <Disclosure label={t('attention')}>
+                        {input?.tracks.map((track) => {
+                          const term = input.schoolYear.terms.find((t) => t.id === track.termId),
+                            assignment = input.assignments.find((a) => a.id === track.assignmentId);
+                          if (!term || !assignment) return null;
+                          const pace = pacing.computePacing({
+                            track,
+                            term,
+                            assignment,
+                            schoolYear: input.schoolYear,
+                            calendarDays: input.calendarDays,
+                            competencies: input.competencies.filter(
+                              (c) => c.termIndex === term.index
+                            ),
+                            checks: input.checks,
+                            marks: input.marks,
+                            today: today(),
+                            defaults: DEFAULT_PACING_PARAMS,
+                          });
+                          return (
+                            <Body key={track.id}>
+                              {assignment.subjectName}: {pace.sessionsBehind} {t('behind')} ·{' '}
+                              {pace.atRisk.length} {t('attention')}
+                            </Body>
+                          );
+                        })}
+                      </Disclosure>
+                    </WeekOpening>
+                  </View>
+                }
+                ListEmptyComponent={
+                  <>
+                    <Body>{t('noTimeline')}</Body>
+                    <Button label={t('setup')} onPress={() => setPage('setup')} />
+                  </>
+                }
+              />
+            )}
+            {page === 'main' && tab === 'lessons' && (
+              <FlatList
+                data={plans}
+                keyExtractor={(p) => p.id}
+                initialNumToRender={20}
+                maxToRenderPerBatch={20}
+                windowSize={3}
+                contentContainerStyle={styles.pad}
+                ListHeaderComponent={
+                  <View style={{ gap: 12, paddingBottom: 12 }}>
+                    <PageTitle>{t('lessons')}</PageTitle>
+                    <Button
+                      label={
+                        BUILTIN_TEMPLATES.find((t) => t.id === templateChoice)?.name[language] ??
+                        t('templateDefault')
+                      }
+                      onPress={() => {
+                        const ids = ['', 'tpl.dlp.v1', 'tpl.dll.v1', 'tpl.multigrade.v1'];
+                        setTemplateChoice(ids[(ids.indexOf(templateChoice) + 1) % ids.length]!);
+                      }}
+                    />
+                    <Button
+                      primary
+                      disabled={!ladder.canWrite}
+                      label={t('write')}
+                      onPress={() => void act(() => write())}
+                    />
+                    <Disclosure label={t('openOlderLesson')}>
+                      <Field label={t('olderPlanId')} value={olderId} onChange={setOlderId} />
+                      <Button
+                        label={t('openOlderLesson')}
+                        disabled={!conditions.connected || !olderId.trim()}
+                        onPress={() =>
+                          void act(async () => {
+                            const result = await rt.engine.fetchPlans([olderId.trim()]);
+                            if (!result.ok) throw Error('Fetch failed');
+                            const row = await rt.engine.get('plan', olderId.trim());
+                            if (row) goLesson(row.data);
+                          })
+                        }
+                      />
+                    </Disclosure>
+                  </View>
+                }
+                ListEmptyComponent={
+                  <View style={styles.card}>
+                    <Image
+                      accessible={false}
+                      source={require('../assets/portal/empty.jpg')}
+                      style={{ width: '100%', aspectRatio: 3 }}
+                      resizeMode="cover"
+                    />
+                    <Body>{t('empty')}</Body>
+                  </View>
+                }
+                renderItem={({ item: p }) => (
+                  <View style={styles.card}>
+                    <View style={styles.horizontal}>
+                      <Icon name="lessons" color={colors.talaTeal} />
+                      <Title>{p.data.title}</Title>
+                    </View>
+                    <Meta>{t(p.data.state === 'locked' ? 'locked' : 'draft')}</Meta>
+                    <Button label={t('view')} onPress={() => goLesson(p.data)} />
+                  </View>
+                )}
+              />
+            )}
+            {page === 'main' && tab === 'library' && (
+              <LibraryHome
+                labels={labels}
+                community={t('community')}
+                onOpen={openMaterials}
+                onCommunity={() => chooseTab('community')}
+              />
+            )}
+            {page === 'main' && tab === 'community' && (
+              <CommunityScreen
+                rt={rt}
+                t={t}
+                online={conditions.connected && !conditions.serverDown}
+                canWrite={ladder.canWrite}
+                language={language}
+                onOpen={goLesson}
+                onBack={() => setTab('library')}
+                initialQuery={communityQuery}
+              />
+            )}
+            {page === 'main' && tab === 'class' && (
+              <FlatList
+                data={selectedClass ? [selectedClass] : []}
+                keyExtractor={(c) => c.id}
+                contentContainerStyle={styles.pad}
+                ListHeaderComponent={
+                  <View style={{ gap: 12, paddingBottom: 12 }}>
+                    <PageTitle>{selectedClass?.data.name ?? t('class')}</PageTitle>
+                    <Button
+                      label={labels.addClass}
+                      icon="plus"
+                      disabled={!ladder.canWrite}
+                      onPress={() => setPage('setup')}
+                    />
+                    {classes.length > 1 && (
+                      <Disclosure label={labels.otherClasses}>
+                        {classes.map((c) => (
+                          <ActionRow
+                            key={c.id}
+                            icon={c.id === selectedClass?.id ? 'checkCircle' : 'school'}
+                            label={c.data.name}
+                            onPress={() => setClassChoice(c.id)}
+                          />
+                        ))}
+                      </Disclosure>
+                    )}
+                  </View>
+                }
+                renderItem={({ item: c }) => (
+                  <View style={styles.card}>
+                    <Title>{labels.groups}</Title>
+                    {c.data.isSample && <Meta>{t('sampleLabel')}</Meta>}
+                    {c.data.gradeGroups.map((g) => (
+                      <View
+                        key={g.id}
+                        style={[
+                          styles.horizontal,
+                          styles.rule,
+                          { minHeight: 48, paddingVertical: 6 },
+                        ]}
+                      >
+                        <Icon name="users" color={colors.talaTeal} />
+                        <Body>
+                          {labels.grade} {g.grade}
+                        </Body>
+                      </View>
+                    ))}
+                    <Title>{labels.schedule}</Title>
+                    {input?.assignments
+                      .filter((a) => a.classId === c.id)
+                      .map((a) => (
+                        <View key={a.id} style={styles.rule}>
+                          <Body>{a.subjectName}</Body>
+                          <Meta>
+                            {a.slots.length}{' '}
+                            {language === 'fil' ? 'sesyon bawat linggo' : 'sessions per week'}
+                          </Meta>
+                        </View>
+                      ))}
+                    <Button
+                      label={t('importRoster')}
+                      onPress={() => {
+                        setFeatureClass(c.id);
+                        setPage('roster');
+                      }}
+                    />
+                    <Meta>{t('activity')}</Meta>
+                    <ActionRow
+                      label={t('settings')}
+                      icon="settings"
+                      onPress={() => setPage('settings')}
+                    />
+                    {c.data.isSample && (
+                      <Button
+                        disabled={!ladder.canWrite}
+                        label={t('removeSample')}
+                        onPress={() =>
+                          save(async () => {
+                            const samplePlans = (await rt.engine.list('plan')).filter(
+                              (p) =>
+                                p.data.placements.length &&
+                                p.data.placements.every((pl) => pl.classId === c.id)
+                            );
+                            await rt.engine.batch([
+                              { op: 'put', entity: 'class', data: { ...c.data, archived: true } },
+                              ...samplePlans.map((p) => ({
+                                op: 'put' as const,
+                                entity: 'plan' as const,
+                                data: { ...p.data, state: 'archived' },
+                              })),
+                            ]);
+
+                            setUndo(() => async () => {
+                              await rt.engine.batch([
+                                { op: 'put', entity: 'class', data: c.data },
+                                ...samplePlans.map((p) => ({
+                                  op: 'put' as const,
+                                  entity: 'plan' as const,
+                                  data: p.data,
+                                })),
+                              ]);
+                            });
+                          })
+                        }
+                      />
+                    )}
+                  </View>
+                )}
+              />
+            )}
+            {page === 'generation' && selected && (
+              <GenerationScreen
+                rt={rt}
+                t={t}
+                online={conditions.connected && !conditions.serverDown}
+                canWrite={ladder.canWrite}
+                language={language}
+                onOpen={goLesson}
+                onBack={() => setPage('main')}
+                plan={selected}
+              />
+            )}
+            {page === 'roster' && featureClass && (
+              <RosterScreen
+                rt={rt}
+                t={t}
+                online={conditions.connected && !conditions.serverDown}
+                canWrite={ladder.canWrite}
+                language={language}
+                onOpen={goLesson}
+                onBack={() => setPage('main')}
+                classId={featureClass}
+              />
+            )}
+            {page === 'post' && selected && (
+              <PostScreen
+                rt={rt}
+                t={t}
+                online={conditions.connected && !conditions.serverDown}
+                canWrite={ladder.canWrite}
+                language={language}
+                onOpen={goLesson}
+                onBack={() => setPage('lesson')}
+                plan={selected}
+              />
+            )}
+            {page === 'create-choice' && pendingSlot && (
+              <ScrollView contentContainerStyle={styles.pad}>
+                <PageTitle>{t('chooseLessonAction')}</PageTitle>
+                <Body>
+                  {pendingSlot.date} · {pendingSlot.subjectName}
+                </Body>
                 <Button
                   primary
-                  disabled={!ladder.canWrite}
                   label={t('write')}
-                  onPress={() => void act(() => write())}
+                  disabled={!ladder.canWrite}
+                  onPress={() =>
+                    void act(() =>
+                      write(pendingSlot.date, pendingSlot.assignmentId, pendingSlot.classId)
+                    )
+                  }
                 />
-                <Field label={t('olderPlanId')} value={olderId} onChange={setOlderId} />
                 <Button
-                  label={t('openOlderLesson')}
-                  disabled={!conditions.connected || !olderId.trim()}
+                  label={t('generateLesson')}
+                  disabled={!ladder.canWrite}
                   onPress={() =>
                     void act(async () => {
-                      const result = await rt.engine.fetchPlans([olderId.trim()]);
-                      if (!result.ok) throw Error('Fetch failed');
-                      const row = await rt.engine.get('plan', olderId.trim());
-                      if (row) goLesson(row.data);
+                      const plan = await write(
+                        pendingSlot.date,
+                        pendingSlot.assignmentId,
+                        pendingSlot.classId
+                      );
+                      if (plan) {
+                        setSelected(plan);
+                        setEditing(false);
+                        setPage('generation');
+                      }
                     })
                   }
                 />
-              </>
-            }
-            ListEmptyComponent={<Body>{t('empty')}</Body>}
-            renderItem={({ item: p }) => (
-              <View style={styles.card}>
-                <Title>{p.data.title}</Title>
-                <Body>{t(p.data.state === 'locked' ? 'locked' : 'draft')}</Body>
-                <Button label={t('view')} onPress={() => goLesson(p.data)} />
-              </View>
-            )}
-          />
-        )}
-        {page === 'main' && tab === 'community' && (
-          <CommunityScreen
-            rt={rt}
-            t={t}
-            online={conditions.connected && !conditions.serverDown}
-            canWrite={ladder.canWrite}
-            language={language}
-            onOpen={goLesson}
-            onBack={() => setTab('week')}
-            initialQuery={communityQuery}
-          />
-        )}
-        {page === 'main' && tab === 'class' && (
-          <FlatList
-            data={classes}
-            keyExtractor={(c) => c.id}
-            contentContainerStyle={styles.pad}
-            ListHeaderComponent={
-              <>
-                <Title>{t('class')}</Title>
                 <Button
-                  primary
-                  label={t('setup')}
-                  disabled={!ladder.canWrite}
-                  onPress={() => setPage('setup')}
-                />
-                <Button label={t('settings')} onPress={() => setPage('settings')} />
-              </>
-            }
-            renderItem={({ item: c }) => (
-              <View style={styles.card}>
-                <Title>{c.data.name}</Title>
-                {c.data.isSample && <Body>{t('sampleLabel')}</Body>}
-                <Body>{c.data.gradeGroups.map((g) => g.grade).join(', ')}</Body>
-                <Button
-                  label={t('importRoster')}
+                  label={t('findCommunity')}
                   onPress={() => {
-                    setFeatureClass(c.id);
-                    setPage('roster');
+                    const cls = classes.find((c) => c.id === pendingSlot.classId)?.data;
+                    const assignment = input?.assignments.find(
+                      (a) => a.id === pendingSlot.assignmentId
+                    );
+                    setCommunityQuery({
+                      competencyId: Object.values(pendingSlot.byGroup).flat()[0],
+                      grade: cls?.gradeGroups[0]?.grade,
+                      language: assignment?.language ?? language,
+                      multigrade:
+                        cls && cls.gradeGroups.length > 1
+                          ? cls.gradeGroups
+                              .map((g) => g.grade)
+                              .sort((a, b) => Number(a) - Number(b))
+                              .join(',')
+                          : undefined,
+                    });
+                    setTab('community');
+                    setPage('main');
                   }}
                 />
-                <Body>{t('activity')}</Body>
-                {c.data.isSample && (
+              </ScrollView>
+            )}
+            {page === 'auth' && (
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pad}>
+                <View
+                  style={[
+                    styles.card,
+                    { width: '100%', maxWidth: 440, alignSelf: 'center', gap: 16, padding: 22 },
+                  ]}
+                >
+                  <PageTitle>{t(register ? 'register' : 'signIn')}</PageTitle>
+                  {register && <Field label={t('name')} value={name} onChange={setName} />}
+                  <Field label={t('email')} value={email} onChange={setEmail} inputMode="email" />
+                  <Field label={t('password')} value={password} onChange={setPassword} secure />
                   <Button
+                    primary
+                    disabled={busy}
+                    label={t(register ? 'register' : 'signIn')}
+                    onPress={() => void login()}
+                  />
+                  <Button
+                    label={t(register ? 'signIn' : 'register')}
+                    onPress={() => setRegister(!register)}
+                  />
+                  <Button label={t('sample')} onPress={() => void act(() => setup(true))} />
+                  {classes.length > 0 && (
+                    <Button label={t('offlineRead')} onPress={() => setPage('main')} />
+                  )}
+                </View>
+              </ScrollView>
+            )}
+            {page === 'setup' && (
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pad}>
+                <PageTitle>{t('setup')}</PageTitle>
+                <View style={styles.card}>
+                  <Body>{t('setupNote')}</Body>
+                  <Field label={t('schoolName')} value={school} onChange={setSchool} />
+                  <Field label={t('className')} value={className} onChange={setClassName} />
+                  <Field label={t('grade')} value={grades} onChange={setGrades} />
+                  <Field label={t('subject')} value={subject} onChange={setSubject} />
+                </View>
+                <View style={styles.card}>
+                  <Title>{t('schoolYear')}</Title>
+                  {presets.map((p) => (
+                    <Button
+                      key={p.id}
+                      label={`${p.id === presetId ? '✓ ' : ''}${p.label}${p.provisional ? ' · ' + t('estimated') : ''}`}
+                      onPress={() => setPresetId(p.id)}
+                    />
+                  ))}
+                  <Body>{t('estimated')}</Body>
+                  {grades.split(',').map((g) => (
+                    <View key={g}>
+                      <Field
+                        label={`${t('start')} ${g}`}
+                        value={starts[g] ?? ''}
+                        onChange={(v) => setStarts((s) => ({ ...s, [g]: v }))}
+                      />
+                      {packs
+                        .filter((p) => p.grade === g)
+                        .flatMap((p) => p.competencies)
+                        .slice(0, 20)
+                        .map((c) => (
+                          <Button
+                            key={c.id}
+                            label={c.text}
+                            onPress={() => setStarts((s) => ({ ...s, [g]: c.id }))}
+                          />
+                        ))}
+                    </View>
+                  ))}
+                  <Body>{t('covered')}</Body>
+                </View>
+                <Button
+                  primary
+                  disabled={!ladder.canWrite}
+                  label={t('next')}
+                  onPress={() => void act(() => setup(false))}
+                />
+                <Button
+                  label={t('sample')}
+                  disabled={!ladder.canWrite}
+                  onPress={() => void act(() => setup(true))}
+                />
+              </ScrollView>
+            )}
+            {page === 'local-ai' && <OnDeviceScreen t={t} onBack={() => setPage('settings')} />}
+            {page === 'about' && <AboutScreen t={t} onBack={() => setPage('settings')} />}
+            {page === 'settings' && (
+              <ScrollView contentContainerStyle={styles.pad}>
+                <PageTitle>{t('settings')}</PageTitle>
+                <View style={styles.card}>
+                  <ActionRow
+                    label={t('language')}
+                    detail={language === 'fil' ? 'Filipino' : 'English'}
+                    icon="globe"
+                    onPress={changeLanguage}
+                  />
+                  <Title>{t('account')}</Title>
+                  <ActionRow
+                    label={t('account')}
+                    icon="users"
+                    onPress={() => {
+                      if (!authenticated || conditions.sessionExpired) setPage('auth');
+                      else setMessage('saved');
+                    }}
+                  />
+                  <ActionRow label={t('school')} icon="school" onPress={() => setPage('setup')} />
+                </View>
+                <View style={styles.card}>
+                  <Title>{labels.device}</Title>
+                  <ActionRow
+                    label={(language === 'fil' ? offlineFil : offlineEn)['offline.title']}
+                    icon="download"
+                    onPress={openMaterials}
+                  />
+                  <ActionRow
+                    label={t('aboutDiagnostics')}
+                    icon="info"
+                    onPress={() => setPage('about')}
+                  />
+                  {localAiBuild && (
+                    <ActionRow label={t('onDeviceAi')} onPress={() => setPage('local-ai')} />
+                  )}
+                </View>
+                <View style={styles.card}>
+                  <Body>{t('dataSaver')}</Body>
+                  <Switch
+                    accessibilityLabel={t('dataSaver')}
+                    value={conditions.dataSaver}
+                    onValueChange={(v) => {
+                      setConditions((c) => ({ ...c, dataSaver: v }));
+                      save(async () => {
+                        const p = await rt.engine.get('profile', 'profile');
+                        if (p) await rt.engine.put('profile', { ...p.data, dataSaver: v });
+                        else await rt.store.commit({ meta: { dataSaver: String(v) } });
+                      });
+                    }}
+                  />
+                  <Body>
+                    {t('units')}: {Math.round(bytes / 1024)} KB
+                  </Body>
+                </View>
+                <Button
+                  label={t('signOut')}
+                  onPress={() =>
+                    void act(async () => {
+                      await queue.current;
+                      if (
+                        (await rt.engine.status()).pending ||
+                        (await rt.features.tasks.list()).some(
+                          (task) => !['done', 'cancelled'].includes(task.state)
+                        ) ||
+                        (await Promise.all(classes.map((c) => rt.features.roster.load(c.id)))).some(
+                          Boolean
+                        )
+                      ) {
+                        setMessage('signOutNote');
+                        return;
+                      }
+                      await rt.features.stop();
+                      try {
+                        await rt.client.call('auth.logout');
+                      } catch (error) {
+                        await rt.features.start();
+                        throw error;
+                      }
+                      lockOfflineMaterials();
+                      await SecureStore.deleteItemAsync('tala.session');
+                      await SecureStore.deleteItemAsync('tala.offline-until');
+                      scheduler.current?.stop();
+                      await rt.engine.sync();
+                      await rt.store.clear();
+                      resetRuntime();
+                      drafts.current = {};
+                      setSelected(null);
+                      setBootAttempt((n) => n + 1);
+                      setAuthenticated(false);
+                      await refresh();
+                      setPage('auth');
+                    })
+                  }
+                />
+              </ScrollView>
+            )}
+            {page === 'lesson' && selected && (
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pad}>
+                <PageTitle>{selected.title}</PageTitle>
+                {selected.aiDraft && (
+                  <>
+                    <Body>{t('aiDraft')}</Body>
+                    <Body>{t('checkBeforeUse')}</Body>
+                  </>
+                )}
+                {selected.placements.some(
+                  (p) => classes.find((c) => c.id === p.classId)?.data.isSample
+                ) && <Body>{t('sampleLabel')}</Body>}
+                <Text style={styles.kicker}>
+                  {t(selected.state === 'locked' ? 'locked' : 'draft')}
+                </Text>
+                <Button
+                  primary
+                  disabled={!ladder.canWrite}
+                  label={t(editing ? 'save' : 'edit')}
+                  onPress={() => {
+                    if (editing) {
+                      void queue.current.then(async () => {
+                        setEditing(false);
+                        await refresh();
+                      });
+                    } else setEditing(true);
+                  }}
+                />
+                <Disclosure label={labels.other}>
+                  <Button
+                    label={t('generateLesson')}
+                    disabled={!ladder.canWrite || selected.state !== 'draft'}
+                    onPress={() => {
+                      void queue.current.then(() => {
+                        setEditing(false);
+                        setPage('generation');
+                      });
+                    }}
+                  />
+                  <Button
+                    label={t('postLesson')}
+                    disabled={!ladder.canWrite || selected.state !== 'locked'}
+                    onPress={() => setPage('post')}
+                  />
+                </Disclosure>
+                {editing && (
+                  <Field
+                    label={t('title')}
+                    value={selected.title}
+                    editable={ladder.canWrite && selected.state !== 'locked'}
+                    onChange={(title) => {
+                      const next = { ...selected, title };
+                      setSelected(next);
+                      save(() => rt.engine.put('plan', next));
+                    }}
+                  />
+                )}
+                {currentSections.map((s) => (
+                  <View key={s.id} style={styles.card}>
+                    <Title>
+                      {customTemplate?.sections.find((spec) => spec.key === s.data.key)?.label[
+                        language
+                      ] ??
+                        t(s.data.key as StringKey) ??
+                        s.data.key}
+                    </Title>
+                    <ContentEditor
+                      t={t}
+                      labels={Object.fromEntries(
+                        classes.flatMap((c) =>
+                          c.data.gradeGroups.map((g) => [g.id, `${t('group')} ${g.grade}`])
+                        )
+                      )}
+                      value={s.data.content}
+                      editable={
+                        editing &&
+                        ladder.canWrite &&
+                        (!(selected.lock && selected.state !== 'draft') ||
+                          s.data.key === 'reflection' ||
+                          !!customTemplate?.sections.find((spec) => spec.key === s.data.key)
+                            ?.outsideLock)
+                      }
+                      onChange={(content) => {
+                        const next = { ...s.data, content, editedByTeacher: true };
+                        drafts.current[s.id] = next;
+                        setSections((old) =>
+                          old.map((x) => (x.id === s.id ? { ...x, data: next } : x))
+                        );
+                        save(async () => {
+                          if (history.current) await history.current.edit(s.data, next);
+                          else await rt.engine.put('plan_section', next);
+                        });
+                      }}
+                    />
+                  </View>
+                ))}
+                <Button
+                  disabled={!ladder.canWrite}
+                  label={t(selected.state === 'locked' ? 'unlock' : 'lock')}
+                  onPress={() =>
+                    Alert.alert(
+                      t(selected.state === 'locked' ? 'unlockAsk' : 'lockAsk'),
+                      undefined,
+                      [
+                        { text: t('cancel'), style: 'cancel' },
+                        { text: t('confirm'), onPress: () => void act(lock) },
+                      ]
+                    )
+                  }
+                />
+                <Button
+                  label={`${t('paper')}: ${t(paper)}`}
+                  onPress={() => setPaper(paper === 'a4' ? 'long' : 'a4')}
+                />
+                <Button label={t('pdf')} onPress={() => void pdf()} />
+                {conditions.connected && message === 'textFallback' && (
+                  <Button label={t('serverPdf')} onPress={() => void pdf(true)} />
+                )}
+                <Button
+                  disabled={!ladder.canWrite || selected.state === 'locked'}
+                  label={t('restore')}
+                  onPress={() =>
+                    save(async () => {
+                      const revisions = (await rt.engine.list('section_revision')).filter(
+                        (r) => r.data.planId === selected.id
+                      );
+                      const revision = revisions.sort((a, b) =>
+                        b.updatedAt.localeCompare(a.updatedAt)
+                      )[0];
+                      if (!revision) {
+                        setMessage('noHistory');
+                        return;
+                      }
+                      const section = await rt.engine.get('plan_section', revision.data.sectionId);
+                      if (section) {
+                        await history.current?.edit(
+                          section.data,
+                          {
+                            ...section.data,
+                            content: revision.data.content,
+                            editedByTeacher: true,
+                          },
+                          'restore'
+                        );
+                      }
+                    })
+                  }
+                />
+                {conflict && <Button label={t('conflicts')} onPress={() => setPage('conflict')} />}
+              </ScrollView>
+            )}
+            {page === 'conflict' && conflict && (
+              <ScrollView contentContainerStyle={styles.pad}>
+                <PageTitle>{t('conflict')}</PageTitle>
+                <View style={styles.card}>
+                  <Body>
+                    {t('thisPhone')} · {conflict.updatedAt}
+                  </Body>
+                  <ContentEditor
+                    value={conflict.data.content}
+                    onChange={() => {}}
+                    editable={false}
+                    t={t}
+                  />
+                </View>
+                <View style={styles.card}>
+                  <Body>
+                    {t('otherPhone')} · {conflict.conflict!.server.updatedAt}
+                  </Body>
+                  <ContentEditor
+                    value={(conflict.conflict!.server.data as SectionData).content}
+                    onChange={() => {}}
+                    editable={false}
+                    t={t}
+                  />
+                </View>
+                {(['mine', 'theirs', 'both'] as const).map((choice) => (
+                  <Button
+                    key={choice}
+                    primary={choice === 'mine'}
                     disabled={!ladder.canWrite}
-                    label={t('removeSample')}
+                    label={t(choice)}
                     onPress={() =>
                       save(async () => {
-                        const samplePlans = (await rt.engine.list('plan')).filter(
-                          (p) =>
-                            p.data.placements.length &&
-                            p.data.placements.every((pl) => pl.classId === c.id)
-                        );
-                        await rt.engine.batch([
-                          { op: 'put', entity: 'class', data: { ...c.data, archived: true } },
-                          ...samplePlans.map((p) => ({
-                            op: 'put' as const,
-                            entity: 'plan' as const,
-                            data: { ...p.data, state: 'archived' },
-                          })),
-                        ]);
-
-                        setUndo(() => async () => {
-                          await rt.engine.batch([
-                            { op: 'put', entity: 'class', data: c.data },
-                            ...samplePlans.map((p) => ({
-                              op: 'put' as const,
-                              entity: 'plan' as const,
-                              data: p.data,
-                            })),
-                          ]);
-                        });
+                        await history.current?.beforeEdit(conflict.data, 'conflict');
+                        await rt.engine.resolveConflict('plan_section', conflict.id, choice);
+                        setPage('lesson');
                       })
                     }
                   />
-                )}
-              </View>
+                ))}
+              </ScrollView>
             )}
-          />
-        )}
-        {page === 'generation' && selected && (
-          <GenerationScreen
-            rt={rt}
-            t={t}
-            online={conditions.connected && !conditions.serverDown}
-            canWrite={ladder.canWrite}
-            language={language}
-            onOpen={goLesson}
-            onBack={() => setPage('main')}
-            plan={selected}
-          />
-        )}
-        {page === 'roster' && featureClass && (
-          <RosterScreen
-            rt={rt}
-            t={t}
-            online={conditions.connected && !conditions.serverDown}
-            canWrite={ladder.canWrite}
-            language={language}
-            onOpen={goLesson}
-            onBack={() => setPage('main')}
-            classId={featureClass}
-          />
-        )}
-        {page === 'post' && selected && (
-          <PostScreen
-            rt={rt}
-            t={t}
-            online={conditions.connected && !conditions.serverDown}
-            canWrite={ladder.canWrite}
-            language={language}
-            onOpen={goLesson}
-            onBack={() => setPage('lesson')}
-            plan={selected}
-          />
-        )}
-        {page === 'create-choice' && pendingSlot && (
-          <ScrollView contentContainerStyle={styles.pad}>
-            <Title>{t('chooseLessonAction')}</Title>
-            <Body>
-              {pendingSlot.date} · {pendingSlot.subjectName}
-            </Body>
-            <Button
-              primary
-              label={t('write')}
-              disabled={!ladder.canWrite}
-              onPress={() =>
-                void act(() =>
-                  write(pendingSlot.date, pendingSlot.assignmentId, pendingSlot.classId)
-                )
-              }
-            />
-            <Button
-              label={t('generateLesson')}
-              disabled={!ladder.canWrite}
-              onPress={() =>
-                void act(async () => {
-                  const plan = await write(
-                    pendingSlot.date,
-                    pendingSlot.assignmentId,
-                    pendingSlot.classId
-                  );
-                  if (plan) {
-                    setSelected(plan);
-                    setEditing(false);
-                    setPage('generation');
-                  }
-                })
-              }
-            />
-            <Button
-              label={t('findCommunity')}
-              onPress={() => {
-                const cls = classes.find((c) => c.id === pendingSlot.classId)?.data;
-                const assignment = input?.assignments.find(
-                  (a) => a.id === pendingSlot.assignmentId
-                );
-                setCommunityQuery({
-                  competencyId: Object.values(pendingSlot.byGroup).flat()[0],
-                  grade: cls?.gradeGroups[0]?.grade,
-                  language: assignment?.language ?? language,
-                  multigrade:
-                    cls && cls.gradeGroups.length > 1
-                      ? cls.gradeGroups
-                          .map((g) => g.grade)
-                          .sort((a, b) => Number(a) - Number(b))
-                          .join(',')
-                      : undefined,
-                });
-                setTab('community');
-                setPage('main');
-              }}
-            />
-          </ScrollView>
-        )}
-        {page === 'auth' && (
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pad}>
-            <Title>{t(register ? 'register' : 'signIn')}</Title>
-            {register && <Field label={t('name')} value={name} onChange={setName} />}
-            <Field label={t('email')} value={email} onChange={setEmail} />
-            <Field label={t('password')} value={password} onChange={setPassword} secure />
-            <Button
-              primary
-              disabled={busy}
-              label={t(register ? 'register' : 'signIn')}
-              onPress={() => void login()}
-            />
-            <Button
-              label={t(register ? 'signIn' : 'register')}
-              onPress={() => setRegister(!register)}
-            />
-            <Button label={t('sample')} onPress={() => void act(() => setup(true))} />
-            {classes.length > 0 && (
-              <Button label={t('offlineRead')} onPress={() => setPage('main')} />
-            )}
-          </ScrollView>
-        )}
-        {page === 'setup' && (
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pad}>
-            <Title>{t('setup')}</Title>
-            <Body>{t('setupNote')}</Body>
-            <Field label={t('schoolName')} value={school} onChange={setSchool} />
-            <Field label={t('className')} value={className} onChange={setClassName} />
-            <Field label={t('grade')} value={grades} onChange={setGrades} />
-            <Field label={t('subject')} value={subject} onChange={setSubject} />
-            <Title>{t('schoolYear')}</Title>
-            {presets.map((p) => (
-              <Button
-                key={p.id}
-                label={`${p.id === presetId ? '✓ ' : ''}${p.label}${p.provisional ? ' · ' + t('estimated') : ''}`}
-                onPress={() => setPresetId(p.id)}
-              />
-            ))}
-            <Body>{t('estimated')}</Body>
-            {grades.split(',').map((g) => (
-              <View key={g}>
-                <Field
-                  label={`${t('start')} ${g}`}
-                  value={starts[g] ?? ''}
-                  onChange={(v) => setStarts((s) => ({ ...s, [g]: v }))}
-                />
-                {packs
-                  .filter((p) => p.grade === g)
-                  .flatMap((p) => p.competencies)
-                  .slice(0, 20)
-                  .map((c) => (
-                    <Button
-                      key={c.id}
-                      label={c.text}
-                      onPress={() => setStarts((s) => ({ ...s, [g]: c.id }))}
-                    />
+            {page === 'preview' && pendingDay && (
+              <ScrollView contentContainerStyle={styles.pad}>
+                <PageTitle>{t('preview')}</PageTitle>
+                <Body>{t('previewNote')}</Body>
+                {previews
+                  .flatMap((preview) => Object.entries(preview.moved))
+                  .map(([id, m]) => (
+                    <View style={styles.card} key={id}>
+                      <Body>{id}</Body>
+                      <Body>
+                        {m.from} → {m.to}
+                      </Body>
+                    </View>
                   ))}
-              </View>
-            ))}
-            <Body>{t('covered')}</Body>
-            <Button
-              primary
-              disabled={!ladder.canWrite}
-              label={t('next')}
-              onPress={() => void act(() => setup(false))}
-            />
-            <Button
-              label={t('sample')}
-              disabled={!ladder.canWrite}
-              onPress={() => void act(() => setup(true))}
-            />
-          </ScrollView>
-        )}
-        {page === 'local-ai' && <OnDeviceScreen t={t} onBack={() => setPage('settings')} />}
-        {page === 'about' && <AboutScreen t={t} onBack={() => setPage('settings')} />}
-        {page === 'settings' && (
-          <ScrollView contentContainerStyle={styles.pad}>
-            <Title>{t('settings')}</Title>
-            {localAiBuild && <Button label={t('onDeviceAi')} onPress={() => setPage('local-ai')} />}
-            <Button label={t('aboutDiagnostics')} onPress={() => setPage('about')} />
-            <Button label={(language==='fil'?offlineFil:offlineEn)['offline.title']} onPress={()=>void act(async()=>{
-              try { await openOfflineMaterials(await SecureStore.getItemAsync('tala.session'),language); }
-              catch (error) {
-                const copy=language==='fil'?offlineFil:offlineEn,code=(error as {code?:string})?.code;
-                Alert.alert(copy['offline.title'],copy[code==='access_denied'?'offline.accountLocked':code==='storage_full'?'offline.storageFull':code==='network_failed'?'offline.networkFailed':'offline.storageUnavailable']);
-              }
-            })} />
-            <Button
-              label={`${t('language')}: ${language === 'fil' ? 'Filipino' : 'English'}`}
-              onPress={() => {
-                setLanguage(language === 'fil' ? 'en' : 'fil');
-                save(async () => {
-                  const p = await rt.engine.get('profile', 'profile');
-                  if (p)
-                    await rt.engine.put('profile', {
-                      ...p.data,
-                      uiLanguage: language === 'fil' ? 'en' : 'fil',
-                    });
-                  else
-                    await rt.store.commit({
-                      meta: { language: language === 'fil' ? 'en' : 'fil' },
-                    });
-                });
-              }}
-            />
-            <Button
-              label={t('account')}
-              onPress={() => {
-                if (!authenticated || conditions.sessionExpired) setPage('auth');
-                else setMessage('saved');
-              }}
-            />
-            <Button label={t('school')} onPress={() => setPage('setup')} />
-            <View style={styles.card}>
-              <Body>{t('dataSaver')}</Body>
-              <Switch
-                accessibilityLabel={t('dataSaver')}
-                value={conditions.dataSaver}
-                onValueChange={(v) => {
-                  setConditions((c) => ({ ...c, dataSaver: v }));
-                  save(async () => {
-                    const p = await rt.engine.get('profile', 'profile');
-                    if (p) await rt.engine.put('profile', { ...p.data, dataSaver: v });
-                    else await rt.store.commit({ meta: { dataSaver: String(v) } });
-                  });
-                }}
-              />
-              <Body>
-                {t('units')}: {Math.round(bytes / 1024)} KB
-              </Body>
-            </View>
-            <Button
-              label={t('signOut')}
-              onPress={() =>
-                void act(async () => {
-                  await queue.current;
-                  if (
-                    (await rt.engine.status()).pending ||
-                    (await rt.features.tasks.list()).some(
-                      (task) => !['done', 'cancelled'].includes(task.state)
-                    ) ||
-                    (await Promise.all(classes.map((c) => rt.features.roster.load(c.id)))).some(
-                      Boolean
-                    )
-                  ) {
-                    setMessage('signOutNote');
-                    return;
-                  }
-                  await rt.features.stop();
-                  try {
-                    await rt.client.call('auth.logout');
-                  } catch (error) {
-                    await rt.features.start();
-                    throw error;
-                  }
-                  lockOfflineMaterials();
-                  await SecureStore.deleteItemAsync('tala.session');
-                  await SecureStore.deleteItemAsync('tala.offline-until');
-                  scheduler.current?.stop();
-                  await rt.engine.sync();
-                  await rt.store.clear();
-                  resetRuntime();
-                  drafts.current = {};
-                  setSelected(null);
-                  setBootAttempt((n) => n + 1);
-                  setAuthenticated(false);
-                  await refresh();
-                  setPage('auth');
-                })
-              }
-            />
-          </ScrollView>
-        )}
-        {page === 'lesson' && selected && (
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pad}>
-            <Title>{selected.title}</Title>
-            {selected.aiDraft && (
-              <>
-                <Body>{t('aiDraft')}</Body>
-                <Body>{t('checkBeforeUse')}</Body>
-              </>
-            )}
-            <Button
-              label={t('generateLesson')}
-              disabled={!ladder.canWrite || selected.state !== 'draft'}
-              onPress={() => {
-                void queue.current.then(() => {
-                  setEditing(false);
-                  setPage('generation');
-                });
-              }}
-            />
-            <Button
-              label={t('postLesson')}
-              disabled={!ladder.canWrite || selected.state !== 'locked'}
-              onPress={() => setPage('post')}
-            />
-            {selected.placements.some(
-              (p) => classes.find((c) => c.id === p.classId)?.data.isSample
-            ) && <Body>{t('sampleLabel')}</Body>}
-            <Body>{t(selected.state === 'locked' ? 'locked' : 'draft')}</Body>
-            <Button
-              primary
-              disabled={!ladder.canWrite}
-              label={t(editing ? 'save' : 'edit')}
-              onPress={() => {
-                if (editing) {
-                  void queue.current.then(async () => {
-                    setEditing(false);
-                    await refresh();
-                  });
-                } else setEditing(true);
-              }}
-            />
-            {editing && (
-              <Field
-                label={t('title')}
-                value={selected.title}
-                editable={ladder.canWrite && selected.state !== 'locked'}
-                onChange={(title) => {
-                  const next = { ...selected, title };
-                  setSelected(next);
-                  save(() => rt.engine.put('plan', next));
-                }}
-              />
-            )}
-            {currentSections.map((s) => (
-              <View key={s.id}>
-                <Title>
-                  {customTemplate?.sections.find((spec) => spec.key === s.data.key)?.label[
-                    language
-                  ] ??
-                    t(s.data.key as StringKey) ??
-                    s.data.key}
-                </Title>
-                <ContentEditor
-                  t={t}
-                  labels={Object.fromEntries(
-                    classes.flatMap((c) =>
-                      c.data.gradeGroups.map((g) => [g.id, `${t('group')} ${g.grade}`])
-                    )
-                  )}
-                  value={s.data.content}
-                  editable={
-                    editing &&
-                    ladder.canWrite &&
-                    (!(selected.lock && selected.state !== 'draft') ||
-                      s.data.key === 'reflection' ||
-                      !!customTemplate?.sections.find((spec) => spec.key === s.data.key)
-                        ?.outsideLock)
-                  }
-                  onChange={(content) => {
-                    const next = { ...s.data, content, editedByTeacher: true };
-                    drafts.current[s.id] = next;
-                    setSections((old) =>
-                      old.map((x) => (x.id === s.id ? { ...x, data: next } : x))
-                    );
+                <Body>{previews.flatMap((p) => p.dropped).join('\n')}</Body>
+                {(['absorb', 'shift', 'compress'] as const).map((option) => (
+                  <Button
+                    key={option}
+                    label={t(option)}
+                    onPress={() => {
+                      if (input && pendingDay)
+                        setPreviews(previewNoClass(input, pendingDay, option));
+                    }}
+                  />
+                ))}
+                <Button
+                  label={t('apply')}
+                  primary
+                  disabled={!ladder.canWrite || hasIncompatibleMoves(previews)}
+                  onPress={() =>
                     save(async () => {
-                      if (history.current) await history.current.edit(s.data, next);
-                      else await rt.engine.put('plan_section', next);
-                    });
-                  }}
+                      if (hasIncompatibleMoves(previews)) {
+                        setMessage('conflict');
+                        return;
+                      }
+                      if (!input || !pendingDay) return;
+                      const undoRealignment = await applyPreviews(
+                        rt.engine,
+                        input,
+                        pendingDay,
+                        previews
+                      );
+                      setUndo(() => undoRealignment);
+                      setPage('main');
+                    })
+                  }
                 />
-              </View>
-            ))}
-            <Button
-              disabled={!ladder.canWrite}
-              label={t(selected.state === 'locked' ? 'unlock' : 'lock')}
-              onPress={() =>
-                Alert.alert(t(selected.state === 'locked' ? 'unlockAsk' : 'lockAsk'), undefined, [
-                  { text: t('cancel'), style: 'cancel' },
-                  { text: t('confirm'), onPress: () => void act(lock) },
-                ])
-              }
-            />
-            <Button
-              label={`${t('paper')}: ${t(paper)}`}
-              onPress={() => setPaper(paper === 'a4' ? 'long' : 'a4')}
-            />
-            <Button label={t('pdf')} onPress={() => void pdf()} />
-            {conditions.connected && message === 'textFallback' && (
-              <Button label={t('serverPdf')} onPress={() => void pdf(true)} />
+              </ScrollView>
             )}
-            <Button
-              disabled={!ladder.canWrite || selected.state === 'locked'}
-              label={t('restore')}
-              onPress={() =>
-                save(async () => {
-                  const revisions = (await rt.engine.list('section_revision')).filter(
-                    (r) => r.data.planId === selected.id
-                  );
-                  const revision = revisions.sort((a, b) =>
-                    b.updatedAt.localeCompare(a.updatedAt)
-                  )[0];
-                  if (!revision) {
-                    setMessage('noHistory');
-                    return;
-                  }
-                  const section = await rt.engine.get('plan_section', revision.data.sectionId);
-                  if (section) {
-                    await history.current?.edit(
-                      section.data,
-                      {
-                        ...section.data,
-                        content: revision.data.content,
-                        editedByTeacher: true,
-                      },
-                      'restore'
-                    );
-                  }
-                })
-              }
-            />
-            {conflict && <Button label={t('conflicts')} onPress={() => setPage('conflict')} />}
-          </ScrollView>
-        )}
-        {page === 'conflict' && conflict && (
-          <ScrollView contentContainerStyle={styles.pad}>
-            <Title>{t('conflict')}</Title>
-            <View style={styles.card}>
-              <Body>
-                {t('thisPhone')} · {conflict.updatedAt}
-              </Body>
-              <ContentEditor
-                value={conflict.data.content}
-                onChange={() => {}}
-                editable={false}
-                t={t}
-              />
-            </View>
-            <View style={styles.card}>
-              <Body>
-                {t('otherPhone')} · {conflict.conflict!.server.updatedAt}
-              </Body>
-              <ContentEditor
-                value={(conflict.conflict!.server.data as SectionData).content}
-                onChange={() => {}}
-                editable={false}
-                t={t}
-              />
-            </View>
-            {(['mine', 'theirs', 'both'] as const).map((choice) => (
+            {undo && (
               <Button
-                key={choice}
-                primary={choice === 'mine'}
-                disabled={!ladder.canWrite}
-                label={t(choice)}
+                label={t('undo')}
                 onPress={() =>
                   save(async () => {
-                    await history.current?.beforeEdit(conflict.data, 'conflict');
-                    await rt.engine.resolveConflict('plan_section', conflict.id, choice);
-                    setPage('lesson');
+                    await undo();
+                    setUndo(null);
                   })
                 }
               />
-            ))}
-          </ScrollView>
-        )}
-        {page === 'preview' && pendingDay && (
-          <ScrollView contentContainerStyle={styles.pad}>
-            <Title>{t('preview')}</Title>
-            <Body>{t('previewNote')}</Body>
-            {previews
-              .flatMap((preview) => Object.entries(preview.moved))
-              .map(([id, m]) => (
-                <View style={styles.card} key={id}>
-                  <Body>{id}</Body>
-                  <Body>
-                    {m.from} → {m.to}
-                  </Body>
-                </View>
-              ))}
-            <Body>{previews.flatMap((p) => p.dropped).join('\n')}</Body>
-            {(['absorb', 'shift', 'compress'] as const).map((option) => (
-              <Button
-                key={option}
-                label={t(option)}
-                onPress={() => {
-                  if (input && pendingDay) setPreviews(previewNoClass(input, pendingDay, option));
-                }}
-              />
-            ))}
-            <Button
-              label={t('apply')}
-              primary
-              disabled={!ladder.canWrite || hasIncompatibleMoves(previews)}
-              onPress={() =>
-                save(async () => {
-                  if (hasIncompatibleMoves(previews)) {
-                    setMessage('conflict');
-                    return;
-                  }
-                  if (!input || !pendingDay) return;
-                  const undoRealignment = await applyPreviews(
-                    rt.engine,
-                    input,
-                    pendingDay,
-                    previews
-                  );
-                  setUndo(() => undoRealignment);
-                  setPage('main');
-                })
-              }
-            />
-          </ScrollView>
-        )}
-        {undo && (
-          <Button
-            label={t('undo')}
-            onPress={() =>
-              save(async () => {
-                await undo();
-                setUndo(null);
-              })
-            }
-          />
-        )}
-        {page === 'main' && (
-          <View style={styles.nav}>
-            <View style={{ flexDirection: 'row', gap: sizes.touchGap, flexWrap: 'wrap' }}>
-              {(['week', 'lessons', 'community', 'class'] as const).map((key) => (
-                <View key={key} style={{ flexGrow: 1, flexBasis: 0, minWidth: sizes.touchTarget }}>
-                  <Button label={t(key)} onPress={() => setTab(key)} />
-                  {tab === key && (
-                    <View style={{ height: sizes.space.xs, backgroundColor: colors.talaTeal }} />
-                  )}
-                </View>
-              ))}
-            </View>
+            )}
           </View>
+        </View>
+        {page === 'main' && !rail && (
+          <Navigation active={tab} labels={navLabels} onSelect={chooseTab} />
         )}
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 const abort = { current: null as null | (() => void) };
