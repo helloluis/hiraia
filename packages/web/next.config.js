@@ -12,6 +12,15 @@ const nextConfig = {
   transpilePackages: ['@hiraia/shared'],
   // better-sqlite3 is a native module — keep it out of the bundle (server-only).
   serverExternalPackages: ['better-sqlite3'],
+  // /pilots is unlinked while it is being assembled: ask search engines not to index its pages
+  // or its report PDFs (a PDF has no <meta robots>). Not access control. Scoped to /pilots only.
+  async headers() {
+    const noindex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
+    return [
+      { source: '/pilots', headers: noindex },
+      { source: '/pilots/:path*', headers: noindex },
+    ];
+  },
   webpack: (config, { isServer }) => {
     config.resolve = config.resolve || {};
     // @hiraia/shared is authored in NodeNext TS style — its relative imports carry

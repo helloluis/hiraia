@@ -1,0 +1,463 @@
+/* /pilots and /pilots/[slug]. Page shell, header, skip link and eyebrow come from
+   PilotApplication.module.css; these are the pilot-specific pieces, in the same
+   board-and-stock-paper style as /support. */
+.main {
+  max-width: 1152px;
+  margin: auto;
+  padding: 24px 32px 88px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.hero h1 {
+  margin: 18px 0 20px;
+  max-width: 18ch;
+  font-size: clamp(2.4rem, 5vw, 3.8rem);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.detailTitle {
+  max-width: 24ch !important;
+  font-size: clamp(2.1rem, 4.4vw, 3.4rem) !important;
+}
+.lead {
+  max-width: 38rem;
+  font-size: 1.2rem;
+  line-height: 1.6;
+  color: rgba(244, 234, 213, 0.9);
+}
+.crumbs {
+  margin-bottom: 14px;
+  font-size: 1rem;
+  color: var(--sage);
+}
+.crumbs a,
+.backLine a {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.backLine {
+  margin-top: 48px;
+  font-size: 1.1rem;
+}
+
+/* Status chips: text always says the status; colour is secondary. */
+.statusReported,
+.statusPending {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.statusReported {
+  background: var(--gold);
+  color: var(--ink);
+}
+.statusPending {
+  border: 1.5px solid var(--sage);
+  color: var(--stock);
+}
+
+/* Index cards */
+.siteGrid {
+  list-style: none;
+  margin: 40px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.siteCard {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--stock);
+  color: var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.17);
+}
+.siteCard:focus-within {
+  outline: 3px solid var(--gold);
+  outline-offset: 4px;
+}
+.siteThumb {
+  overflow: hidden;
+  background: #daceb5;
+}
+.siteThumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.siteBody {
+  padding: 18px 22px 22px;
+}
+.siteBody h2 {
+  font-size: 1.45rem;
+  line-height: 1.15;
+}
+.siteLink {
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 5px;
+}
+/* The whole card is the link's hit area; the heading link keeps its own accessible name. */
+.siteLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.page .siteLink:focus-visible {
+  outline: none;
+}
+.sitePlace {
+  margin-top: 8px;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.siteDate {
+  margin-top: 4px;
+  font-size: 0.98rem;
+  color: #52604b;
+}
+.siteBody .statusPending {
+  border-color: #6c7a5c;
+  color: var(--ink);
+}
+
+/* Detail page facts */
+.facts {
+  margin: 32px 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.facts > div {
+  min-width: 0;
+  padding: 16px 18px;
+  border-top: 3px solid var(--gold);
+  background: rgba(244, 234, 213, 0.06);
+  border-radius: 0 0 8px 8px;
+}
+.facts dt {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(244, 234, 213, 0.75);
+}
+.facts dd {
+  margin: 6px 0 0;
+  font-size: 1.15rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.factSub {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.92rem;
+  color: rgba(244, 234, 213, 0.8);
+}
+.capitalize::first-letter {
+  text-transform: uppercase;
+}
+
+/* Results */
+.results,
+.pending,
+.gallery {
+  margin-top: 56px;
+}
+.results h2,
+.pending h2,
+.gallery h2 {
+  font-size: clamp(1.8rem, 3vw, 2.3rem);
+  line-height: 1.15;
+}
+.framing {
+  margin-top: 12px;
+  max-width: 46rem;
+  font-size: 1.2rem;
+  line-height: 1.55;
+}
+.pending p {
+  margin-top: 12px;
+  max-width: 40rem;
+  font-size: 1.15rem;
+  line-height: 1.55;
+}
+.cohorts {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.cohort {
+  min-width: 0;
+  padding: 26px 28px;
+  background: var(--stock);
+  color: var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.17);
+}
+.cohortHead h3 {
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+.cohortMeta {
+  margin-top: 6px;
+  font-size: 1rem;
+  color: #52604b;
+}
+.gain {
+  margin-top: 18px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.gainValue {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 2.6rem;
+  line-height: 1;
+  color: var(--teal);
+}
+.gainUnit {
+  max-width: 17rem;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.gainSub {
+  display: block;
+  color: #52604b;
+  font-size: 0.92rem;
+}
+.chart {
+  margin: 20px 0 0;
+}
+.chartTitle {
+  margin-bottom: 8px;
+  font-size: 0.92rem;
+  color: #52604b;
+}
+.barRow {
+  display: grid;
+  grid-template-columns: 5.4rem minmax(0, 1fr) 4.4rem;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.barLabel {
+  font-size: 0.95rem;
+}
+.barTrack {
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(28, 59, 46, 0.08);
+}
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+.barPre {
+  background: #9dbab5;
+  box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+.barPost {
+  background: var(--teal);
+}
+.barValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.98rem;
+}
+.tableWrap {
+  margin-top: 20px;
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.98rem;
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #bac0a6;
+  text-align: right;
+  white-space: nowrap;
+}
+.table th:first-child {
+  text-align: left;
+}
+.table thead th {
+  font-size: 0.85rem;
+  color: #52604b;
+  font-weight: 700;
+}
+.sourceLine {
+  margin-top: 12px;
+  font-size: 0.88rem;
+  color: #52604b;
+}
+.resultsFoot {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.caveat {
+  padding: 4px 0 4px 22px;
+  border-left: 4px solid var(--gold);
+}
+.caveat h3 {
+  font-size: 1.35rem;
+}
+.caveat ul {
+  margin: 10px 0 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+.caveat li {
+  margin-top: 8px;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+.report {
+  padding: 22px 24px;
+  border: 1.5px solid rgba(216, 160, 58, 0.7);
+  border-radius: 12px;
+}
+.reportEyebrow {
+  color: var(--gold);
+  font-size: 10px;
+}
+.reportTitle {
+  margin-top: 10px;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+.reportMeta {
+  margin-top: 10px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgba(244, 234, 213, 0.85);
+}
+.download {
+  margin-top: 18px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--ink) !important;
+  font-weight: 700;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+.download:hover {
+  background: #e4b252;
+}
+.downloadSize {
+  font-weight: 400;
+  font-size: 0.9rem;
+}
+
+/* Photos */
+.photoGrid {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.photoGrid figure {
+  min-width: 0;
+  margin: 0;
+}
+.photoFrame {
+  display: block;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #daceb5;
+}
+.photoFrame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.photoGrid figcaption {
+  margin-top: 10px;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: rgba(244, 234, 213, 0.9);
+}
+.photoSource {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--sage);
+}
+.noPhotos {
+  margin-top: 12px;
+  font-size: 1.05rem;
+}
+
+@media (max-width: 960px) {
+  .siteGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cohorts,
+  .resultsFoot,
+  .photoGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .main {
+    padding: 8px 20px 56px;
+  }
+  .siteGrid,
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cohort {
+    padding: 22px 16px;
+  }
+  .table {
+    font-size: 0.88rem;
+  }
+  .barRow {
+    grid-template-columns: 4.8rem minmax(0, 1fr) 4rem;
+  }
+  .table th,
+  .table td {
+    padding: 7px 3px;
+  }
+}
