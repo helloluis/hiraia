@@ -24,6 +24,7 @@ let line: Promise<unknown> = Promise.resolve();
 // The expanded-mini (Piper) voices run in the QVAC worker through the SDK's speech API.
 // The R0 voices, where an edition still allows them, keep the in-app ONNX session below.
 const qvacVoice = createQvacVoice({ loadModel, unloadModel, textToSpeech, invokePlugin } as unknown as QvacSpeech);
+let hasBootstrappedVoice = false;
 const selections: Record<string, boolean> = {};
 const listeners = new Set<() => void>();
 export const subscribeVoiceChoice = (fn:()=>void) => { listeners.add(fn); return ()=>{listeners.delete(fn);}; };
@@ -74,6 +75,7 @@ async function loadPiper(model: Model) {
  if (!BUNDLED_V05) await native!.verifyModel(path, model);
  const verified = Date.now();
  await qvacVoice.load(key, piperLoadOptions(path, meta.sampleRate, data.map, nativeFilePath(piperDirectory().uri), BUNDLED_V05));
+ hasBootstrappedVoice = true;
  if (previous) voiceEvent('model_release', {key:previous});
  void qvacVoice.info().then(info => {
   if (info) voiceEvent('qvac_session_info', {model, backend:info.backend, scales:info.scales.join(','),
@@ -91,12 +93,19 @@ export const warmAllowed = () => preparationAllowed;
 export function onVoiceMemoryPressure(listener: () => void): { remove(): void } | undefined {
  return native?.addListener?.('onVoiceMemoryPressure', listener);
 }
-export async function canPrepareSpeech() {
+export async function canPrepareSpeech(phase: 'model' | 'render' = 'render') {
  if (!preparationAllowed) return false;
  const m = await memorySnapshot().catch(() => null);
- // Code56's long Filipino card grew by up to 0.5 GiB beyond the voice session.
- return !!m && !m.lowMemory && !m.lowRamDevice &&
-  m.availableBytes > m.thresholdBytes + (qvacVoice.loadedKey() ? 550 : 900) * 1024 ** 2;
+ // Above Android's own low-memory threshold, keep 900 MiB for a cold bootstrap
+ // and 550 MiB for inference with a loaded voice. Model-only reentry reserves
+ // 700 MiB after a successful bootstrap (measured cold ARM growth <460 MiB).
+ const reserveMiB = qvacVoice.loadedKey() ? 550 : phase === 'model' && hasBootstrappedVoice ? 700 : 900;
+ const allowed = !!m && !m.lowMemory && !m.lowRamDevice && m.availableBytes > m.thresholdBytes + reserveMiB * 1024 ** 2;
+ if (!allowed && phase === 'model') voiceEvent('silent_voice_memory_deferred', {
+  reserveMiB, headroomMiB: m ? Math.floor((m.availableBytes-m.thresholdBytes)/1024**2) : -1,
+  lowMemory: m?.lowMemory ?? true, lowRam: m?.lowRamDevice ?? true,
+ });
+ return allowed;
 }
 let warmSequence = 0;
 let preferredLanguage: Language | undefined;
@@ -106,7 +115,7 @@ export async function restorePreferredVoice() {
  const target = preferredLanguage;
  if (!target || target === 'cebuano' || residentVoice() === modelFor(target)) return;
  await queued(async () => {
-  if (target === preferredLanguage && await canPrepareSpeech() && residentVoice() !== modelFor(target)) {
+  if (target === preferredLanguage && await canPrepareSpeech('model') && residentVoice() !== modelFor(target)) {
    await loadPiper(modelFor(target));
    voiceEvent('silent_voice_restored', { language: target, model: modelFor(target) });
   }
@@ -114,9 +123,9 @@ export async function restorePreferredVoice() {
 }
 export async function warmPiper(language: Language) {
  const seq = ++warmSequence;
- if (!BUNDLED_V05 || language === 'cebuano' || !(await canPrepareSpeech())) return;
+ if (!BUNDLED_V05 || language === 'cebuano' || !(await canPrepareSpeech('model'))) return;
  await queued(async () => {
-  if (seq === warmSequence && await canPrepareSpeech()) {
+  if (seq === warmSequence && await canPrepareSpeech('model')) {
    await loadPiper(modelFor(language));
    voiceEvent('silent_voice_ready', { language, model: modelFor(language) });
   }

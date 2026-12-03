@@ -73,9 +73,10 @@ export function startVoiceWarmup() {
         if (!current()) return;
         allowLessonPreparation(true);
         void (async () => {
-          if (!(await canPrepareSpeech()) || !current()) { retry(); return; }
+          if (!(await canPrepareSpeech('model')) || !current()) { retry(); return; }
           voiceEvent('silent_voice_warming', { language });
           await Promise.all([initialize(), inspectDownloads(), warmPiper(language)]);
+          if (current()) allowLessonPreparation(true);
         })().catch(error => {
           voiceEvent('silent_voice_warm_failed', { language, error: String(error) });
           retry();

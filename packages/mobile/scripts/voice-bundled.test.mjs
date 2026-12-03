@@ -51,6 +51,58 @@ test('upgrade ignores a persisted R0 preference and cannot download or synthesiz
   assert.deepEqual(calls, [], 'no historical preference or network/native provisioning call');
 });
 
+test('silent warming keeps separate reserves for first load, model reentry and rendering', async () => {
+  const mib = 1024 ** 2;
+  const snapshot = { thresholdBytes: 216 * mib, lowMemory: false, lowRamDevice: false };
+  const headroom = megabytes => { snapshot.availableBytes = snapshot.thresholdBytes + megabytes * mib; };
+  globalThis.voiceMemoryFixture = snapshot;
+  try {
+    const runtime = await load('../src/voice/v05/runtime.ts', {
+      'expo-constants': 'export default {expoConfig:{extra:{voiceReleaseCandidate:true,voiceBundled:true}}}',
+      'expo-modules-core': 'export const requireOptionalNativeModule=()=>({modelPath:async()=>"/fixture/model.onnx"})',
+      'expo-file-system': 'export class Directory {uri="file:///fixture/cache"};export const Paths={cache:"cache"}',
+      'onnxruntime-react-native': 'export class Tensor {};export const InferenceSession={}',
+      '../../platform/memory': 'export const memorySnapshot=async()=>globalThis.voiceMemoryFixture',
+      '../../db/repo': 'export const getSetting=async()=>null,setSetting=async()=>{}',
+      '@qvac/sdk': 'export const loadModel=async()=>"model",unloadModel=async()=>{},textToSpeech=()=>{},invokePlugin=async()=>null',
+      './frontend': 'export const bindPhonemizer=()=>{},prepare=()=>{}',
+      './cardPronunciation': 'export const reviewedCardHints=()=>[]',
+    });
+    runtime.setWarmAllowed(true);
+    headroom(786);
+    await runtime.warmPiper('tagalog');
+    assert.equal(runtime.residentVoice(), 'none');
+    assert.equal(await runtime.canPrepareSpeech(), false);
+    headroom(1000);
+    await runtime.warmPiper('tagalog');
+    assert.equal(runtime.residentVoice(), 'filipino');
+    await runtime.closeVoice();
+    headroom(699);
+    assert.equal(await runtime.canPrepareSpeech('model'), false);
+    headroom(786);
+    assert.equal(await runtime.canPrepareSpeech('model'), true);
+    assert.equal(await runtime.canPrepareSpeech(), false);
+    await runtime.warmPiper('english');
+    assert.equal(runtime.residentVoice(), 'english-rc');
+    assert.equal(await runtime.canPrepareSpeech(), true);
+    headroom(549);
+    assert.equal(await runtime.canPrepareSpeech(), false);
+    headroom(1000);
+    for (const flag of ['lowMemory', 'lowRamDevice']) {
+      snapshot[flag] = true;
+      assert.equal(await runtime.canPrepareSpeech('model'), false);
+      assert.equal(await runtime.canPrepareSpeech(), false);
+      snapshot[flag] = false;
+    }
+    runtime.setWarmAllowed(false);
+    assert.equal(await runtime.canPrepareSpeech('model'), false);
+    await runtime.closeVoice();
+    assert.equal(runtime.residentVoice(), 'none');
+  } finally {
+    delete globalThis.voiceMemoryFixture;
+  }
+});
+
 test('settings and onboarding render no voice download UI in the bundled edition', async () => {
   const { VoiceDownloads } = await load('../src/voice/VoiceDownloads.tsx', {
     './v05/runtime': 'export const V05_RC=true,BUNDLED_V05=true;',

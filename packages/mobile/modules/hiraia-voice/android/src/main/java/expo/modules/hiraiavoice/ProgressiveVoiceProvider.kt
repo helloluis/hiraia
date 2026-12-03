@@ -6,7 +6,8 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import android.os.SystemClock
+import android.system.Os
+import android.system.StructPollfd
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -44,20 +45,20 @@ class ProgressiveVoiceProvider : ContentProvider() {
                 try {
                     input.use { source ->
                         val sink = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
+                        val peer = arrayOf(StructPollfd().apply { fd = pipe[1].fileDescriptor })
                         val buffer = ByteArray(8192)
                         var sent = 0L
-                        var lastWrite = SystemClock.elapsedRealtime()
                         while (sent < length) {
                             val n = source.read(buffer, 0, minOf(buffer.size.toLong(), length - sent).toInt())
                             if (n > 0) {
                                 sink.write(buffer, 0, n)
                                 sent += n
-                                lastWrite = SystemClock.elapsedRealtime()
                             } else {
                                 // The completed file retains this inode after the atomic rename.
-                                if ((!partial.exists() && source.length() < length) ||
-                                    SystemClock.elapsedRealtime() - lastWrite > 30000) throw IOException("Incomplete QVAC audio")
-                                Thread.sleep(8)
+                                if (!partial.exists() && source.length() < length) throw IOException("Incomplete QVAC audio")
+                                // POLLERR/HUP is reported even with an empty interest mask.
+                                // A slow producer can continue until Stop closes the reader.
+                                if (Os.poll(peer, 16) > 0) throw IOException("Voice player closed")
                             }
                         }
                         sink.close()
