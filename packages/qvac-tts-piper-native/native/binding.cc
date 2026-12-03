@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -49,13 +50,19 @@ struct Model {
   Job* current = nullptr;
   ~Model() { if (decoder) api->ReleaseSession(decoder); if (session) api->ReleaseSession(session); }
 };
-// Accessed only on the worker's JS thread. Jobs retain their model until done.
-static std::map<uint32_t, std::shared_ptr<Model>> models;
-static uint32_t next_model = 1;
+// Each Bare environment owns its own handles. Its event loop drains native
+// requests before the deferred teardown releases the worker.
+struct WorkerState {
+  std::map<uint32_t, std::shared_ptr<Model>> models;
+  std::set<Job*> jobs;
+  uint32_t next_model = 1;
+  js_deferred_teardown_t* teardown = nullptr;
+};
 struct Job {
   uv_work_t work{};
   js_env_t* env;
   js_deferred_t* deferred;
+  WorkerState* worker;
   std::shared_ptr<Model> model;
   uint32_t handle;
   bool loading;
@@ -81,16 +88,47 @@ static std::string string_arg(js_env_t* env, js_value_t* value) {
   if (std::strlen(text.data()) != length) throw std::runtime_error("Embedded NUL");
   return std::string(text.data(), length);
 }
-static std::shared_ptr<Model> model_arg(js_env_t* env, js_value_t* value, uint32_t& handle) {
-  if (js_get_value_uint32(env, value, &handle) || !models.count(handle))
+static WorkerState& callback_state(js_env_t* env, js_callback_info_t* info, size_t& argc, js_value_t** args) {
+  void* data = nullptr;
+  if (js_get_callback_info(env, info, &argc, args, nullptr, &data) || !data)
+    throw std::runtime_error("Missing Piper worker");
+  auto& state = *static_cast<WorkerState*>(data);
+  if (state.teardown) throw std::runtime_error("Piper worker is closing");
+  return state;
+}
+static std::shared_ptr<Model> model_arg(WorkerState& state, js_env_t* env, js_value_t* value, uint32_t& handle) {
+  if (js_get_value_uint32(env, value, &handle) || !state.models.count(handle))
     throw std::runtime_error("Speech model is not loaded");
-  return models.at(handle);
+  return state.models.at(handle);
+}
+static void finish_teardown_if_idle(WorkerState* state) {
+  if (!state->teardown || !state->jobs.empty()) return;
+  auto handle = state->teardown;
+  delete state;
+  js_finish_deferred_teardown_callback(handle);
+}
+static void teardown_worker(js_deferred_teardown_t* handle, void* data) {
+  auto state = static_cast<WorkerState*>(data);
+  state->teardown = handle;
+  for (auto job : state->jobs) {
+    job->cancelled = true;
+    if (job->options) {
+      auto status = api->RunOptionsSetTerminate(job->options);
+      if (status) api->ReleaseStatus(status);
+    }
+    // Requests already running will complete on this loop. They retain their
+    // model and options, and their completion must not enter the JS isolate.
+    uv_cancel(reinterpret_cast<uv_req_t*>(&job->work));
+  }
+  state->models.clear();
+  finish_teardown_if_idle(state);
 }
 #include "decoder.h"
 
 static void execute(uv_work_t* work) {
   auto job = static_cast<Job*>(work->data);
   try {
+    if (job->cancelled) return;
     if (job->loading) {
       initialize(job->library);
       OrtSessionOptions* options = nullptr;
@@ -106,7 +144,7 @@ static void execute(uv_work_t* work) {
           job->model->windowed_vocoder = std::ifstream(dir + "piper-v3-encoder.plan").good();
           const std::string prefix = dir + (job->model->windowed_vocoder ? "piper-v3-" : "piper-v2-");
           checked(api->CreateSession(ort_env,(prefix+"encoder.plan").c_str(),options,&job->model->session));
-          checked(api->CreateSession(ort_env,(prefix+"decoder.plan").c_str(),options,&job->model->decoder));
+          if (!job->cancelled) checked(api->CreateSession(ort_env,(prefix+"decoder.plan").c_str(),options,&job->model->decoder));
         } else checked(api->CreateSession(ort_env, job->path.c_str(), options, &job->model->session));
       } catch (...) { api->ReleaseSessionOptions(options); throw; }
       api->ReleaseSessionOptions(options);
@@ -158,14 +196,21 @@ static void completed(uv_work_t* work, int status) {
     std::lock_guard<std::mutex> lock(job->model->mutex);
     if (job->model->current == job.get()) job->model->current = nullptr;
   }
+  auto state = job->worker;
+  if (!job->partial.empty() && (job->cancelled || !job->error.empty() || status < 0))
+    std::remove(job->partial.c_str());
+  if (state->teardown) {
+    state->jobs.erase(job.get());
+    job.reset();
+    finish_teardown_if_idle(state);
+    return;
+  }
   js_handle_scope_t* scope;
   js_open_handle_scope(job->env, &scope);
   js_value_t* result;
-  if (!job->partial.empty() && (job->cancelled || !job->error.empty() || status < 0))
-    std::remove(job->partial.c_str());
   if (status < 0 && !job->cancelled) job->error = "Speech worker failed";
   if (!job->error.empty()) {
-    if (job->loading) models.erase(job->handle);
+    if (job->loading) state->models.erase(job->handle);
     js_value_t* message;
     js_create_string_utf8(job->env, reinterpret_cast<const utf8_t*>(job->error.c_str()), job->error.size(), &message);
     js_create_error(job->env, nullptr, message, &result);
@@ -190,11 +235,15 @@ static void completed(uv_work_t* work, int status) {
     js_resolve_deferred(job->env, job->deferred, result);
   }
   js_close_handle_scope(job->env, scope);
+  state->jobs.erase(job.get());
+  job.reset();
+  finish_teardown_if_idle(state);
 }
-static js_value_t* queue(js_env_t* env, std::unique_ptr<Job> job) {
+static js_value_t* queue(WorkerState& state, js_env_t* env, std::unique_ptr<Job> job) {
   js_value_t* promise;
   js_create_promise(env, &job->deferred, &promise);
-  job->env = env; job->work.data = job.get();
+  job->env = env; job->worker = &state; job->work.data = job.get();
+  state.jobs.insert(job.get());
   uv_loop_t* loop; js_get_env_loop(env, &loop);
   int status = uv_queue_work(loop, &job->work, execute, completed);
   if (status) { job->error = "Cannot queue speech work"; auto raw = job.release(); completed(&raw->work, status); }
@@ -203,19 +252,19 @@ static js_value_t* queue(js_env_t* env, std::unique_ptr<Job> job) {
 }
 static js_value_t* load(js_env_t* env, js_callback_info_t* info) {
   try {
-    size_t argc = 3; js_value_t* args[3]; js_get_callback_info(env, info, &argc, args, nullptr, nullptr);
+    size_t argc = 3; js_value_t* args[3]; auto& state = callback_state(env, info, argc, args);
     if (argc < 2) throw std::runtime_error("load requires model and runtime paths");
     auto job = std::make_unique<Job>(); job->loading = true; job->path = string_arg(env, args[0]); job->library = string_arg(env, args[1]);
     if (argc == 3 && js_get_value_bool(env,args[2],&job->tiled)) throw std::runtime_error("Invalid plan option");
-    job->handle = next_model++; job->model = std::make_shared<Model>(); models[job->handle] = job->model;
-    return queue(env, std::move(job));
+    job->handle = state.next_model++; job->model = std::make_shared<Model>(); state.models[job->handle] = job->model;
+    return queue(state, env, std::move(job));
   } catch (const std::exception& e) { js_throw_error(env, nullptr, e.what()); return nullptr; }
 }
 static js_value_t* synthesize(js_env_t* env, js_callback_info_t* info) {
   try {
-    size_t argc = 8; js_value_t* args[8]; js_get_callback_info(env, info, &argc, args, nullptr, nullptr);
+    size_t argc = 8; js_value_t* args[8]; auto& state = callback_state(env, info, argc, args);
     if (argc != 6 && argc != 8) throw std::runtime_error("synthesize requires model, request, IDs and three scales");
-    auto job = std::make_unique<Job>(); job->loading = false; job->model = model_arg(env, args[0], job->handle); job->request = string_arg(env, args[1]);
+    auto job = std::make_unique<Job>(); job->loading = false; job->model = model_arg(state, env, args[0], job->handle); job->request = string_arg(env, args[1]);
     if (argc == 8) {
       if (!job->model->decoder) throw std::runtime_error("Model has no progressive decoder");
       job->partial=string_arg(env,args[6]);
@@ -241,14 +290,14 @@ static js_value_t* synthesize(js_env_t* env, js_callback_info_t* info) {
       if (job->model->current) throw std::runtime_error("Speech model is busy");
       job->model->current = job.get();
     }
-    return queue(env, std::move(job));
+    return queue(state, env, std::move(job));
   } catch (const std::exception& e) { js_throw_error(env, nullptr, e.what()); return nullptr; }
 }
 static js_value_t* cancel(js_env_t* env, js_callback_info_t* info) {
   try {
-    size_t argc = 2; js_value_t* args[2]; js_get_callback_info(env, info, &argc, args, nullptr, nullptr);
+    size_t argc = 2; js_value_t* args[2]; auto& state = callback_state(env, info, argc, args);
     if (argc != 2) throw std::runtime_error("cancel requires model and request");
-    uint32_t handle; auto model = model_arg(env, args[0], handle); auto request = string_arg(env, args[1]);
+    uint32_t handle; auto model = model_arg(state, env, args[0], handle); auto request = string_arg(env, args[1]);
     std::lock_guard<std::mutex> lock(model->mutex);
     auto job = model->current; bool matched = job && job->request == request;
     if (matched) { job->cancelled = true; checked(api->RunOptionsSetTerminate(job->options)); }
@@ -257,13 +306,13 @@ static js_value_t* cancel(js_env_t* env, js_callback_info_t* info) {
 }
 static js_value_t* unload(js_env_t* env, js_callback_info_t* info) {
   try {
-    size_t argc = 1; js_value_t* args[1]; js_get_callback_info(env, info, &argc, args, nullptr, nullptr);
+    size_t argc = 1; js_value_t* args[1]; auto& state = callback_state(env, info, argc, args);
     if (argc != 1) throw std::runtime_error("unload requires model");
-    uint32_t handle; auto model = model_arg(env, args[0], handle);
+    uint32_t handle; auto model = model_arg(state, env, args[0], handle);
     { std::lock_guard<std::mutex> lock(model->mutex);
       if (model->current) { model->current->cancelled = true; checked(api->RunOptionsSetTerminate(model->current->options)); }
     }
-    models.erase(handle);
+    state.models.erase(handle);
     js_value_t* result; js_get_undefined(env, &result); return result;
   } catch (const std::exception& e) { js_throw_error(env, nullptr, e.what()); return nullptr; }
 }
@@ -271,7 +320,14 @@ static js_value_t* piper_exports(js_env_t* env, js_value_t* result) {
   const struct { const char* name; js_function_cb callback; } functions[] = {
     {"load", load}, {"synthesize", synthesize}, {"cancel", cancel}, {"unload", unload}
   };
-  for (auto entry : functions) { js_value_t* fn; js_create_function(env, entry.name, std::strlen(entry.name), entry.callback, nullptr, &fn); js_set_named_property(env, result, entry.name, fn); }
+  auto state = std::make_unique<WorkerState>();
+  if (js_add_deferred_teardown_callback(env, teardown_worker, state.get(), nullptr)) return nullptr;
+  auto owner = state.release();
+  for (auto entry : functions) {
+    js_value_t* fn;
+    js_create_function(env, entry.name, std::strlen(entry.name), entry.callback, owner, &fn);
+    js_set_named_property(env, result, entry.name, fn);
+  }
   js_value_t* version;
   js_create_uint32(env, 2, &version);
   js_set_named_property(env, result, "progressiveWavVersion", version);
