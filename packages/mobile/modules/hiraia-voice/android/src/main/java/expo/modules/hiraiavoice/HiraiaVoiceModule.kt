@@ -109,7 +109,7 @@ class HiraiaVoiceModule : Module() {
     requireModel(model)
     if (bundled()) {
      val planPins = appContext.reactContext!!.assets.open("v05/plan-pins.json").bufferedReader().use { JSONObject(it.readText()) }
-     listOf("encoder","decoder").forEach { ensure("models/$model/piper-v2-$it.plan", planPins) }
+     listOf("encoder","decoder").forEach { ensure("models/$model/piper-v3-$it.plan", planPins) }
      ensure("models/$model/model.onnx", pins()).absolutePath
     }
     else provisioner().file(model).also { check(it.isFile) { "Download this voice in Settings before offline use." } }.absolutePath

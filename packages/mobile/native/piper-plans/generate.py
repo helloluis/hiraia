@@ -81,7 +81,9 @@ def generate(assets, target, label, expected):
     # Flow operations other than these convolutions are pointwise in time. The
     # two pinned exports slice, split and concatenate channels. Summing all
     # convolution radii also bounds paths containing residual connections.
-    radius = halo(decoder, decoder[0].input[0], 256)
+    vocoder_radius = halo(decoder, decoder[0].input[0], 256)
+    assert vocoder_radius <= 16
+    radius = vocoder_radius
     assert {n.op_type for n in flow} <= {'Add','Concat','Constant','ConstantOfShape','Conv','Exp','Mul',
                                           'Neg','Shape','Sigmoid','Slice','Split','Sub','Tanh'}
     for n in flow:
@@ -97,9 +99,20 @@ def generate(assets, target, label, expected):
                 if value in names: args[i] = names[value]
     middle = [helper.make_tensor_value_info(name,TensorProto.FLOAT,[1,channels,'frames'])
               for name,channels in [('piper_frames',192),('piper_mask',1)]]
-    info = {'sourceSha256':expected,'requiredContextFrames':radius,'plans':{}}
+    # The inverse flow needs a larger input neighbourhood than the high-rate
+    # vocoder. Crop between the two original stages after the flow has run.
+    # Omitting both bounds evaluates the complete original decoder as before.
+    bounds = ['piper_vocoder_start', 'piper_vocoder_end']
+    bounds_info = [helper.make_tensor_value_info(name, TensorProto.INT64, [1]) for name in bounds]
+    indices = [helper.make_tensor(name, TensorProto.INT64, [1], [value]) for name, value in
+               zip([*bounds, 'piper_time_axis'], [0, 2**63 - 1, 2])]
+    original_latent = decoder[0].input[0]
+    sliced = 'piper_vocoder_window'
+    crop = helper.make_node('Slice', [original_latent, *bounds, 'piper_time_axis'], [sliced], name='piper_vocoder_context')
+    decoder[0].input[0] = sliced
+    info = {'sourceSha256':expected,'requiredContextFrames':radius,'requiredVocoderContextFrames':vocoder_radius,'plans':{}}
     for side,ops,inputs,outputs in [('encoder',enc,list(m.graph.input),middle),
-                                    ('decoder',downstream,middle,list(m.graph.output))]:
+                                    ('decoder',flow+[crop]+decoder,middle+bounds_info,list(m.graph.output))]:
         needs = {item for n in ops for item in n.input}
         external = []
         for t in m.graph.initializer:
@@ -111,7 +124,7 @@ def generate(assets, target, label, expected):
             for k,v in [('location','model.onnx'),('offset',str(a)),('length',str(b-a))]:
                 entry=tensor.external_data.add();entry.key=k;entry.value=v
             external.append(tensor)
-        graph = helper.make_graph(ops,side,inputs,outputs,external)
+        graph = helper.make_graph(ops,side,inputs,outputs,external + (indices if side == 'decoder' else []))
         plan = helper.make_model(graph,opset_imports=m.opset_import,ir_version=m.ir_version)
         binary=plan.SerializeToString()
         name=label+'-'+side+'.plan.gz'

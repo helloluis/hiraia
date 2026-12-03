@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,12 +18,19 @@ function executionPlans(write) {
   for (const id of accepted) {
     if (recipes[id].sourceSha256 !== models[id].sha256) throw Error('Piper plan source hash differs: ' + id);
     for (const stage of ['encoder','decoder']) {
-      const key = `models/${id}/piper-v2-${stage}.plan`;
+      const key = `models/${id}/piper-v3-${stage}.plan`;
       const dest = path.join(target, key);
       const bytes = write ? gunzipSync(readFileSync(path.join(planSource, `${id}-${stage}.plan.gz`))) : readFileSync(dest);
       hashes[key] = recipes[id].plans[stage];
       if (sha(bytes) !== hashes[key]) throw Error('Piper execution plan differs: ' + key);
       if (write) writeFileSync(dest, bytes);
+    }
+    // A new graph format can be staged over an older checkout's generated assets.
+    const dest = path.join(target, 'models', id);
+    for (const name of readdirSync(dest)) {
+      if (!/^piper-v[0-9]+-(encoder|decoder)\.plan$/.test(name) || hashes[`models/${id}/${name}`]) continue;
+      if (!write) throw Error('Unexpected staged Piper plan: ' + name);
+      rmSync(path.join(dest, name));
     }
   }
   const file = path.join(target, 'plan-pins.json');

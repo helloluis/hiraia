@@ -10,7 +10,7 @@ import onnxruntime as ort
 
 def verify(model_directory, model_id, ids, recipe):
     for name, digest in recipe['plans'].items():
-        path = model_directory / f'piper-v2-{name}.plan'
+        path = model_directory / f'piper-v3-{name}.plan'
         assert hashlib.file_digest(path.open('rb'), 'sha256').hexdigest() == digest
     original = model_directory / 'model.onnx'
     assert hashlib.file_digest(original.open('rb'), 'sha256').hexdigest() == recipe['sourceSha256']
@@ -23,8 +23,8 @@ def verify(model_directory, model_id, ids, recipe):
         return ort.InferenceSession(str(path), options, providers=['CPUExecutionProvider'])
 
     full = session(original)
-    encoder = session(model_directory / 'piper-v2-encoder.plan')
-    decoder = session(model_directory / 'piper-v2-decoder.plan')
+    encoder = session(model_directory / 'piper-v3-encoder.plan')
+    decoder = session(model_directory / 'piper-v3-decoder.plan')
     results = []
     for scales in ([0, 1, 0], [0.667, 1, 0.8]):
         inputs = {
@@ -40,15 +40,24 @@ def verify(model_directory, model_id, ids, recipe):
         while start < frames:
             end = min(start + step, frames)
             left, right = max(0, start - 64), min(end + 64, frames)
+            vocoder_left, vocoder_right = max(0, start - 16), min(frames, end + 16)
+            if vocoder_right - vocoder_left < 80:
+                vocoder_right = min(right, vocoder_left + 80)
+                vocoder_left = max(left, vocoder_right - 80)
             tile, = decoder.run(None, {'piper_frames': np.ascontiguousarray(latent[..., left:right]),
-                                       'piper_mask': np.ascontiguousarray(mask[..., left:right])})
-            pieces.append(tile[..., (start-left)*256:(end-left)*256])
-            start, step = end, min(192, step * 2)
+                                       'piper_mask': np.ascontiguousarray(mask[..., left:right]),
+                                       'piper_vocoder_start': np.array([vocoder_left-left], dtype=np.int64),
+                                       'piper_vocoder_end': np.array([vocoder_right-left], dtype=np.int64)})
+            pieces.append(tile[..., (start-vocoder_left)*256:(end-vocoder_left)*256])
+            start, step = end, min(288, step * 2)
         tiled = np.concatenate(pieces, axis=-1)
         assert wave.shape == tiled.shape == (1, 1, frames * 256)
         error = float(np.max(np.abs(tiled - wave)))
         assert np.isfinite(tiled).all() and error < 1 / 32768, (model_id, error)
         result = dict(model=model_id, tokens=len(ids), samples=tiled.size, scales=scales, sameLatentMaxError=error)
+        pcm = lambda v: (np.clip(v, -1, 1) * np.where(v < 0, 32768., 32767.)).astype(np.int16)
+        result['changedPcmSamples'] = int(np.count_nonzero(pcm(tiled) != pcm(wave)))
+        assert result['changedPcmSamples'] == 0, (model_id, result)
         if scales[0] == 0:
             # A second invocation at production scales legitimately draws different noise.
             reference, = full.run(None, inputs)

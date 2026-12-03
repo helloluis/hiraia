@@ -28,8 +28,9 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     for model, recipe in recipes.items():
         assert recipe['sourceSha256'] == pins[f'models/{model}/model.onnx']
         assert 0 < recipe['requiredContextFrames'] <= 64
+        assert 0 < recipe['requiredVocoderContextFrames'] <= 16
         for stage, expected in recipe['plans'].items():
-            entry = f'models/{model}/piper-v2-{stage}.plan'
+            entry = f'models/{model}/piper-v3-{stage}.plan'
             plan_pins[entry] = expected
             assert hashlib.sha256(apk.read('assets/v05/' + entry)).hexdigest() == expected
     assert json.loads(apk.read('assets/v05/plan-pins.json')) == plan_pins
