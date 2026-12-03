@@ -136,7 +136,9 @@ plans from the original protobuf, with the initializers referencing byte ranges 
 During `synthesizeToFile`, the native runner writes a RIFF header and consecutive real PCM samples
 to `<requestId>.wav.part`. The declared data length includes the requested trailing silence. A
 progressive reader must wait for each range to be written and handle exact-request cancellation.
-The worker renames the complete file atomically to `<requestId>.wav`. Applications consuming
+When decoding is slower than playback, the runner buffers the actual PCM privately until it can
+supply the rest of the clip in time. A short or slow clip can reach the completed name before a
+reader observes the partial name. The worker renames the complete file atomically to `<requestId>.wav`. Applications consuming
 only the completed file or using the default native backend retain the 0.2.0 JavaScript contract.
 
 ## Using the source in another application
