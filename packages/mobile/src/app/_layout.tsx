@@ -1,4 +1,5 @@
-import { V05_RC } from '../voice/v05/runtime';
+import { BUNDLED_V05, V05_RC } from '../voice/v05/runtime';
+import { startVoiceWarmup } from '../voice/v05/startup';
 import {
   initializeProfiles,
   useProfiles,
@@ -113,12 +114,9 @@ export default function RootLayout() {
   const bootstrapped = useEngineStore((s) => s.bootstrapped);
   const language = useEngineStore((s) => s.language);
   const assessmentOpen = useAssessmentStore((s) => !!s.activeSession || !!s.results);
-  // Warm the read-aloud voice the moment a language exists — at every launch, and during
-  // onboarding right after slide 1's pick, so the one-time copy-out-of-the-APK and the
-  // onnxruntime session load run while the kid is still choosing a grade instead of after
-  // their first tap on the speaker (measured cold: seconds of dead silence).
+  useEffect(() => BUNDLED_V05 ? startVoiceWarmup() : undefined, []);
   useEffect(() => {
-    if (language) preloadVoice(language);
+    if (language && !BUNDLED_V05) preloadVoice(language);
   }, [language]);
   const onboardingActive = useEngineStore((s) => s.onboardingActive);
   const setOnboardingActive = useEngineStore((s) => s.setOnboardingActive);

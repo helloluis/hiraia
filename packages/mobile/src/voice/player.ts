@@ -30,7 +30,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 import type { Language } from '@hiraia/shared';
 
-import { V05_RC, prepareVoice, synthesizePrepared } from './v05/runtime';
+import { reserveLessonRenderer, renderPlaybackFile } from './v05/lessonAudio';
+import { BUNDLED_V05, V05_RC, prepareVoice, residentVoice, synthesizePrepared } from './v05/runtime';
 import { cardSpeechInput } from './v05/cardInput';
 import type { CardVoiceContext } from './v05/cardPronunciation';
 import { voiceEvent, inputDiagnostic } from './v05/diagnostics';
@@ -45,10 +46,13 @@ const TAG = '[voice]';
 const dir = () => new Directory(Paths.cache, 'speech');
 
 let generation = 0;
+let speechOwner: symbol | undefined;
 let player: AudioPlayer | null = null;
 let finishPlayback: (() => void) | null = null;
+const fileReleases = new Map<AudioPlayer, () => void>();
 const preparedPlayers = new Map<AudioPlayer, number>();
 let audioModeSet = false;
+let rendering: AbortController | undefined;
 
 function cleanupError(operation: string, error: unknown) {
   if (V05_RC) voiceEvent('player_cleanup_error', { operation, error: String(error) });
@@ -65,6 +69,8 @@ function disposePlayer(clip: AudioPlayer) {
   for (const operation of ['pause', 'remove', 'release'] as const) {
     try { clip[operation](); } catch (error) { cleanupError(operation, error); }
   }
+  fileReleases.get(clip)?.();
+  fileReleases.delete(clip);
 }
 
 function releaseCurrent() {
@@ -82,9 +88,13 @@ function releaseGeneration(mine: number) {
 }
 
 /** Cancel whatever is being read. Safe to call when nothing is playing. */
-export function stop(): void {
+export function stop(owner?: symbol): void {
+  if (owner !== undefined && owner !== speechOwner) return;
+  speechOwner = undefined;
   if (V05_RC) voiceEvent('stop', { generation, activePlayer: player !== null });
   generation += 1;
+  rendering?.abort();
+  rendering = undefined;
   releaseCurrent();
   for (const clip of preparedPlayers.keys()) disposePlayer(clip);
 }
@@ -93,6 +103,7 @@ export function stop(): void {
 interface Prepared {
   player: AudioPlayer;
   seconds: number;
+  completion?:Promise<void>;
 }
 
 function prepare(samples: Float32Array | Int16Array, sampleRate: number, mine: number, i: number, pauseMs: number): Prepared {
@@ -120,7 +131,7 @@ function sweep(mine: number) {
   }
 }
 
-function play(p: Prepared, mine: number): Promise<void> {
+function play(p: Prepared, mine: number, onStart?: () => void): Promise<void> {
   if (mine !== generation) {
     disposePlayer(p.player);
     return Promise.resolve();
@@ -129,6 +140,7 @@ function play(p: Prepared, mine: number): Promise<void> {
   return new Promise((resolve, reject) => {
     player = p.player;
     let settled = false;
+    let started = false;
     let sub: { remove(): void } | undefined;
     const finish = (error?: unknown) => {
       if (settled) return;
@@ -141,15 +153,21 @@ function play(p: Prepared, mine: number): Promise<void> {
       else resolve();
     };
     finishPlayback = finish;
+    void p.completion?.catch(finish);
     try {
       sub = p.player.addListener('playbackStatusUpdate', (status) => {
+        if (!settled && !started && ((status.playing && status.currentTime > 0) || status.didJustFinish)) {
+          started = true;
+          if (V05_RC) voiceEvent('playback_started', { generation: mine, position: status.currentTime });
+          try { onStart?.(); } catch (error) { finish(error); return; }
+        }
         if (status.didJustFinish && !settled) {
           if (V05_RC) voiceEvent('playback_finished', { generation: mine });
           finish();
         }
       });
       p.player.play();
-      if (V05_RC) voiceEvent('playback_started', { generation: mine, seconds: p.seconds });
+      if (V05_RC) voiceEvent('play_requested', { generation: mine, seconds: p.seconds });
     } catch (error) { finish(error); }
   });
 }
@@ -165,10 +183,11 @@ export async function speak(
   language: Language,
   onStart?: () => void,
   cardContext?: CardVoiceContext,
+  owner?: symbol,
 ): Promise<void> {
-  if (V05_RC) voiceEvent('utterance_start', { language, ...inputDiagnostic(text) });
+  if (V05_RC) voiceEvent('utterance_start', { language, ...(BUNDLED_V05 ? { residentVoice: residentVoice() } : {}), ...inputDiagnostic(text) });
   try {
-    await speakImpl(text, language, onStart, cardContext);
+    await speakImpl(text, language, onStart, cardContext, owner);
     if (V05_RC) voiceEvent('utterance_return', { language });
   } catch (e) {
     if (V05_RC) voiceEvent('utterance_error', { language, error: String(e), ...inputDiagnostic(text) });
@@ -176,10 +195,12 @@ export async function speak(
   }
 }
 
-async function speakImpl(text: string, language: Language, onStart?: () => void, cardContext?: CardVoiceContext): Promise<void> {
+async function speakImpl(text: string, language: Language, onStart?: () => void, cardContext?: CardVoiceContext, owner?: symbol): Promise<void> {
   stop();
+  speechOwner = owner;
   const mine = generation;
-  const t0 = Date.now();
+  const controller = BUNDLED_V05 ? new AbortController() : undefined;
+  rendering = controller;
   const vocab = vocabFor(language);
   if (!vocab) return;
   const candidate = V05_RC ? await prepareVoice(cardSpeechInput(text), language, {cardContext}) : null;
@@ -205,45 +226,60 @@ async function speakImpl(text: string, language: Language, onStart?: () => void,
   // resolves when chunk i is rendered and its player is loaded.
   let line: Promise<unknown> = Promise.resolve();
   let closed = false;
+  const resumePreparation = controller ? reserveLessonRenderer() : undefined;
   const prepared = parts.map((part, i) => {
     const step = line.then(async () => {
       if (closed || mine !== generation) return null;
       const s0 = Date.now();
-      const samples = candidate ? await synthesizePrepared(candidate.parts[i]!, candidate.model) : await synthesize(part.text, language);
-      if (closed || mine !== generation) return null;
       const pauseMs = i < parts.length - 1 ? part.pauseAfterMs : 0;
-      const p = prepare(samples, sampleRate, mine, i, pauseMs);
-      if (V05_RC) voiceEvent('chunk_ready', { generation: mine, chunk: i, samples: samples.length,
+      let p: Prepared;
+      let count: number;
+      if (candidate && controller) {
+        const root = dir();
+        root.create({intermediates:true, idempotent:true});
+        const file = new File(root, `u${mine}-${i}.wav`);
+        const result = await renderPlaybackFile(candidate.parts[i]!, candidate.model, pauseMs, i === 0, controller.signal, file);
+        if (!result) return null;
+        if (closed || mine !== generation) { result.release?.(); return null; }
+        count = result.samples;
+        const clip = createAudioPlayer({uri:mediaUri(result.uri)}, {updateInterval:50});
+        if (result.release) fileReleases.set(clip,result.release);
+        void result.completion?.catch(() => {});
+        preparedPlayers.set(clip, mine);
+        p = {player:clip, seconds:count / sampleRate, completion:result.completion};
+      } else {
+        const samples = candidate ? await synthesizePrepared(candidate.parts[i]!, candidate.model) : await synthesize(part.text, language);
+        if (closed || mine !== generation) return null;
+        count = samples.length;
+        p = prepare(samples, sampleRate, mine, i, pauseMs);
+      }
+      if (V05_RC) voiceEvent('chunk_ready', { generation: mine, chunk: i, samples: count,
         synthesisMs: Date.now()-s0, sampleRate });
-      console.log(
-        `${TAG} chunk ${i + 1}/${parts.length} synth ${Date.now() - s0}ms → ` +
-          `${p.seconds.toFixed(1)}s audio (RTF ${((Date.now() - s0) / 1000 / p.seconds).toFixed(2)}), pause=${pauseMs}ms`,
-      );
       return p;
     });
     line = step.catch(() => null);
     return step;
   });
 
+  if (resumePreparation) {
+    void Promise.allSettled(prepared.map(async result => (await result)?.completion)).then(resumePreparation);
+  }
+
   try {
     for (let i = 0; i < prepared.length; i += 1) {
       const waited = Date.now();
       const clip = await prepared[i]!;
       if (!clip || mine !== generation) return;
-      if (i === 0) {
-        console.log(`${TAG} first sound in ${Date.now() - t0}ms`);
-        onStart?.();
-      } else if (Date.now() - waited > 60) {
-        // The audible symptom: playback caught up with synthesis and the card went quiet
-        // mid-thought. If these show up in logcat, the model is too slow for this device.
-        console.log(`${TAG} GAP before chunk ${i + 1}: ${Date.now() - waited}ms of silence`);
-      }
-      await play(clip, mine);
+      if (i > 0 && Date.now() - waited > 60) console.log(`${TAG} GAP before chunk ${i + 1}: ${Date.now() - waited}ms`);
+      await play(clip, mine, i === 0 ? onStart : undefined);
       if (mine !== generation) return;
     }
-    console.log(`${TAG} done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+
   } finally {
     closed = true;
+    resumePreparation?.();
+    if (rendering === controller) rendering = undefined;
+    controller?.abort();
     releaseGeneration(mine);
   }
 }

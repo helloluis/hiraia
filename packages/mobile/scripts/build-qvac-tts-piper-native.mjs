@@ -30,7 +30,7 @@ const manifestPath = path.join(cache, 'manifest.json');
 const ADDON = 'qvac-tts-piper-native.bare';
 // Bare host name -> Android ABI, with the ELF machine each output must have.
 const TARGETS = { 'android-arm64': { abi: 'arm64-v8a', machine: 183 }, 'android-x64': { abi: 'x86_64', machine: 62 } };
-const SOURCES = ['native/binding.cc', 'CMakeLists.txt', 'package.json'];
+const SOURCES = ['native/binding.cc', 'native/decoder.h', 'CMakeLists.txt', 'package.json'];
 
 const digest = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const fileDigest = (file) => digest(fs.readFileSync(file));

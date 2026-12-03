@@ -289,6 +289,8 @@ const downloadStatuses = new Map<string, AssetDownloadStatus>();
 const statusListeners = new Set<() => void>();
 export const assetDownloadStatus = (filename: string): AssetDownloadStatus =>
   downloadStatuses.get(filename) ?? unchecked;
+export const hasActiveAssetTransfer = () =>
+  [...downloadStatuses.values()].some(status => status.phase === 'downloading' || status.phase === 'verifying');
 export function subscribeAssetDownloads(listener: () => void): () => void {
   statusListeners.add(listener);
   return () => {

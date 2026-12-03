@@ -15,6 +15,9 @@ export const unloadModel = (options: any) => desktop().invoke('qvac.unload', opt
  * expanded-mini voices and their QVAC speech plugin are in the Android and ChromeOS editions
  * only, so this exists for the shared voice runtime's types and fails closed if ever reached.
  */
+export async function invokePlugin(_request: unknown): Promise<never> {
+  throw Error('QVAC speech file output is available on Android');
+}
 export function textToSpeech(_options: unknown): { buffer: Promise<number[]> } {
   const buffer = Promise.reject<number[]>(new Error('Speech through QVAC is not available in the Windows edition'));
   void buffer.catch(() => {});

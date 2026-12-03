@@ -1,4 +1,4 @@
-import { V05_RC, prepareVoice, synthesizePrepared, rateFor, initialize, inspectDownloads, loadVoiceChoice } from './v05/runtime';
+import { V05_RC, prepareVoice, synthesizePrepared, rateFor, warmPiper, initialize, inspectDownloads, loadVoiceChoice } from './v05/runtime';
 /** On-device read-aloud using platform bundles and verified installed voices. */
 import { InferenceSession, Tensor } from 'onnxruntime-react-native';
 
@@ -52,7 +52,7 @@ function sessionFor(language: Language): Promise<InferenceSession> {
 
 /** Warm the session ahead of the first tap, so the first card does not pay for it. */
 export function preloadVoice(language: Language): void {
-  if(V05_RC) { void Promise.all([initialize(),loadVoiceChoice(language),inspectDownloads()]).catch(()=>{}); return; }
+  if(V05_RC) { void Promise.all([initialize(),loadVoiceChoice(language),inspectDownloads(),warmPiper(language)]).catch(()=>{}); return; }
   const voice = voiceForLanguage(language);
   if (voice) void installedVoicePath(voice).then(path => {
     if (path) return sessionFor(language);

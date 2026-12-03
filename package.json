@@ -49,6 +49,7 @@
       "@metamask/sdk-communication-layer>utf-8-validate": "-"
     },
     "patchedDependencies": {
+      "expo-audio@1.0.16": "patches/expo-audio@1.0.16.patch",
       "react-native-reanimated@4.1.7": "patches/react-native-reanimated@4.1.7.patch",
       "expo-modules-core@3.0.30": "patches/expo-modules-core@3.0.30.patch",
       "expo-sqlite@16.0.10": "patches/expo-sqlite@16.0.10.patch"

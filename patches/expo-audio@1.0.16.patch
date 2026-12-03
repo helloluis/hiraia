@@ -1,0 +1,29 @@
+diff --git a/android/src/main/java/expo/modules/audio/AudioPlayer.kt b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
+--- a/android/src/main/java/expo/modules/audio/AudioPlayer.kt
++++ b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
+@@ -11,6 +11,7 @@
+ import androidx.media3.common.MediaItem
+ import androidx.media3.common.Player
+ import androidx.media3.common.util.UnstableApi
++import androidx.media3.exoplayer.DefaultLoadControl
+ import androidx.media3.exoplayer.ExoPlayer
+ import androidx.media3.exoplayer.source.MediaSource
+ import expo.modules.kotlin.AppContext
+@@ -39,6 +40,17 @@
+   private val updateInterval: Double
+ ) : SharedRef<ExoPlayer>(
+   ExoPlayer.Builder(context)
++    .apply {
++      val uri = source?.mediaItem?.localConfiguration?.uri
++      if (uri?.scheme == "content" && uri.authority == context.packageName + ".voice-stream") {
++        // Local QVAC synthesis flushes its first complete PCM tile before opening this URI.
++        // Keep the default rebuffer protection if the producer later falls behind.
++        setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(
++          DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
++          100, DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
++        ).build())
++      }
++    }
+     .setLooper(context.mainLooper)
+     .setAudioAttributes(AudioAttributes.DEFAULT, false)
+     .build(),

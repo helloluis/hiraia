@@ -3,6 +3,7 @@ import { type LessonRecap } from '../../data/lessonRecap';
 import { TitleCardPage } from './TitleCardPage';
 import type { TitleCardContent } from '../../data/titleCard';
 import { CompactWordmark } from '../brand/CompactWordmark';
+import { PrepareCardSpeech } from './CardSpeaker';
 import { ReadingCardPage } from './ReadingCardPage';
 import { Wordmark } from '../brand/Wordmark';
 import { useNextCardPreview } from './useNextCardPreview';
@@ -545,7 +546,7 @@ function CardFeed() {
   const ask = useCardStore((s) => s.ask);
   const warmModel = useCardStore((s) => s.warmModel);
   const jumpToRandom = useCardStore((s) => s.jumpToRandom);
-  const nextPreview = useNextCardPreview(language);
+  const nextPreview = useNextCardPreview(language, focused && foreground && !assessmentOpen && !profiles.choosing);
   const kind = lessonRecap ? 'recap' : titleCard ? 'title' : question ? 'quiz'
     : reward ? 'reward' : response ? 'response' : 'fact';
   const { unobstructed } = assessmentFeedGates({
@@ -867,6 +868,8 @@ function CardFeed() {
         onDragStart={markDragStart}
         onDragEnd={markDragEnd}
         renderPage={(page, live, forward, visible, minimumHeight) => (
+          <PrepareCardSpeech.Provider value={focused && foreground && !assessmentOpen && !profiles.choosing &&
+            (visible ? 'visible' : liveVisible && page.key === nextPreview?.key ? 'next' : 'off') || 'off'}>
           <View
             pointerEvents={
               asking || reviewActive || sheetOpen || onboardingActive || assessmentOpen ? 'none' : 'auto'
@@ -939,6 +942,7 @@ function CardFeed() {
               <Text style={styles.cardProgressText}>{page.pagesRead}</Text>
             </View>}
           </View>
+          </PrepareCardSpeech.Provider>
         )}
       />
 

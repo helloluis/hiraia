@@ -34,6 +34,9 @@ test('upgrade ignores a persisted R0 preference and cannot download or synthesiz
     'expo-modules-core': 'export const requireOptionalNativeModule=()=>new Proxy({}, {get:(_,name)=>(...args)=>{globalThis.voiceCalls.push(name);throw Error("Unexpected native call")}})',
     'onnxruntime-react-native': 'export class Tensor {}; export const InferenceSession={}',
     '../../db/repo': 'export const getSetting=async()=>{globalThis.voiceCalls.push("readOldChoice");return "true"}; export const setSetting=async()=>{throw Error("Unexpected preference write")}',
+    '../../platform/memory': 'export const memorySnapshot=async()=>null',
+    'expo-file-system': 'export class Directory {};export const Paths={cache:"cache"}',
+    '@qvac/sdk': 'export const loadModel=()=>{},unloadModel=()=>{},textToSpeech=()=>{},invokePlugin=()=>{}',
     './frontend': 'export const bindPhonemizer=()=>{};export const prepare=()=>{}',
     './cardPronunciation': 'export const reviewedCardHints=()=>[]',
   });

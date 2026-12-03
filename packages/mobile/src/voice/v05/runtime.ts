@@ -1,7 +1,10 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { Directory, Paths } from 'expo-file-system';
+import { nativeFilePath } from '../../platform/filePath';
+import { memorySnapshot } from '../../platform/memory';
 import Constants from 'expo-constants';
 import { InferenceSession, Tensor } from 'onnxruntime-react-native';
-import { loadModel, unloadModel, textToSpeech } from '@qvac/sdk';
+import { loadModel, unloadModel, textToSpeech, invokePlugin } from '@qvac/sdk';
 import { getSetting, setSetting } from '../../db/repo';
 import { bindPhonemizer, prepare } from './frontend';
 import data from './data.json';
@@ -20,7 +23,7 @@ let session: InferenceSession | undefined, sessionKey = '';
 let line: Promise<unknown> = Promise.resolve();
 // The expanded-mini (Piper) voices run in the QVAC worker through the SDK's speech API.
 // The R0 voices, where an edition still allows them, keep the in-app ONNX session below.
-const qvacVoice = createQvacVoice({ loadModel, unloadModel, textToSpeech } as unknown as QvacSpeech);
+const qvacVoice = createQvacVoice({ loadModel, unloadModel, textToSpeech, invokePlugin } as unknown as QvacSpeech);
 const selections: Record<string, boolean> = {};
 const listeners = new Set<() => void>();
 export const subscribeVoiceChoice = (fn:()=>void) => { listeners.add(fn); return ()=>{listeners.delete(fn);}; };
@@ -48,23 +51,96 @@ export async function prepareVoice(text:string,language:Language, options:any={}
  return prepare(text,model,hints?{...options,pronunciationOverrides:hints}:options);
 }
 export function rateFor(language:Language) { return data.models[modelFor(language)].sampleRate; }
+function queued<T>(fn: () => Promise<T>): Promise<T> {
+ const result = line.then(fn);
+ line = result.catch(() => {});
+ return result;
+}
+export const piperDirectory = () => new Directory(Paths.cache, 'qvac-speech');
+async function loadPiper(model: Model) {
+ const meta = data.models[model];
+ const key = model + ':' + meta.sha256;
+ if (session) {
+  await session.release();
+  voiceEvent('model_release', {key:sessionKey});
+  session = undefined; sessionKey = '';
+ }
+ const previous = qvacVoice.loadedKey();
+ if (previous === key) return;
+ const start = Date.now();
+ const path = await native!.modelPath(model);
+ if (!path) throw Error('Download the voice in Settings first');
+ // Bundled modelPath materializes the pinned file and validates the identity and SHA-256 of the selected assets.
+ if (!BUNDLED_V05) await native!.verifyModel(path, model);
+ const verified = Date.now();
+ await qvacVoice.load(key, piperLoadOptions(path, meta.sampleRate, data.map, nativeFilePath(piperDirectory().uri), BUNDLED_V05));
+ if (previous) voiceEvent('model_release', {key:previous});
+ void qvacVoice.info().then(info => {
+  if (info) voiceEvent('qvac_session_info', {model, backend:info.backend, scales:info.scales.join(','),
+   workerVerifyMs:info.load.verifyMs, workerSessionMs:info.load.sessionMs, workerTotalMs:info.load.totalMs});
+ }).catch(() => {});
+ voiceEvent('model_session', {model, hash:meta.sha256, runtime:'qvac', initMs:Date.now()-start,
+  verifyMs:verified-start, loadMs:Date.now()-verified});
+}
+let preparationAllowed = false;
+export function setWarmAllowed(allowed: boolean) {
+ preparationAllowed = allowed;
+ if (!allowed) warmSequence++;
+}
+export const warmAllowed = () => preparationAllowed;
+export function onVoiceMemoryPressure(listener: () => void): { remove(): void } | undefined {
+ return native?.addListener?.('onVoiceMemoryPressure', listener);
+}
+export async function canPrepareSpeech() {
+ if (!preparationAllowed) return false;
+ const m = await memorySnapshot().catch(() => null);
+ // Code56's long Filipino card grew by up to 0.5 GiB beyond the voice session.
+ return !!m && !m.lowMemory && !m.lowRamDevice &&
+  m.availableBytes > m.thresholdBytes + (qvacVoice.loadedKey() ? 550 : 900) * 1024 ** 2;
+}
+let warmSequence = 0;
+let preferredLanguage: Language | undefined;
+export const residentVoice = () => qvacVoice.loadedKey().split(':')[0] || 'none';
+export const preferVoice = (language: Language) => { preferredLanguage = language; };
+export async function restorePreferredVoice() {
+ const target = preferredLanguage;
+ if (!target || target === 'cebuano' || residentVoice() === modelFor(target)) return;
+ await queued(async () => {
+  if (target === preferredLanguage && await canPrepareSpeech() && residentVoice() !== modelFor(target)) {
+   await loadPiper(modelFor(target));
+   voiceEvent('silent_voice_restored', { language: target, model: modelFor(target) });
+  }
+ });
+}
+export async function warmPiper(language: Language) {
+ const seq = ++warmSequence;
+ if (!BUNDLED_V05 || language === 'cebuano' || !(await canPrepareSpeech())) return;
+ await queued(async () => {
+  if (seq === warmSequence && await canPrepareSpeech()) {
+   await loadPiper(modelFor(language));
+   voiceEvent('silent_voice_ready', { language, model: modelFor(language) });
+  }
+ });
+}
+export function renderPiperFile(part: {ids:number[]}, model: Model, pauseMs: number, requestId: string, signal: AbortSignal) {
+ return queued(async () => {
+  if (signal.aborted) return null;
+  await loadPiper(model);
+  if (signal.aborted) return null;
+  voiceEvent('synthesis_input', {model, tokens:part.ids.length, ...inputDiagnostic(JSON.stringify(part.ids))});
+  const start = Date.now();
+  const result = await qvacVoice.renderFile(part.ids, pauseMs, requestId, signal);
+  if (result) voiceEvent('worker_wav', {model, requestId, workerMs:result.elapsedMs, roundTripMs:Date.now()-start,
+   samples:result.samples});
+  return result;
+ });
+}
 export async function synthesizePrepared(part:{ids:number[]}, model:Model):Promise<Float32Array|Int16Array> {
  if(BUNDLED_V05 && model.endsWith('-r0')) throw Error('R0 voices are unavailable in this edition');
- const work=line.then(async()=>{
+ return queued(async()=>{
   const meta=data.models[model]; const key=model+':'+meta.sha256;
   if(meta.piper) {
-   // One voice session at a time, as before: an R0 session is released before a QVAC voice loads.
-   if(session) { await session.release();voiceEvent('model_release',{key:sessionKey});session=undefined;sessionKey=''; }
-   if(key!==qvacVoice.loadedKey()) {
-    const previous=qvacVoice.loadedKey();
-    const start=Date.now();const path=await native!.modelPath(model);
-    if(!path)throw Error('Download the voice in Settings first');
-    await native!.verifyModel(path,model); // streams SHA-256 before each new session
-    await qvacVoice.load(key,piperLoadOptions(path,meta.sampleRate,data.map));
-    if(previous)voiceEvent('model_release',{key:previous});
-    voiceEvent('model_session', { model, hash: meta.sha256, initMs: Date.now()-start, runtime: 'qvac' });
-    console.log(`[voice-v05] model=${model} runtime=qvac initMs=${Date.now()-start} hash=${meta.sha256}`);
-   }
+   await loadPiper(model);
    voiceEvent('synthesis_input',{model,tokens:part.ids.length,...inputDiagnostic(JSON.stringify(part.ids))});
    try { return await qvacVoice.synthesize(part.ids); }
    catch(e) { voiceEvent('inference_error',{model,error:String(e),tokens:part.ids.length});throw e; }
@@ -89,12 +165,14 @@ export async function synthesizePrepared(part:{ids:number[]}, model:Model):Promi
   const samples=new Float32Array(tensor.data as Float32Array);
   if(!samples.length||samples.some(x=>!Number.isFinite(x)))throw Error('Invalid voice output');
   return samples;
- });line=work.catch(()=>{});return work;
+ });
 }
-export async function closeVoice() {
- await line;
+export function closeVoice(onlyWhileSuspended = false) {
+ return queued(async () => {
+ if (onlyWhileSuspended && preparationAllowed) return;
  if(session){await session.release();voiceEvent('model_release',{key:sessionKey});}session=undefined;sessionKey='';
  if(qvacVoice.loadedKey()){const key=qvacVoice.loadedKey();await qvacVoice.close();voiceEvent('model_release',{key});}
+ });
 }
 export const voiceMemory = ()=>native!.memory();
 
@@ -102,11 +180,19 @@ export type DownloadState = {phase:string;bytes:number;total:number;error:string
 let downloads: Record<string,DownloadState> = {};
 export const downloadSnapshot = () => downloads;
 export function refreshDownloadProgress() { downloads=native!.downloadStatus();listeners.forEach(fn=>fn()); }
-export async function inspectDownloads() { downloads=await native!.inspectDownloads();listeners.forEach(fn=>fn()); }
+let bundledInspection: Promise<void> | undefined;
+export function inspectDownloads() {
+ if (BUNDLED_V05 && bundledInspection) return bundledInspection;
+ const inspect = (async () => { downloads=await native!.inspectDownloads(); listeners.forEach(fn=>fn()); })();
+ if (BUNDLED_V05) bundledInspection = inspect.catch(error => { bundledInspection = undefined; throw error; });
+ return bundledInspection ?? inspect;
+}
 export async function provisionModel(model:Model) {
  if(BUNDLED_V05) throw Error('Voices are included in this edition');
  const timer=setInterval(refreshDownloadProgress,300);
  try {await native!.downloadModel(model);} finally {clearInterval(timer);refreshDownloadProgress();}
 }
 export function pauseDownload() {native!.pauseDownload();}
-export const selectedVoiceReady = (language:Language) => downloads[modelFor(language)]?.phase === 'ready';
+// Both signed bundled voices are available even while opportunistic warming is deferred.
+export const selectedVoiceReady = (language: Language) =>
+ BUNDLED_V05 ? language !== 'cebuano' : downloads[modelFor(language)]?.phase === 'ready';

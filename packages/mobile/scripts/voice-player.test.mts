@@ -8,7 +8,8 @@ import { build } from 'esbuild';
 const stubs: Record<string, string> = {
   'expo-audio': `export const createAudioPlayer = () => globalThis.h.create(); export const setAudioModeAsync = async () => {};`,
   'expo-file-system': `export const Paths={cache:'cache'}; export class Directory {uri='file:///cache';create(){}list(){return []}} export class File {exists=false;constructor(_d,n){this.uri='file:///cache/'+n}create(){}write(){}delete(){}}`,
-  './v05/runtime': `export const V05_RC=globalThis.h.rc; export const prepareVoice=async()=>({model:'english-rc',sampleRate:22050,parts:globalThis.h.parts}); export const synthesizePrepared=()=>globalThis.h.synthesize();`,
+  './v05/runtime': `export const V05_RC=globalThis.h.rc; export const BUNDLED_V05=false; export const residentVoice=()=>"none"; export const prepareVoice=async()=>({model:'english-rc',sampleRate:22050,parts:globalThis.h.parts}); export const synthesizePrepared=()=>globalThis.h.synthesize();`,
+  './v05/lessonAudio': `export const reserveLessonRenderer=()=>()=>{}; export const renderPlaybackFile=()=>{throw Error('unexpected file backend')};`,
   './v05/cardInput': `export const cardSpeechInput=t=>t;`,
   './v05/diagnostics': `export const voiceEvent=(event,detail)=>globalThis.h.events.push({event,detail}); export const inputDiagnostic=()=>({});`,
   './engine': `export const vocabFor=()=>({}); export const sampleRateFor=()=>22050; export const synthesize=()=>globalThis.h.synthesize();`,
@@ -45,10 +46,10 @@ function fixture(count = 3, rc = true) {
     events, synthesize: async () => samples(), playError: false, removeError: false,
     create() {
       const id = players.length; registry.add(id); native.add(id);
-      const listeners = new Set<(s: { didJustFinish: boolean }) => void>();
+      const listeners = new Set<(s: { didJustFinish: boolean; playing?: boolean; currentTime?: number }) => void>();
       const p = { id, releases: 0, listeners,
-        addListener(_event: string, fn: (s: { didJustFinish: boolean }) => void) { listeners.add(fn); return { remove: () => listeners.delete(fn) }; },
-        play() { if (h.playError) throw Error('play failed'); assert.ok(native.has(id)); playing.add(id); },
+        addListener(_event: string, fn: (s: { didJustFinish: boolean; playing?: boolean; currentTime?: number }) => void) { listeners.add(fn); return { remove: () => listeners.delete(fn) }; },
+        play() { if (h.playError) throw Error('play failed'); assert.ok(native.has(id)); playing.add(id); queueMicrotask(() => { for (const fn of listeners) fn({didJustFinish:false, playing:true, currentTime:.05}); }); },
         pause() { playing.delete(id); },
         remove() { if (h.removeError) throw Error('remove failed'); registry.delete(id); },
         release() { p.releases++; assert.equal(p.releases, 1, 'native player released twice'); native.delete(id); playing.delete(id); },
@@ -145,3 +146,14 @@ for (const rc of [true, false]) {
     assert.ok(f.players.every(p => p.releases === 1));
   });
 }
+
+test('recycling an unrelated card cannot stop the speaker that owns the current request', async () => {
+  const f = fixture(1), owner = Symbol('visible card');
+  const done = f.api.speak('Test.', 'english', undefined, undefined, owner);
+  await until(() => f.playing.has(0));
+  f.api.stop(Symbol('recycled neighbour'));
+  assert.ok(f.playing.has(0));
+  f.api.stop(owner);
+  await done;
+  f.empty();
+});

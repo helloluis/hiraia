@@ -22,19 +22,21 @@ export const SESSION_OPTIONS = { threads: 2, interOpThreads: 1, graphOptimizatio
  */
 export const RUNTIME_LIBRARY = 'libonnxruntime.so';
 
+export type PiperFile = { wavPath: string; samples: number; sampleRate: number; elapsedMs: number };
 export type PhonemeMap = { num_symbols: number; phoneme_id_map: Record<string, number[]> };
 
 /** The three SDK calls this module needs. `@qvac/sdk` satisfies it. */
 export type QvacSpeech = {
   loadModel(options: ReturnType<typeof piperLoadOptions>): Promise<string>;
   unloadModel(options: { modelId: string; autoClose?: boolean }): Promise<void>;
+  invokePlugin?(request: { modelId: string; handler: string; params: Record<string, unknown> }): Promise<unknown>;
   textToSpeech(params: { modelId: string; text: string; inputType: string; stream: boolean }): {
     buffer: Promise<number[]>;
   };
 };
 
 /** loadModel options for one Piper voice file, built from the frontend data the app already ships. */
-export function piperLoadOptions(path: string, sampleRate: number, map: PhonemeMap) {
+export function piperLoadOptions(path: string, sampleRate: number, map: PhonemeMap, wavDirectory?: string, tiledDecoder = false) {
   return {
     modelSrc: path,
     modelType: PIPER_MODEL_TYPE,
@@ -46,6 +48,8 @@ export function piperLoadOptions(path: string, sampleRate: number, map: PhonemeM
         phoneme_type: 'espeak',
         phoneme_id_map: map.phoneme_id_map,
       },
+      ...(tiledDecoder ? {tiledDecoder:true} : {}),
+      ...(wavDirectory ? { wavDirectory } : {}),
       ...ACCEPTED_SCALES,
       ...SESSION_OPTIONS,
       runtimeLibrary: RUNTIME_LIBRARY,
@@ -67,10 +71,37 @@ export function createQvacVoice(api: QvacSpeech) {
   }
   return {
     loadedKey: () => key,
+    info() {
+      if (!modelId || !api.invokePlugin) return Promise.resolve(null);
+      return api.invokePlugin({ modelId, handler: 'voiceInfo', params: { modelId } }) as Promise<{
+        backend: string; scales: number[]; load: { verifyMs: number; sessionMs: number; totalMs: number }
+      }>;
+    },
     async load(nextKey: string, options: ReturnType<typeof piperLoadOptions>): Promise<void> {
       await close();
       modelId = await api.loadModel(options);
       key = nextKey;
+    },
+    async renderFile(ids: number[], pauseMs: number, requestId: string, signal: AbortSignal): Promise<PiperFile | null> {
+      if (signal.aborted) return null;
+      if (!modelId || !api.invokePlugin) throw Error('QVAC voice file handler is unavailable');
+      const loaded = modelId;
+      const invoke = (handler: string, params: Record<string, unknown>) =>
+        api.invokePlugin!({ modelId: loaded, handler, params: { modelId: loaded, requestId, ...params } });
+      const cancel = () => { void invoke('cancelRequest', {}).catch(() => {}); };
+      signal.addEventListener('abort', cancel);
+      try {
+        const result = await invoke('synthesizeToFile', { ids, pauseMs }) as PiperFile & { cancelled: boolean };
+        if (result.cancelled) return null;
+        if (!result.wavPath || !Number.isSafeInteger(result.samples) || result.samples < 1 ||
+            result.sampleRate !== 22050) throw Error('Invalid QVAC voice file');
+        return result;
+      } catch (error) {
+        if (modelId === loaded) await close().catch(() => {});
+        throw error;
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
     },
     /** Phoneme ids in, 16-bit PCM out. The ids are sent exactly as the frontend produced them. */
     async synthesize(ids: readonly number[]): Promise<Int16Array> {

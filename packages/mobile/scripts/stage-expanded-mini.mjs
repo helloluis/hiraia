@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +11,28 @@ const models = JSON.parse(readFileSync(path.join(mobile, 'src/voice/v05/data.jso
 const accepted = ['english-rc', 'filipino'];
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
+const planSource = path.join(mobile, 'native/piper-plans');
+function executionPlans(write) {
+  const recipes = JSON.parse(readFileSync(path.join(planSource, 'plans.json')));
+  const hashes = {};
+  for (const id of accepted) {
+    if (recipes[id].sourceSha256 !== models[id].sha256) throw Error('Piper plan source hash differs: ' + id);
+    for (const stage of ['encoder','decoder']) {
+      const key = `models/${id}/piper-v2-${stage}.plan`;
+      const dest = path.join(target, key);
+      const bytes = write ? gunzipSync(readFileSync(path.join(planSource, `${id}-${stage}.plan.gz`))) : readFileSync(dest);
+      hashes[key] = recipes[id].plans[stage];
+      if (sha(bytes) !== hashes[key]) throw Error('Piper execution plan differs: ' + key);
+      if (write) writeFileSync(dest, bytes);
+    }
+  }
+  const file = path.join(target, 'plan-pins.json');
+  if (write) writeFileSync(file, JSON.stringify(hashes));
+  else if (JSON.stringify(JSON.parse(readFileSync(file))) !== JSON.stringify(hashes)) throw Error('Piper execution plan pins differ');
+}
+
 export function verifyExpandedMini() {
+  executionPlans(false);
   const actualPins = JSON.parse(readFileSync(path.join(target, 'integrity.json')));
   if (JSON.stringify(actualPins) !== JSON.stringify(pins)) throw Error('Bundled voice integrity manifest differs');
   for (const [name, hash] of Object.entries(pins)) {
@@ -36,6 +58,7 @@ export function stageExpandedMini() {
     mkdirSync(path.dirname(dest), { recursive: true });
     copyFileSync(source, dest);
   }
+  executionPlans(true);
   writeFileSync(path.join(target, 'integrity.json'), JSON.stringify(pins));
   writeFileSync(path.join(target, 'downloads.json'), '{}');
   writeFileSync(path.join(target, 'bundled.json'), JSON.stringify({ schema: 1, models: accepted }));

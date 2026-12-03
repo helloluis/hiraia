@@ -16,6 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Language } from '@hiraia/shared';
 
 import { GRADE_OPTIONS } from '../../config/grades';
+import { prepareFactVoice } from '../../components/cards/CardSpeaker';
+import { useCardStore } from '../../store/cardStore';
 import { LANGUAGE_OPTIONS } from '../../config/languages';
 import { VECTORS_META } from '../../config/model';
 import { uiStrings } from '../../config/strings';
@@ -35,6 +37,12 @@ export default function SidebarScreen() {
     return()=>clearTimeout(timer);
   },[]));
   const language = useEngineStore((s) => s.language);
+  // While the language choices are visible, prepare the current fact's other shipped voice.
+  const factId = useCardStore(s => s.current?.id);
+  useFocusEffect(useCallback(() => {
+    if (!factId || !language || language === 'cebuano') return;
+    return prepareFactVoice(factId, language === 'english' ? 'tagalog' : 'english', 0);
+  }, [factId, language]));
   const changeLanguage = useEngineStore((s) => s.changeLanguage);
   const grade = useEngineStore((s) => s.grade);
   const changeGrade = useEngineStore((s) => s.changeGrade);

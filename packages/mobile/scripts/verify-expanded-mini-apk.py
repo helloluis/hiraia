@@ -23,6 +23,17 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     assert json.loads(apk.read('assets/v05/integrity.json')) == pins
     for file, sha in pins.items():
         assert hashlib.sha256(apk.read('assets/v05/' + file)).hexdigest() == sha, file
+    recipes = json.loads((mobile / 'native/piper-plans/plans.json').read_text())
+    plan_pins = {}
+    for model, recipe in recipes.items():
+        assert recipe['sourceSha256'] == pins[f'models/{model}/model.onnx']
+        assert 0 < recipe['requiredContextFrames'] <= 64
+        for stage, expected in recipe['plans'].items():
+            entry = f'models/{model}/piper-v2-{stage}.plan'
+            plan_pins[entry] = expected
+            assert hashlib.sha256(apk.read('assets/v05/' + entry)).hexdigest() == expected
+    assert json.loads(apk.read('assets/v05/plan-pins.json')) == plan_pins
+    assert sorted('assets/v05/' + name for name in plan_pins) == sorted(n for n in apk.namelist() if n.endswith('.plan'))
     onnx = [n for n in apk.namelist() if n.endswith('.onnx')]
     assert sorted(onnx) == ['assets/v05/models/english-rc/model.onnx', 'assets/v05/models/filipino/model.onnx'], onnx
     for abi, sha in native.items():

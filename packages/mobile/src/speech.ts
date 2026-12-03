@@ -53,18 +53,21 @@ export type SpeechPhase = 'idle' | 'loading' | 'speaking';
 
 export function useSpeech() {
   const [phase, setPhase] = useState<SpeechPhase>('idle');
+  const request = useRef<symbol | null>(null);
   const alive = useRef(true);
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
-      stopNow();
+      if (request.current) stopNow(request.current);
+      request.current = null;
     };
   }, []);
 
   const stop = useCallback(() => {
-    stopNow();
+    if (request.current) stopNow(request.current);
+    request.current = null;
     if (alive.current) setPhase('idle');
   }, []);
 
@@ -76,17 +79,23 @@ export function useSpeech() {
     ) => {
       const body = text.trim();
       if (!body) return;
+      const token = Symbol('speech');
+      request.current = token;
       setPhase('loading');
       try {
         await speakNow(body, language, () => {
-          if (alive.current) setPhase('speaking');
+          if (!alive.current || request.current !== token) return;
+          setPhase('speaking');
           hooks?.onStart?.();
-        }, hooks?.cardContext);
+        }, hooks?.cardContext, token);
       } catch (e) {
         console.warn('[speech] could not read this aloud:', e);
-        hooks?.onError?.();
+        if (alive.current && request.current === token) hooks?.onError?.();
       } finally {
-        if (alive.current) setPhase('idle');
+        if (request.current === token) {
+          request.current = null;
+          if (alive.current) setPhase('idle');
+        }
       }
     },
     [],

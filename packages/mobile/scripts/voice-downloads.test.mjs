@@ -70,6 +70,8 @@ test('voice files verify APK bytes, migrate legacy caches, resume downloads, and
     'expo-asset': 'export const Asset=globalThis.__voice.asset',
     'expo-file-system/legacy': 'export const {documentDirectory,getInfoAsync,getFreeDiskStorageAsync,makeDirectoryAsync,moveAsync,copyAsync,deleteAsync}=globalThis.__voice.fs',
     '../../assets/voices/en/model.onnx': 'export default 1',
+    '../../assets/voices/tl/model.onnx': 'export default 2',
+    'expo-constants': 'export default {expoConfig:{extra:{voiceReleaseCandidate:false}}}',
     '../engine/modelDownload': 'export const ensureRemoteAsset=globalThis.__voice.download',
   };
   const load = () => bundle(dir, 'src/voice/files.ts', mocks);
@@ -177,6 +179,7 @@ test('voice selection, cancellation, offline restart and user pause do not depen
     },
   };
   const mocks = {
+    './v05/runtime': 'export const V05_RC=false, selectedVoiceReady=()=>false, subscribeVoiceChoice=()=>()=>{}',
     '@react-native-async-storage/async-storage': 'export default globalThis.__voice.storage',
     'react-native': 'export const AppState=globalThis.__voice.app',
     '../store/engineStore': 'export const useEngineStore=globalThis.__voice.engine',
