@@ -246,7 +246,9 @@ one, so a query touches only the cards carrying one of its tokens. Measured: `"v
 - **Node ≥ 22.17** (we use 22.22).
 - The QVAC mobile deps are already in `package.json`: `react-native-bare-kit`
   (runtime), `bare-pack` + `@qvac/cli` (dev, build the worker bundle), `expo-device`,
-  `expo-build-properties`, and the `@qvac/sdk/expo-plugin` in `app.json`.
+  `expo-build-properties`, and the SDK's Expo configuration in `app.json`
+  (`./plugins/withQvacSdkAndroid.js` since the December 2026 voice candidate; it applies the
+  sub-plugins of `@qvac/sdk/expo-plugin` — see "Voices in the QVAC worker" below).
 - **`shamefully-hoist=true`** in the repo-root `.npmrc` — REQUIRED. `bare-pack` does
   flat, npm-style module resolution; pnpm's isolated store hides the bare-* polyfills
   and `@qvac/*` native engines from it. Flattening node_modules fixes this. Don't
@@ -757,6 +759,39 @@ An Android large-screen AVD does not validate ChromeOS ARC or managed-school ins
 QVAC currently documents physical Android ARM64 support; the x86_64 source port is
 experimental until exercised on the target runtime. Requirements, evidence and remaining
 acceptance work: [ChromeOS adaptation](../../docs/CHROMEOS-20260929.md).
+
+## Voices in the QVAC worker (test candidate 0.5.3 / code56, December 2026)
+
+The two expanded-mini voices are synthesized by the QVAC SDK: `qvac.config.json` registers
+`qvac-tts-piper/native/plugin`, and `src/voice/v05/qvacSynth.ts` calls the SDK's `loadModel`
+and `textToSpeech`. The plugin's native runner (`packages/qvac-tts-piper-native`) is a Bare
+addon, so it is compiled for the Bare inside `react-native-bare-kit` and linked into the APK
+like every other worker addon.
+
+```sh
+node scripts/build-qvac-tts-piper-native.mjs           # verify; build when inputs changed
+node scripts/build-qvac-tts-piper-native.mjs --check   # verify only
+```
+
+`pnpm apk` runs the first form after the regression gate, then the plugin's own tests. The
+pins are in `native/qvac-tts-piper-native.json`: NDK, Bare headers and the SHA-256 of the two
+`libbare-kit.so` files it links against, and the ONNX Runtime Android release whose C headers
+it compiles with. That release must stay the one `card-viewport-runtime.init.gradle` packages,
+because the runner loads the APK's own `libonnxruntime.so` at run time. Outputs go to
+`packages/qvac-tts-piper-native/prebuilds/android-{arm64,x64}/` and
+`build/qvac-tts-piper-native/manifest.json`, all ignored by Git. A `react-native-bare-kit`
+upgrade fails the check until the pins are reviewed.
+
+`app.json` lists `./plugins/withQvacSdkAndroid.js` where `@qvac/sdk/expo-plugin` was. The
+SDK's plugin refuses a worker whose native addons lack iOS prebuilds, even in an Android-only
+prebuild, and the runner has none. The replacement applies the SDK's exported sub-plugins in
+the SDK's order and runs the same `bundleSdk` / `verifyBundle` commands; the prebuild check is
+still fatal and covers `android-arm64`. `scripts/voice-v05-qvac.test.mts` pins the SDK files it
+mirrors, so an SDK upgrade fails `pnpm qa:voice` until the plugin is compared again.
+
+`verify-expanded-mini-apk.py` requires exactly one runner and `libonnxruntime.so` in every
+packaged architecture; the ChromeOS linkage audit also resolves the runner's Bare and C++
+symbols against the libraries in the archive. Windows does not use this path yet.
 
 ## Image-pack coverage gate
 

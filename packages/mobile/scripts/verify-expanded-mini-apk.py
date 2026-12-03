@@ -17,7 +17,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     assert config['extra']['voiceBundled'] is True
     assert config['extra']['voiceAssetsOnDemand'] is False
     assert config['extra']['voiceReleaseCandidate'] is True
-    assert config['version'] == '0.5.1' and config['android']['versionCode'] == 54
+    assert config['version'] == '0.5.3' and config['android']['versionCode'] == 56
     assert config['updates']['enabled'] is False
     assert json.loads(apk.read('assets/v05/downloads.json')) == {}
     assert json.loads(apk.read('assets/v05/integrity.json')) == pins
@@ -29,4 +29,11 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
         file = f'lib/{abi}/libonnxruntime.so'
         if file in apk.namelist():
             assert hashlib.sha256(apk.read(file)).hexdigest() == sha, file
-print('APK: exactly two accepted expanded-mini voices, matching frontend, no R0/download payload, pinned ONNX runtime.')
+    # The voices run in the QVAC worker: every packaged architecture needs the plugin's native
+    # runner beside the ONNX Runtime library it loads.
+    abis = sorted({n.split('/')[1] for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')})
+    for abi in abis:
+        runners = [n for n in apk.namelist() if n.startswith(f'lib/{abi}/libqvac-tts-piper-native.') and n.endswith('.so')]
+        assert len(runners) == 1, (abi, runners)
+        assert f'lib/{abi}/libonnxruntime.so' in apk.namelist(), abi
+print('APK: exactly two accepted expanded-mini voices, matching frontend, no R0/download payload, pinned ONNX runtime, QVAC voice runner.')

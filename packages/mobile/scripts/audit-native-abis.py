@@ -48,7 +48,7 @@ def linkage(archive, libraries, readelf, errors):
                         imports[name].add(symbol)
             count = 0
             for name, symbols in imports.items():
-                if not name.startswith(('libqvac__', 'libqvac-ggml-')):
+                if not name.startswith(('libqvac__', 'libqvac-ggml-', 'libqvac-tts-piper-native.')):
                     continue
                 # Bare API compatibility and C++ ABI compatibility with the actual
                 # libc++ chosen by Gradle, not only the library we built against.

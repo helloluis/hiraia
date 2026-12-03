@@ -1,0 +1,25 @@
+{
+  "name": "qvac-tts-piper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QVAC SDK plugin: Piper-family (VITS, ONNX) voices through the standard textToSpeech API, on QVAC's ONNX Runtime addon or on a small native runner.",
+  "type": "module",
+  "exports": {
+    ".": "./src/client.js",
+    "./plugin": "./src/plugin.js",
+    "./native/plugin": "./src/plugin-native.js",
+    "./core": "./src/piper-core.js",
+    "./package": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/piper-core.test.mjs test/plugin-factory.test.mjs"
+  },
+  "dependencies": {
+    "qvac-tts-piper-native": "workspace:*",
+    "zod": "^4.3.0"
+  }
+}

@@ -10,6 +10,16 @@ export async function loadModel({ onProgress, ...options }: LoadOptions): Promis
   try { return await desktop().invoke('qvac.load', id, options); } finally { off(); }
 }
 export const unloadModel = (options: any) => desktop().invoke('qvac.unload', options);
+/**
+ * The Windows edition plays its own voices through the desktop ONNX bridge (onnx.ts). The
+ * expanded-mini voices and their QVAC speech plugin are in the Android and ChromeOS editions
+ * only, so this exists for the shared voice runtime's types and fails closed if ever reached.
+ */
+export function textToSpeech(_options: unknown): { buffer: Promise<number[]> } {
+  const buffer = Promise.reject<number[]>(new Error('Speech through QVAC is not available in the Windows edition'));
+  void buffer.catch(() => {});
+  return { buffer };
+}
 export const embed = (options: any) => desktop().invoke('qvac.embed', options);
 export const cancel = ({ requestId }: { requestId: string }) => desktop().invoke('qvac.cancel', requestId);
 

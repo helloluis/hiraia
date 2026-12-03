@@ -95,7 +95,7 @@ interface Prepared {
   seconds: number;
 }
 
-function prepare(samples: Float32Array, sampleRate: number, mine: number, i: number, pauseMs: number): Prepared {
+function prepare(samples: Float32Array | Int16Array, sampleRate: number, mine: number, i: number, pauseMs: number): Prepared {
   const root = dir();
   root.create({ intermediates: true, idempotent: true });
   // Unique per (utterance, chunk): clips of one card coexist, and the previous

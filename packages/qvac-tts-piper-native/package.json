@@ -1,0 +1,22 @@
+{
+  "name": "qvac-tts-piper-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Native runner for qvac-tts-piper: ONNX Runtime C API on libuv worker threads, with cancellation. Derived from Hiraia Reader's qvac-reader-vits addon.",
+  "license": "MIT",
+  "addon": true,
+  "exports": {
+    ".": "./binding.cjs",
+    "./package": "./package.json"
+  },
+  "files": [
+    "binding.cjs",
+    "CMakeLists.txt",
+    "LICENSE",
+    "native",
+    "prebuilds"
+  ],
+  "engines": {
+    "bare": ">=1.27.0"
+  }
+}

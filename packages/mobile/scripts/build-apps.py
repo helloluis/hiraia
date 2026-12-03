@@ -19,7 +19,8 @@ from app_artifacts import PLATFORMS, measure, validate_pair
 
 def source_digest():
     paths = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--',
-        'packages/mobile', 'packages/shared', 'packages/images', 'rag/bank',
+        'packages/mobile', 'packages/shared', 'packages/images', 'packages/qvac-tts-piper',
+        'packages/qvac-tts-piper-native', 'rag/bank',
         'rag/pipeline/cardsPool.app.json', 'package.json', 'pnpm-lock.yaml', 'patches', 'deploy/app_artifacts.py'], cwd=ROOT)
     files = set(p.decode() for p in paths.split(b'\0') if p)
     files.update('packages/mobile/' + p for p in ['assets/data/cards.db', 'assets/data/tokens.bin',
@@ -62,6 +63,10 @@ def build(directory, env):
         run(['node', '-e', "require('./scripts/qvac-android-x64.cjs').verifiedPort()"], directory / 'qvac-check.log', env)
     except RuntimeError:
         run(['node', 'scripts/build-qvac-android-x64.mjs'], directory / 'qvac-build.log', env)
+    # The voices' native runner for the QVAC worker: verified, or built from pinned inputs.
+    run(['node', 'scripts/build-qvac-tts-piper-native.mjs'], directory / 'qvac-tts-piper-native.log', env)
+    run(['node', '--test', str(ROOT / 'packages/qvac-tts-piper/test/piper-core.test.mjs'),
+         str(ROOT / 'packages/qvac-tts-piper/test/plugin-factory.test.mjs')], directory / 'qvac-tts-piper-tests.log', env)
     artifacts = {}
     for platform in PLATFORMS:
         if source_digest() != initial:

@@ -59,8 +59,11 @@ export function preloadVoice(language: Language): void {
   }).catch(() => {});
 }
 
-/** Synthesise one chunk. Returns mono float samples at `sampleRateFor(language)`. */
-export async function synthesize(text: string, language: Language): Promise<Float32Array> {
+/**
+ * Synthesise one chunk. Returns mono samples at `sampleRateFor(language)`: floats from the
+ * in-app ONNX session, or 16-bit PCM from the QVAC speech API (the expanded-mini voices).
+ */
+export async function synthesize(text: string, language: Language): Promise<Float32Array | Int16Array> {
   if(V05_RC) { const p=await prepareVoice(text,language); if(p.parts.length!==1)throw Error("Use the utterance player for multi-part candidate speech"); return synthesizePrepared(p.parts[0]!,p.model); }
   const voice = voiceForLanguage(language);
   if (!voice) throw new Error(`no voice for ${language}`);

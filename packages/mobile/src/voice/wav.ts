@@ -7,8 +7,11 @@
  * bridge and out of the JS heap.
  */
 
-/** 16-bit PCM WAV bytes for `samples`, which are expected in [-1, 1]. */
-export function encodeWav(samples: Float32Array, sampleRate: number, trailingSilenceMs = 0): Uint8Array {
+/**
+ * 16-bit PCM WAV bytes for `samples`: floats expected in [-1, 1], or samples that are
+ * already 16-bit PCM (the QVAC speech API returns those), which are written unchanged.
+ */
+export function encodeWav(samples: Float32Array | Int16Array, sampleRate: number, trailingSilenceMs = 0): Uint8Array {
   const silenceSamples = Math.round(sampleRate * Math.max(0, trailingSilenceMs) / 1000);
   const sampleCount = samples.length + silenceSamples;
   // The zero-initialized tail is real PCM silence: no JS timer to drift, and
@@ -32,6 +35,10 @@ export function encodeWav(samples: Float32Array, sampleRate: number, trailingSil
   ascii(36, 'data');
   view.setUint32(40, sampleCount * 2, true);
 
+  if (samples instanceof Int16Array) {
+    for (let i = 0; i < samples.length; i += 1) view.setInt16(44 + i * 2, samples[i]!, true);
+    return bytes;
+  }
   for (let i = 0; i < samples.length; i += 1) {
     // Clamp before scaling: a vocoder occasionally overshoots 1.0, and letting that
     // wrap around in int16 turns a loud syllable into a burst of noise.
