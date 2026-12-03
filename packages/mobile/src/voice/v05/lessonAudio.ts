@@ -203,7 +203,14 @@ export async function renderPlaybackFile(part: Part, model: Model, pauseMs: numb
   }
   const job = warm && !warm.claimed && key && warm.source.key === key && !warm.controller.signal.aborted ? warm : start(source);
   job.claimed = true;
-  const cancel = () => job.controller.abort();
+  const cancel = () => {
+    // Stop also withdraws the mounted card's interest in this exact passage.
+    // A later tap can request it again without immediately restarting discarded work.
+    for (const [token, interest] of interests) {
+      if (interest.source.key === key) interests.delete(token);
+    }
+    job.controller.abort();
+  };
   signal.addEventListener('abort', cancel);
   const partial = new File(piperDirectory(), job.id + '.wav.part');
   const final = new File(piperDirectory(), job.id + '.wav');
