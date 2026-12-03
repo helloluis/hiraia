@@ -13,7 +13,8 @@ export const nativeBackend = {
 
   configShape: (z) => ({
     /** Path or library name of the ONNX Runtime shared library to load, e.g. "libonnxruntime.so". */
-    runtimeLibrary: z.string().min(1)
+    runtimeLibrary: z.string().min(1),
+    tiledDecoder: z.boolean().optional()
   }),
 
   async open (modelPath, options) {
@@ -26,6 +27,10 @@ export const nativeBackend = {
     if (options.memoryArena === false || options.memoryPattern === false) {
       throw new Error('The native backend does not expose ONNX Runtime allocator settings')
     }
+    if (options.tiledDecoder) {
+      if (native.progressiveWavVersion !== 1) throw new Error('This native runner does not support progressive Piper WAV v1')
+      return native.load(modelPath, options.runtimeLibrary, true)
+    }
     return native.load(modelPath, options.runtimeLibrary)
   },
 
@@ -36,6 +41,10 @@ export const nativeBackend = {
 
   run (session, ids, scales, context) {
     return native.synthesize(session, context.requestId, ids, scales[0], scales[1], scales[2])
+  },
+
+  renderFile (session, ids, scales, requestId, path, pauseMs) {
+    return native.synthesize(session, requestId, ids, scales[0], scales[1], scales[2], path, pauseMs)
   },
 
   cancel (session, requestId) {

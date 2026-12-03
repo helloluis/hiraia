@@ -402,3 +402,49 @@ test('unload does not run requests that were still queued', async () => {
   assert.deepEqual([loaded, cancelled, unloaded], ['load', 'cancel:' + ran.slice(4), 'unload'])
 })
 
+
+test('progressive output publishes the complete WAV atomically and forwards the exact phonemes and scales', async () => {
+  const h = fileHarness({
+    configShape: z => ({ tiledDecoder: z.boolean().optional() }),
+    renderFile: async (session, ids, scales, id, path, pause) => {
+      assert.equal(session, 7)
+      assert.deepEqual(ids, [1, 14, 2])
+      assert.deepEqual(Array.from(scales), Array.from(new Float32Array([0.667, 1, 0.8])))
+      assert.equal(id, 'live')
+      assert.equal(pause, 240)
+      assert.equal(path, '/cache/voice/live.wav.part')
+      h.files.set(path, 'complete waveform')
+      return { samples: 4096, rms: 0.12 }
+    }
+  })
+  h.io.rename = async (from, to) => {
+    assert.equal(h.files.has(to), false)
+    assert.equal(h.files.get(from), 'complete waveform')
+    h.files.set(to, h.files.get(from))
+    h.files.delete(from)
+  }
+  await loadForFiles(h, { tiledDecoder: true })
+  const result = await h.toFile({ modelId: 'm1', requestId: 'live', ids: [1, 14, 2], pauseMs: 240 })
+  assert.equal(result.wavPath, '/cache/voice/live.wav')
+  assert.equal(result.samples, 4096)
+  assert.deepEqual([...h.files.keys()], [result.wavPath])
+})
+
+test('progressive cancellation unlinks a written prefix and refuses to publish a final WAV', async () => {
+  let finish
+  const h = fileHarness({
+    configShape: z => ({ tiledDecoder: z.boolean().optional() }),
+    renderFile: async (session, ids, scales, id, path) => {
+      h.files.set(path, 'audible prefix')
+      return new Promise(resolve => { finish = resolve })
+    }
+  })
+  await loadForFiles(h, { tiledDecoder: true })
+  const work = h.toFile({ modelId: 'm1', requestId: 'interrupted', ids: [1, 14, 2] })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(h.files.size, 1)
+  await h.cancel('interrupted')
+  finish({ samples: 0, rms: 0 })
+  assert.equal((await work).cancelled, true)
+  assert.deepEqual([...h.files.keys()], [])
+})

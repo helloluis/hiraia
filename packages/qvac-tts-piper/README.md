@@ -125,6 +125,20 @@ await invokePlugin({ modelId, handler: 'cancelRequest', params: { modelId, reque
   and only then frees it. Requests still queued are refused instead of being run.
 - The application owns playback and deleting files it has played.
 
+### Progressive WAV output on Android
+
+The optional native `tiledDecoder: true` load setting requires native progressive WAV format version 1.
+It uses the complete phoneme input and the supplied scales for the acoustic sequence. The two
+model-specific execution plans must be beside the pinned original `model.onnx`. The application
+verifies the source model and both plans before opening the session. Hiraia Science generates its
+plans from the original protobuf, with the initializers referencing byte ranges in that same file.
+
+During `synthesizeToFile`, the native runner writes a RIFF header and consecutive real PCM samples
+to `<requestId>.wav.part`. The declared data length includes the requested trailing silence. A
+progressive reader must wait for each range to be written and handle exact-request cancellation.
+The worker renames the complete file atomically to `<requestId>.wav`. Applications consuming
+only the completed file or using the default native backend retain the 0.2.0 JavaScript contract.
+
 ## Using the source in another application
 
 The files under `src/` and `test/`, and `qvac-tts-piper-native`'s `native/`, `CMakeLists.txt` and

@@ -309,15 +309,31 @@ export function createPiperPlugin ({ backend, fs, crypto, z, definePlugin, defin
       const started = Date.now()
       const work = this.runAsActive(requestId, async () => {
         const session = this.session
-        const waveform = await this.infer(ids, requestId)
-        if (waveform === null || waveform.length === 0) return cancelled
         const sampleRate = this.voice.sampleRate
-        const bytes = pcm16Wav(floatToInt16(waveform), sampleRate, pauseMs)
         const wavPath = `${directory}/${requestId}.wav`
+        let samples, rms
+        // The optional decoder writes contiguous PCM as soon as the first frames
+        // are available. The completed WAV remains the existing handler contract.
+        const partial = wavPath + '.part'
         try {
-          await fs.promises.writeFile(wavPath, bytes)
+          if (this.options.tiledDecoder && backend.renderFile) {
+            const rendered = await backend.renderFile(session, ids, this.scales, requestId, partial, pauseMs)
+            samples = rendered.samples
+            rms = rendered.rms
+            if (!samples || this.cancelledIds.has(requestId)) {
+              await fs.promises.unlink(partial).catch(() => {})
+              return cancelled
+            }
+            await fs.promises.rename(partial, wavPath)
+          } else {
+            const waveform = await this.infer(ids, requestId)
+            if (waveform === null || !waveform.length) return cancelled
+            samples = waveform.length
+            rms = sampledRms(waveform)
+            await fs.promises.writeFile(wavPath, pcm16Wav(floatToInt16(waveform), sampleRate, pauseMs))
+          }
         } catch (error) {
-          // Never leave half a file where the application expects a playable one.
+          await fs.promises.unlink(partial).catch(() => {})
           await fs.promises.unlink(wavPath).catch(() => {})
           throw error
         }
@@ -331,10 +347,10 @@ export function createPiperPlugin ({ backend, fs, crypto, z, definePlugin, defin
           requestId,
           wavPath,
           // The trailing silence is in the file but not in these numbers.
-          samples: waveform.length,
+          samples,
           sampleRate,
-          seconds: waveform.length / sampleRate,
-          rms: sampledRms(waveform),
+          seconds: samples / sampleRate,
+          rms,
           elapsedMs: Date.now() - started
         }
       })

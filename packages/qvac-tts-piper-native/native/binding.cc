@@ -43,9 +43,10 @@ static void initialize(const std::string& library) {
 struct Job;
 struct Model {
   OrtSession* session = nullptr;
+  OrtSession* decoder = nullptr;
   std::mutex mutex;
   Job* current = nullptr;
-  ~Model() { if (session) api->ReleaseSession(session); }
+  ~Model() { if (decoder) api->ReleaseSession(decoder); if (session) api->ReleaseSession(session); }
 };
 // Accessed only on the worker's JS thread. Jobs retain their model until done.
 static std::map<uint32_t, std::shared_ptr<Model>> models;
@@ -57,7 +58,11 @@ struct Job {
   std::shared_ptr<Model> model;
   uint32_t handle;
   bool loading;
-  std::string path, library, request, error;
+  std::string path, library, request, error, partial;
+  bool tiled = false;
+  uint32_t pause_ms = 0;
+  size_t file_samples = 0;
+  double rms = 0;
   std::vector<int64_t> ids;
   std::vector<float> samples;
   float scales[3] = {.667f, 1.f, .8f};
@@ -80,6 +85,8 @@ static std::shared_ptr<Model> model_arg(js_env_t* env, js_value_t* value, uint32
     throw std::runtime_error("Speech model is not loaded");
   return models.at(handle);
 }
+#include "decoder.h"
+
 static void execute(uv_work_t* work) {
   auto job = static_cast<Job*>(work->data);
   try {
@@ -91,7 +98,11 @@ static void execute(uv_work_t* work) {
         checked(api->SetIntraOpNumThreads(options, 2));
         checked(api->SetInterOpNumThreads(options, 1));
         checked(api->SetSessionGraphOptimizationLevel(options, ORT_ENABLE_ALL));
-        checked(api->CreateSession(ort_env, job->path.c_str(), options, &job->model->session));
+        if (job->tiled) {
+          const std::string dir=job->path.substr(0,job->path.find_last_of('/')+1);
+          checked(api->CreateSession(ort_env,(dir+"piper-v1-encoder.plan").c_str(),options,&job->model->session));
+          checked(api->CreateSession(ort_env,(dir+"piper-v1-decoder.plan").c_str(),options,&job->model->decoder));
+        } else checked(api->CreateSession(ort_env, job->path.c_str(), options, &job->model->session));
       } catch (...) { api->ReleaseSessionOptions(options); throw; }
       api->ReleaseSessionOptions(options);
       return;
@@ -117,9 +128,11 @@ static void execute(uv_work_t* work) {
       checked(api->CreateTensorWithDataAsOrtValue(memory, length, sizeof(length), len_shape, 1, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &inputs[1]));
       checked(api->CreateTensorWithDataAsOrtValue(memory, scales, 3 * sizeof(float), scale_shape, 1, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &inputs[2]));
       const char* names[3] = {"input", "input_lengths", "scales"};
-      const char* outputs[1] = {"output"};
+      const char* outputs[1] = {job->model->decoder ? "piper_frames" : "output"};
       checked(api->Run(job->model->session, job->options, names, inputs, 3, outputs, 1, &output));
-      if (!job->cancelled) {
+      if (!job->cancelled && job->model->decoder) {
+        decode_frames(job,memory,output);
+      } else if (!job->cancelled) {
         checked(api->GetTensorTypeAndShape(output, &shape));
         size_t size = 0;
         checked(api->GetTensorShapeElementCount(shape, &size));
@@ -142,6 +155,8 @@ static void completed(uv_work_t* work, int status) {
   js_handle_scope_t* scope;
   js_open_handle_scope(job->env, &scope);
   js_value_t* result;
+  if (!job->partial.empty() && (job->cancelled || !job->error.empty() || status < 0))
+    std::remove(job->partial.c_str());
   if (status < 0 && !job->cancelled) job->error = "Speech worker failed";
   if (!job->error.empty()) {
     if (job->loading) models.erase(job->handle);
@@ -152,6 +167,14 @@ static void completed(uv_work_t* work, int status) {
   } else if (job->loading) {
     js_create_uint32(job->env, job->handle, &result);
     js_resolve_deferred(job->env, job->deferred, result);
+  } else if (!job->partial.empty()) {
+    js_value_t *count, *rms;
+    js_create_object(job->env,&result);
+    js_create_uint32(job->env,job->cancelled?0:static_cast<uint32_t>(job->file_samples),&count);
+    js_create_double(job->env,job->rms,&rms);
+    js_set_named_property(job->env,result,"samples",count);
+    js_set_named_property(job->env,result,"rms",rms);
+    js_resolve_deferred(job->env,job->deferred,result);
   } else {
     js_value_t* buffer; void* data;
     size_t count = job->cancelled ? 0 : job->samples.size();
@@ -174,18 +197,25 @@ static js_value_t* queue(js_env_t* env, std::unique_ptr<Job> job) {
 }
 static js_value_t* load(js_env_t* env, js_callback_info_t* info) {
   try {
-    size_t argc = 2; js_value_t* args[2]; js_get_callback_info(env, info, &argc, args, nullptr, nullptr);
-    if (argc != 2) throw std::runtime_error("load requires model and runtime paths");
+    size_t argc = 3; js_value_t* args[3]; js_get_callback_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) throw std::runtime_error("load requires model and runtime paths");
     auto job = std::make_unique<Job>(); job->loading = true; job->path = string_arg(env, args[0]); job->library = string_arg(env, args[1]);
+    if (argc == 3 && js_get_value_bool(env,args[2],&job->tiled)) throw std::runtime_error("Invalid plan option");
     job->handle = next_model++; job->model = std::make_shared<Model>(); models[job->handle] = job->model;
     return queue(env, std::move(job));
   } catch (const std::exception& e) { js_throw_error(env, nullptr, e.what()); return nullptr; }
 }
 static js_value_t* synthesize(js_env_t* env, js_callback_info_t* info) {
   try {
-    size_t argc = 6; js_value_t* args[6]; js_get_callback_info(env, info, &argc, args, nullptr, nullptr);
-    if (argc != 6) throw std::runtime_error("synthesize requires model, request, IDs and three scales");
+    size_t argc = 8; js_value_t* args[8]; js_get_callback_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc != 6 && argc != 8) throw std::runtime_error("synthesize requires model, request, IDs and three scales");
     auto job = std::make_unique<Job>(); job->loading = false; job->model = model_arg(env, args[0], job->handle); job->request = string_arg(env, args[1]);
+    if (argc == 8) {
+      if (!job->model->decoder) throw std::runtime_error("Model has no progressive decoder");
+      job->partial=string_arg(env,args[6]);
+      if (job->partial.empty() || js_get_value_uint32(env,args[7],&job->pause_ms) || job->pause_ms>10000)
+        throw std::runtime_error("Invalid progressive WAV output");
+    }
     uint32_t count;
     if (js_get_array_length(env, args[2], &count) || !count || count > 4096) throw std::runtime_error("Invalid phoneme count");
     for (uint32_t i = 0; i < count; i++) {
@@ -236,6 +266,9 @@ static js_value_t* piper_exports(js_env_t* env, js_value_t* result) {
     {"load", load}, {"synthesize", synthesize}, {"cancel", cancel}, {"unload", unload}
   };
   for (auto entry : functions) { js_value_t* fn; js_create_function(env, entry.name, std::strlen(entry.name), entry.callback, nullptr, &fn); js_set_named_property(env, result, entry.name, fn); }
+  js_value_t* version;
+  js_create_uint32(env, 1, &version);
+  js_set_named_property(env, result, "progressiveWavVersion", version);
   return result;
 }
 BARE_MODULE(qvac_tts_piper_native, piper_exports)
