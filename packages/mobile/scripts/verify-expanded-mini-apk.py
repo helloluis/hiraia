@@ -17,7 +17,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     assert config['extra']['voiceBundled'] is True
     assert config['extra']['voiceAssetsOnDemand'] is False
     assert config['extra']['voiceReleaseCandidate'] is True
-    assert config['version'] == '0.5.4' and config['android']['versionCode'] == 57
+    assert config['version'] == '0.5.5' and config['android']['versionCode'] == 58
     assert config['updates']['enabled'] is False
     assert json.loads(apk.read('assets/v05/downloads.json')) == {}
     assert json.loads(apk.read('assets/v05/integrity.json')) == pins
