@@ -4,14 +4,24 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <fstream>
 #include <cstdio>
 
 struct Writer {
   std::ofstream file;
-  void open(const std::string& path, uint32_t frames, uint32_t rate) {
+  std::string buffered_path;
+  ~Writer() {
+    if (!buffered_path.empty()) {
+      file.exceptions(std::ios::goodbit);
+      if (file.is_open()) file.close();
+      std::remove(buffered_path.c_str());
+    }
+  }
+  void open(const std::string& path, uint32_t frames, uint32_t rate, bool buffered) {
+    if (buffered) buffered_path = path + ".buffering";
     file.exceptions(std::ios::failbit | std::ios::badbit);
-    file.open(path, std::ios::binary | std::ios::trunc);
+    file.open(buffered ? buffered_path : path, std::ios::binary | std::ios::trunc);
     const uint32_t bytes = frames * 2, riff = bytes + 36, fmt = 16, bps = rate * 2;
     const uint16_t mono = 1, align = 2, bits = 16;
     // All supported native targets are little endian.
@@ -24,7 +34,33 @@ struct Writer {
     file.write(reinterpret_cast<const char*>(v.data()), static_cast<std::streamsize>(v.size() * sizeof(int16_t)));
     file.flush();
   }
+  void publish(const std::string& path, bool more_pcm) {
+    if (buffered_path.empty()) return;
+    file.close();
+    if (std::rename(buffered_path.c_str(), path.c_str()) != 0)
+      throw std::runtime_error("Cannot expose buffered QVAC speech");
+    buffered_path.clear();
+    if (more_pcm) file.open(path, std::ios::binary | std::ios::app);
+  }
 };
+
+constexpr size_t piper_hop = 256, piper_context = 64, piper_rate = 22050, max_tile_frames = 192;
+
+// At each future flush, the player can have consumed at most the PCM that
+// precedes that tile. Include both real context halos in the decode estimate.
+static bool has_playback_lead(size_t ready, size_t tile, size_t frames, double seconds_per_frame) {
+  double decode_seconds = 0;
+  while (ready < frames) {
+    tile = std::min(max_tile_frames, tile * 2);
+    const size_t end = std::min(frames, ready + tile);
+    const size_t left = ready > piper_context ? ready - piper_context : 0;
+    const size_t right = std::min(frames, end + piper_context);
+    decode_seconds += (right - left) * seconds_per_frame * 1.25;
+    if (decode_seconds + .06 > static_cast<double>(ready * piper_hop) / piper_rate) return false;
+    ready = end;
+  }
+  return true;
+}
 
 static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, OrtValue* mask) {
   OrtTensorTypeAndShapeInfo* info = nullptr;
@@ -35,7 +71,7 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, Ort
   if (rank != 3) throw std::runtime_error("Unexpected Piper acoustic rank");
   int64_t dims[3];
   checked(api->GetDimensions(info,dims,3));
-  constexpr size_t hop = 256, context = 64, rate = 22050;
+  constexpr size_t hop = piper_hop, context = piper_context, rate = piper_rate;
   if (dims[0] != 1 || dims[1] != 192 || dims[2] < 1 || dims[2] > rate*180/hop)
     throw std::runtime_error("Unexpected Piper acoustic dimensions");
   float* data = nullptr;
@@ -58,8 +94,10 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, Ort
   std::vector<int16_t> pcm;
   size_t rms_n = 0;
   double rms_sum = 0;
+  double seconds_per_frame = 0;
   for (size_t start=0; start < frames; ) {
     if (job->cancelled) return;
+    const auto began = std::chrono::steady_clock::now();
     const size_t end=std::min(frames,start+tile);
     const size_t left = start>context ? start-context : 0, right=std::min(frames,end+context);
     const size_t width=right-left;
@@ -100,15 +138,25 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, Ort
       }
     }
     if (to_file) {
-      if (!start) writer.open(job->partial,static_cast<uint32_t>(total+silence),rate);
+      bool publish_after_write = false;
+      if (!start || !writer.buffered_path.empty()) {
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        seconds_per_frame = std::max(seconds / width, seconds_per_frame * .85);
+        const bool ready = has_playback_lead(end, tile, frames, seconds_per_frame);
+        if (!start) writer.open(job->partial,static_cast<uint32_t>(total+silence),rate,!ready);
+        else publish_after_write = ready && end < frames;
+      }
       writer.pcm(pcm);
+      if (publish_after_write) writer.publish(job->partial,true);
     } else job->samples.insert(job->samples.end(),wave,wave+n);
     start=end;
-    tile=std::min<size_t>(192,tile*2);
+    tile=std::min(max_tile_frames,tile*2);
   }
   if (to_file) {
     if (silence) { pcm.assign(silence,0); writer.pcm(pcm); }
-    writer.file.close(); job->file_samples=total; job->rms=std::sqrt(rms_sum/std::max<size_t>(1,rms_n));
+    if (!writer.buffered_path.empty()) writer.publish(job->partial,false);
+    else writer.file.close();
+    job->file_samples=total; job->rms=std::sqrt(rms_sum/std::max<size_t>(1,rms_n));
   }
 }
 
