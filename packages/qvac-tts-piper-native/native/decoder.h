@@ -1,6 +1,6 @@
 // The producer before piper_frames sees the complete phoneme sequence exactly once.
 // Decode with real left/right context, discarding the halo and retaining the samples
-// in the original order. The two pinned graphs require 11 frames (plan generator).
+// in the original order. The two pinned graphs require at most 43 frames (plan generator).
 #pragma once
 #include <algorithm>
 #include <array>
@@ -26,7 +26,7 @@ struct Writer {
   }
 };
 
-static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent) {
+static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, OrtValue* mask) {
   OrtTensorTypeAndShapeInfo* info = nullptr;
   checked(api->GetTensorTypeAndShape(latent,&info));
   std::unique_ptr<OrtTensorTypeAndShapeInfo,decltype(api->ReleaseTensorTypeAndShapeInfo)> shape(info,api->ReleaseTensorTypeAndShapeInfo);
@@ -35,12 +35,20 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent) {
   if (rank != 3) throw std::runtime_error("Unexpected Piper acoustic rank");
   int64_t dims[3];
   checked(api->GetDimensions(info,dims,3));
-  constexpr size_t hop = 256, context = 32, rate = 22050;
+  constexpr size_t hop = 256, context = 64, rate = 22050;
   if (dims[0] != 1 || dims[1] != 192 || dims[2] < 1 || dims[2] > rate*180/hop)
     throw std::runtime_error("Unexpected Piper acoustic dimensions");
   float* data = nullptr;
   checked(api->GetTensorMutableData(latent,reinterpret_cast<void**>(&data)));
   const size_t frames = static_cast<size_t>(dims[2]), channels = static_cast<size_t>(dims[1]);
+  OrtTensorTypeAndShapeInfo* mask_info = nullptr;
+  checked(api->GetTensorTypeAndShape(mask, &mask_info));
+  std::unique_ptr<OrtTensorTypeAndShapeInfo,decltype(api->ReleaseTensorTypeAndShapeInfo)> mask_guard(mask_info, api->ReleaseTensorTypeAndShapeInfo);
+  size_t mask_count = 0;
+  checked(api->GetTensorShapeElementCount(mask_info, &mask_count));
+  if (mask_count != frames) throw std::runtime_error("Unexpected Piper frame mask");
+  float* mask_data = nullptr;
+  checked(api->GetTensorMutableData(mask, reinterpret_cast<void**>(&mask_data)));
   const bool to_file = !job->partial.empty();
   const size_t total = frames * hop, silence = (rate * job->pause_ms + 500)/1000;
   Writer writer;
@@ -63,9 +71,16 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent) {
     checked(api->CreateTensorWithDataAsOrtValue(memory,slice.data(),slice.size()*sizeof(float),input_shape,3,
       ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,&input));
     std::unique_ptr<OrtValue,decltype(api->ReleaseValue)> input_guard(input,api->ReleaseValue);
-    const char* names[]={"piper_frames"}; const char* out[]={"output"};
+    int64_t mask_shape[] = {1, 1, static_cast<int64_t>(width)};
+    OrtValue* sliced_mask = nullptr;
+    checked(api->CreateTensorWithDataAsOrtValue(memory, mask_data + left, width*sizeof(float), mask_shape, 3,
+      ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &sliced_mask));
+    std::unique_ptr<OrtValue,decltype(api->ReleaseValue)> slice_guard(sliced_mask, api->ReleaseValue);
+    const OrtValue* inputs[] = {input, sliced_mask};
+    const char* names[] = {"piper_frames", "piper_mask"};
+    const char* out[] = {"output"};
     OrtValue* value = nullptr;
-    checked(api->Run(job->model->decoder,job->options,names,&input,1,out,1,&value));
+    checked(api->Run(job->model->decoder,job->options,names,inputs,2,out,1,&value));
     std::unique_ptr<OrtValue,decltype(api->ReleaseValue)> output_guard(value,api->ReleaseValue);
     OrtTensorTypeAndShapeInfo* out_shape = nullptr;
     checked(api->GetTensorTypeAndShape(value,&out_shape));

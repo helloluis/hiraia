@@ -127,7 +127,7 @@ await invokePlugin({ modelId, handler: 'cancelRequest', params: { modelId, reque
 
 ### Progressive WAV output on Android
 
-The optional native `tiledDecoder: true` load setting requires native progressive WAV format version 1.
+The optional native `tiledDecoder: true` load setting requires native progressive WAV format version 2.
 It uses the complete phoneme input and the supplied scales for the acoustic sequence. The two
 model-specific execution plans must be beside the pinned original `model.onnx`. The application
 verifies the source model and both plans before opening the session. Hiraia Science generates its

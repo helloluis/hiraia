@@ -100,8 +100,8 @@ static void execute(uv_work_t* work) {
         checked(api->SetSessionGraphOptimizationLevel(options, ORT_ENABLE_ALL));
         if (job->tiled) {
           const std::string dir=job->path.substr(0,job->path.find_last_of('/')+1);
-          checked(api->CreateSession(ort_env,(dir+"piper-v1-encoder.plan").c_str(),options,&job->model->session));
-          checked(api->CreateSession(ort_env,(dir+"piper-v1-decoder.plan").c_str(),options,&job->model->decoder));
+          checked(api->CreateSession(ort_env,(dir+"piper-v2-encoder.plan").c_str(),options,&job->model->session));
+          checked(api->CreateSession(ort_env,(dir+"piper-v2-decoder.plan").c_str(),options,&job->model->decoder));
         } else checked(api->CreateSession(ort_env, job->path.c_str(), options, &job->model->session));
       } catch (...) { api->ReleaseSessionOptions(options); throw; }
       api->ReleaseSessionOptions(options);
@@ -110,11 +110,12 @@ static void execute(uv_work_t* work) {
     if (job->cancelled) return;
     OrtMemoryInfo* memory = nullptr;
     OrtValue* inputs[3] = {nullptr, nullptr, nullptr};
-    OrtValue* output = nullptr;
+    OrtValue* result[2] = {nullptr, nullptr};
+    OrtValue*& output = result[0];
     OrtTensorTypeAndShapeInfo* shape = nullptr;
     auto cleanup = [&]() {
       if (shape) api->ReleaseTensorTypeAndShapeInfo(shape);
-      if (output) api->ReleaseValue(output);
+      for (auto value : result) if (value) api->ReleaseValue(value);
       for (auto input : inputs) if (input) api->ReleaseValue(input);
       if (memory) api->ReleaseMemoryInfo(memory);
     };
@@ -128,10 +129,10 @@ static void execute(uv_work_t* work) {
       checked(api->CreateTensorWithDataAsOrtValue(memory, length, sizeof(length), len_shape, 1, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &inputs[1]));
       checked(api->CreateTensorWithDataAsOrtValue(memory, scales, 3 * sizeof(float), scale_shape, 1, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &inputs[2]));
       const char* names[3] = {"input", "input_lengths", "scales"};
-      const char* outputs[1] = {job->model->decoder ? "piper_frames" : "output"};
-      checked(api->Run(job->model->session, job->options, names, inputs, 3, outputs, 1, &output));
+      const char* outputs[] = {job->model->decoder ? "piper_frames" : "output", "piper_mask"};
+      checked(api->Run(job->model->session, job->options, names, inputs, 3, outputs, job->model->decoder ? 2 : 1, result));
       if (!job->cancelled && job->model->decoder) {
-        decode_frames(job,memory,output);
+        decode_frames(job, memory, output, result[1]);
       } else if (!job->cancelled) {
         checked(api->GetTensorTypeAndShape(output, &shape));
         size_t size = 0;
@@ -267,7 +268,7 @@ static js_value_t* piper_exports(js_env_t* env, js_value_t* result) {
   };
   for (auto entry : functions) { js_value_t* fn; js_create_function(env, entry.name, std::strlen(entry.name), entry.callback, nullptr, &fn); js_set_named_property(env, result, entry.name, fn); }
   js_value_t* version;
-  js_create_uint32(env, 1, &version);
+  js_create_uint32(env, 2, &version);
   js_set_named_property(env, result, "progressiveWavVersion", version);
   return result;
 }

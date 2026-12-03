@@ -28,7 +28,7 @@ export const nativeBackend = {
       throw new Error('The native backend does not expose ONNX Runtime allocator settings')
     }
     if (options.tiledDecoder) {
-      if (native.progressiveWavVersion !== 1) throw new Error('This native runner does not support progressive Piper WAV v1')
+      if (native.progressiveWavVersion !== 2) throw new Error('This native runner does not support progressive Piper WAV v2')
       return native.load(modelPath, options.runtimeLibrary, true)
     }
     return native.load(modelPath, options.runtimeLibrary)
