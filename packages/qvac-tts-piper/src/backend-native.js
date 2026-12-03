@@ -8,6 +8,8 @@ const FIXED = { threads: 2, interOpThreads: 1, graphOptimization: 'all' }
 export const nativeBackend = {
   name: 'native',
   addonPackage: 'qvac-tts-piper-native',
+  /** The addon refuses longer requests (native/binding.cc), so the plugin refuses them first. */
+  maxPhonemeIds: 4096,
 
   configShape: (z) => ({
     /** Path or library name of the ONNX Runtime shared library to load, e.g. "libonnxruntime.so". */

@@ -2,7 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  parseVoiceConfig, phonemesToIds, parsePhonemeIds, requestToIds, floatToInt16, scalesFor, INPUT_TYPES
+  parseVoiceConfig, phonemesToIds, parsePhonemeIds, requestToIds, floatToInt16, scalesFor, INPUT_TYPES,
+  assertPhonemeIds, pcm16Wav, sampledRms, REQUEST_ID_PATTERN
 } from '../src/piper-core.js'
 
 const config = (extra = {}) => ({
@@ -112,3 +113,38 @@ test('scales: voice values by default, explicit overrides win, zero is allowed f
   assert.deepEqual(Array.from(scalesFor(v, { noiseScale: 0, noiseW: 0 })), [0, 1, 0])
   assert.deepEqual(Array.from(scalesFor(v, { lengthScale: 1.12 })), Array.from(new Float32Array([0.667, 1.12, 0.8])))
 })
+
+test('assertPhonemeIds: a list of ids inside the voice, returned unchanged', () => {
+  const ids = [1, 0, 255, 0, 2]
+  assert.equal(assertPhonemeIds(ids, 256), ids)
+  for (const bad of [[], [1, 256], [-1], [1.5], ['1'], null, '[1]']) assert.throws(() => assertPhonemeIds(bad, 256), /[Pp]honeme/)
+})
+
+test('pcm16Wav: mono 16-bit RIFF with an exact count of trailing silent samples', () => {
+  const wav = pcm16Wav(Int16Array.from([0, 1, -1, 32767, -32768]), 22050, 240)
+  const view = new DataView(wav.buffer)
+  const silence = Math.round(22050 * 0.24)
+  assert.equal(wav.length, 44 + (5 + silence) * 2)
+  assert.equal(String.fromCharCode(...wav.subarray(0, 4)), 'RIFF'); assert.equal(String.fromCharCode(...wav.subarray(8, 16)), 'WAVEfmt ')
+  assert.deepEqual([view.getUint16(20, true), view.getUint16(22, true), view.getUint32(24, true), view.getUint32(28, true), view.getUint16(32, true), view.getUint16(34, true)], [1, 1, 22050, 44100, 2, 16])
+  assert.equal(view.getUint32(40, true), (5 + silence) * 2)
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => view.getInt16(44 + i * 2, true)), [0, 1, -1, 32767, -32768])
+  assert.ok(wav.subarray(44 + 10).every((byte) => byte === 0))
+  assert.equal(pcm16Wav(new Int16Array(3), 22050).length, 44 + 6)
+  assert.equal(pcm16Wav(new Int16Array(3), 22050, -50).length, 44 + 6)
+})
+
+test('sampledRms: every 64th sample, divided by the number of samples measured', () => {
+  const samples = new Float32Array(200).fill(0.9)
+  samples[0] = 0.5; samples[64] = -0.5; samples[128] = 0.25; samples[192] = 0
+  const expected = Math.sqrt((0.25 + 0.25 + 0.0625 + 0) / 4)
+  assert.ok(Math.abs(sampledRms(samples) - expected) < 1e-12)
+  assert.equal(sampledRms(new Float32Array(0)), 0)
+  assert.ok(Math.abs(sampledRms(new Float32Array([0.25, -0.4, 0.8])) - 0.25) < 1e-7)
+})
+
+test('request ids: letters, digits, "-" and "_", starting with a letter or digit', () => {
+  for (const good of ['reader-1', 'A', 'a_b-C9']) assert.ok(REQUEST_ID_PATTERN.test(good), good)
+  for (const bad of ['', '-a', '_a', 'a.b', 'a/b', '..', 'a b', '#tts-1', 'é']) assert.equal(REQUEST_ID_PATTERN.test(bad), false, bad)
+})
+

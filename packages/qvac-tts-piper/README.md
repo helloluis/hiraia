@@ -57,7 +57,8 @@ way the SDK's worker reaches its Bare modules here (see the repository `.npmrc`)
 | `speakerId` | Speaker index for multi-speaker voices (`@qvac/onnx` entry only). |
 | `threads`, `interOpThreads`, `graphOptimization` | Session settings. Defaults 2, 1, `all`; the native entry runs with exactly these. |
 | `memoryArena`, `memoryPattern` | ONNX Runtime allocator settings (`@qvac/onnx` entry only). |
-| `maxPhonemeIds` | Largest request accepted. Default 2000. |
+| `maxPhonemeIds` | Largest request accepted. Default 2000. The native entry cannot go above 4096; a larger value is refused at load. |
+| `wavDirectory` | An absolute, application-private directory. Giving it turns on `synthesizeToFile` (below). |
 
 ## Input types
 
@@ -84,9 +85,57 @@ The final response frame carries `stats.audioDuration` (ms), `stats.totalSamples
 
 ## Other handlers
 
-Call these with `invokePlugin`: `cancelSpeech` (`{ modelId }`) interrupts the utterance in
-flight where the backend can, and `voiceInfo` (`{ modelId }`) reports the backend, sample rate,
-scales and load times.
+Call these with `invokePlugin`: `cancelSpeech` (`{ modelId }`) cancels the utterance in flight.
+It interrupts the backend where the backend can be interrupted, and the utterance's audio is
+discarded either way. `voiceInfo` (`{ modelId }`) reports the backend, sample rate, scales,
+request limit, whether file output is on, and load times.
+
+## File output and exact cancellation (optional)
+
+For applications that play WAV files and identify every request themselves, as the Hiraia Reader
+app does. Load the voice with `wavDirectory`, then:
+
+```ts
+const result = await invokePlugin({ modelId, handler: 'synthesizeToFile',
+  params: { modelId, requestId: 'card-12-chunk-3', ids, pauseMs: 240 } });
+// { cancelled: false, requestId, wavPath, samples, sampleRate, seconds, rms, elapsedMs }
+// or { cancelled: true, requestId } with no file left behind
+
+await invokePlugin({ modelId, handler: 'cancelRequest', params: { modelId, requestId: 'card-12-chunk-3' } });
+// { cancelled: true, requestId, nativeRunInterrupted }
+```
+
+- Same inference and the same 16-bit conversion as `textToSpeech`. The file is mono RIFF PCM16,
+  little-endian, written completely before the call returns, followed by exactly
+  `round(sampleRate * pauseMs / 1000)` silent samples (`pauseMs` 0 to 5000).
+- `samples` and `seconds` do not count the trailing silence. `rms` is measured on the float
+  waveform from every 64th sample.
+- `ids` are final model token ids. They are checked against the voice's own symbol count and
+  `maxPhonemeIds`; nothing is added or removed.
+- `requestId` is the caller's: 1 to 128 letters, digits, `-` or `_`, starting with a letter or a
+  digit. It becomes the file name, `<wavDirectory>/<requestId>.wav`.
+- It does not queue. A second request while the voice is busy is refused (`Speech model is
+  busy`), so the application decides what waits.
+- `cancelRequest` cancels exactly one id. Sent before its request, the request returns
+  `cancelled: true` without running. Sent while it runs, the backend is interrupted where it can
+  be, and audio that still arrives is discarded. Sent after the request finished, it changes
+  nothing and cannot stop the request running now. A cancel that lands while the file is being
+  written removes the file. The last 256 cancelled ids are remembered.
+- `unloadModel` cancels the running request, waits for the backend to finish with the session,
+  and only then frees it. Requests still queued are refused instead of being run.
+- The application owns playback and deleting files it has played.
+
+## Using the source in another application
+
+The files under `src/` and `test/`, and `qvac-tts-piper-native`'s `native/`, `CMakeLists.txt` and
+`binding.cjs`, are meant to be copied unchanged, with the commit and a SHA-256 per file recorded.
+Two things belong to each application:
+
+- **The package manifests.** This repository uses pnpm (`workspace:*`). An npm project pins the
+  same two packages with `file:` paths and its own `zod` version, for example
+  `"qvac-tts-piper-native": "file:../qvac-tts-piper-native"`. No source file depends on which.
+- **The native binary.** Build `qvac-tts-piper-native` against the application's own Bare headers
+  and ONNX Runtime version (see that package's README). Prebuilt files are never shared.
 
 ## Limits
 
@@ -97,5 +146,6 @@ scales and load times.
 
 ## Tests
 
-`npm test` covers the config parser, the id rule, input handling, the PCM conversion and the
-plugin definition with a stand-in backend.
+`npm test` covers the config parser, the id rule, input handling, the PCM conversion, the WAV
+writer, and the plugin definition with a stand-in backend: request ordering, exact cancellation,
+unload, request limits and file output.

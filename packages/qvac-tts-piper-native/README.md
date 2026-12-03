@@ -48,4 +48,5 @@ Build outputs go to `prebuilds/<platform>-<arch>/`, which is not kept in Git.
 noiseScale, lengthScale, noiseW)` resolves to a `Float32Array` waveform (empty when cancelled).
 `cancel(handle, requestId)` returns whether a run was interrupted. `unload(handle)` releases the
 session. Sessions use two intra-op threads, one inter-op thread and full graph optimisation.
-One request per model runs at a time; the plugin queues the rest.
+A request holds at most 4096 ids. One request per model runs at a time; the plugin queues or
+refuses the rest, and it calls `unload` only after the running request has returned.

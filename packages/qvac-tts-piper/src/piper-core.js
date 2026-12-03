@@ -16,6 +16,12 @@ export const INPUT_TYPES = Object.freeze({
 /** The largest request the reference Hiraia runtime accepts (bundle/synthesize.py). */
 export const DEFAULT_MAX_PHONEME_IDS = 2000
 
+/**
+ * Caller-supplied request ids (file output and exact cancellation). An id becomes a file name,
+ * so it is limited to characters that cannot leave a directory or hide a file.
+ */
+export const REQUEST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
+
 const BOS = '^'
 const EOS = '$'
 const PAD = '_'
@@ -109,10 +115,16 @@ export function parsePhonemeIds (text, numSymbols) {
     throw fail('inputType "phoneme_ids" expects a JSON array of integers')
   }
   if (!isIdList(parsed)) throw fail('inputType "phoneme_ids" expects a non-empty JSON array of non-negative integers')
-  for (const id of parsed) {
+  return assertPhonemeIds(parsed, numSymbols)
+}
+
+/** Check final model token ids against the voice's own symbol count. Returns the same list. */
+export function assertPhonemeIds (ids, numSymbols) {
+  if (!isIdList(ids)) throw fail('Phoneme ids must be a non-empty array of non-negative integers')
+  for (const id of ids) {
     if (id >= numSymbols) throw fail(`Phoneme id ${id} is outside this voice's ${numSymbols} symbols`)
   }
-  return parsed
+  return ids
 }
 
 /**
@@ -170,4 +182,41 @@ export function scalesFor (voice, overrides = {}) {
     overrides.lengthScale ?? voice.lengthScale,
     overrides.noiseW ?? voice.noiseW
   ])
+}
+
+/**
+ * 16-bit mono WAV bytes (RIFF, little-endian) for a PCM clip, with optional trailing silence of
+ * exactly round(sampleRate * trailingSilenceMs / 1000) zero samples.
+ */
+export function pcm16Wav (pcm, sampleRate, trailingSilenceMs = 0) {
+  const silence = Math.round((sampleRate * Math.max(0, trailingSilenceMs)) / 1000)
+  const count = pcm.length + silence
+  const bytes = new Uint8Array(44 + count * 2)
+  const view = new DataView(bytes.buffer)
+  const ascii = (offset, s) => { for (let i = 0; i < s.length; i += 1) view.setUint8(offset + i, s.charCodeAt(i)) }
+  ascii(0, 'RIFF')
+  view.setUint32(4, 36 + count * 2, true)
+  ascii(8, 'WAVEfmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  ascii(36, 'data')
+  view.setUint32(40, count * 2, true)
+  for (let i = 0; i < pcm.length; i += 1) view.setInt16(44 + i * 2, pcm[i], true)
+  return bytes
+}
+
+/**
+ * Loudness estimate of a float waveform from every `step`-th sample:
+ * sqrt(sum(sample^2) / ceil(length / step)). The measure the Hiraia Reader runtime reports.
+ */
+export function sampledRms (samples, step = 64) {
+  if (samples.length === 0) return 0
+  let energy = 0
+  for (let i = 0; i < samples.length; i += step) energy += samples[i] * samples[i]
+  return Math.sqrt(energy / Math.ceil(samples.length / step))
 }
