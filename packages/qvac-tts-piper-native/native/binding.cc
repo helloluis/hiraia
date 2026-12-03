@@ -44,6 +44,7 @@ struct Job;
 struct Model {
   OrtSession* session = nullptr;
   OrtSession* decoder = nullptr;
+  bool windowed_vocoder = false;
   std::mutex mutex;
   Job* current = nullptr;
   ~Model() { if (decoder) api->ReleaseSession(decoder); if (session) api->ReleaseSession(session); }
@@ -100,8 +101,12 @@ static void execute(uv_work_t* work) {
         checked(api->SetSessionGraphOptimizationLevel(options, ORT_ENABLE_ALL));
         if (job->tiled) {
           const std::string dir=job->path.substr(0,job->path.find_last_of('/')+1);
-          checked(api->CreateSession(ort_env,(dir+"piper-v2-encoder.plan").c_str(),options,&job->model->session));
-          checked(api->CreateSession(ort_env,(dir+"piper-v2-decoder.plan").c_str(),options,&job->model->decoder));
+          // Version 3 trims only redundant vocoder frames. Version 2 plan pairs
+          // keep their original input signature and processing windows.
+          job->model->windowed_vocoder = std::ifstream(dir + "piper-v3-encoder.plan").good();
+          const std::string prefix = dir + (job->model->windowed_vocoder ? "piper-v3-" : "piper-v2-");
+          checked(api->CreateSession(ort_env,(prefix+"encoder.plan").c_str(),options,&job->model->session));
+          checked(api->CreateSession(ort_env,(prefix+"decoder.plan").c_str(),options,&job->model->decoder));
         } else checked(api->CreateSession(ort_env, job->path.c_str(), options, &job->model->session));
       } catch (...) { api->ReleaseSessionOptions(options); throw; }
       api->ReleaseSessionOptions(options);

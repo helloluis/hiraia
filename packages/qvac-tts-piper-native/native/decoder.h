@@ -44,19 +44,40 @@ struct Writer {
   }
 };
 
-constexpr size_t piper_hop = 256, piper_context = 64, piper_rate = 22050, max_tile_frames = 192;
+constexpr size_t piper_hop = 256, piper_context = 64, piper_rate = 22050;
+struct FrameRange { size_t left, right; };
 
-// At each future flush, the player can have consumed at most the PCM that
-// precedes that tile. Include both real context halos in the decode estimate.
-static bool has_playback_lead(size_t ready, size_t tile, size_t frames, double seconds_per_frame) {
+static FrameRange vocoder_window(size_t start, size_t end, size_t frames, bool cropped) {
+  const size_t left = start > piper_context ? start-piper_context : 0;
+  const size_t right = std::min(frames,end+piper_context);
+  if (!cropped) return {left,right};
+  // Both pinned vocoders need at most 11 context frames. Keep at least 80
+  // frames where available to preserve the original ORT convolution kernel
+  // on short edge tiles, including the first and last part of a passage.
+  constexpr size_t halo = 16, minimum = 80;
+  size_t first = start > halo ? start-halo : 0, last = std::min(frames,end+halo);
+  if (last-first < minimum) {
+    last = std::min(right,first+minimum);
+    first = std::max(left,last > minimum ? last-minimum : 0);
+  }
+  return {first,last};
+}
+
+static size_t next_tile(size_t tile, bool cropped) {
+  // Both formats cap the number of frames processed by the high-rate vocoder
+  // at 320, including both context halos.
+  return std::min<size_t>(cropped ? 288 : 192,tile*2);
+}
+
+// Allow for future decoder work and a short scheduling reserve before exposing PCM.
+static bool has_playback_lead(size_t ready, size_t tile, size_t frames, double seconds_per_frame, bool cropped) {
   double decode_seconds = 0;
   while (ready < frames) {
-    tile = std::min(max_tile_frames, tile * 2);
-    const size_t end = std::min(frames, ready + tile);
-    const size_t left = ready > piper_context ? ready - piper_context : 0;
-    const size_t right = std::min(frames, end + piper_context);
-    decode_seconds += (right - left) * seconds_per_frame * 1.25;
-    if (decode_seconds + .06 > static_cast<double>(ready * piper_hop) / piper_rate) return false;
+    tile = next_tile(tile,cropped);
+    const size_t end = std::min(frames,ready+tile);
+    const auto range = vocoder_window(ready,end,frames,cropped);
+    decode_seconds += (range.right-range.left)*seconds_per_frame*1.25;
+    if (decode_seconds+.06 > static_cast<double>(ready*piper_hop)/piper_rate) return false;
     ready = end;
   }
   return true;
@@ -86,6 +107,18 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, Ort
   float* mask_data = nullptr;
   checked(api->GetTensorMutableData(mask, reinterpret_cast<void**>(&mask_data)));
   const bool to_file = !job->partial.empty();
+  const bool cropped = to_file && job->model->windowed_vocoder;
+  int64_t first_frame = 0, past_last_frame = 0;
+  auto index_input = [&](int64_t* number) {
+    OrtValue* value = nullptr;
+    if (cropped) {
+      const int64_t shape[] = {1};
+      checked(api->CreateTensorWithDataAsOrtValue(memory,number,sizeof(*number),shape,1,
+        ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64,&value));
+    }
+    return std::unique_ptr<OrtValue,decltype(api->ReleaseValue)>(value,api->ReleaseValue);
+  };
+  auto first_input = index_input(&first_frame), end_input = index_input(&past_last_frame);
   const size_t total = frames * hop, silence = (rate * job->pause_ms + 500)/1000;
   Writer writer;
   if (!to_file) job->samples.reserve(total);
@@ -101,6 +134,10 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, Ort
     const size_t end=std::min(frames,start+tile);
     const size_t left = start>context ? start-context : 0, right=std::min(frames,end+context);
     const size_t width=right-left;
+    const auto vocoder = vocoder_window(start,end,frames,cropped);
+    first_frame = static_cast<int64_t>(vocoder.left-left);
+    past_last_frame = static_cast<int64_t>(vocoder.right-left);
+    const size_t vocoder_frames = vocoder.right-vocoder.left;
     slice.resize(channels*width);
     for (size_t c=0;c<channels;++c)
       std::copy_n(data+c*frames+left,width,slice.data()+c*width);
@@ -114,20 +151,20 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, Ort
     checked(api->CreateTensorWithDataAsOrtValue(memory, mask_data + left, width*sizeof(float), mask_shape, 3,
       ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &sliced_mask));
     std::unique_ptr<OrtValue,decltype(api->ReleaseValue)> slice_guard(sliced_mask, api->ReleaseValue);
-    const OrtValue* inputs[] = {input, sliced_mask};
-    const char* names[] = {"piper_frames", "piper_mask"};
+    const OrtValue* inputs[] = {input, sliced_mask, first_input.get(), end_input.get()};
+    const char* names[] = {"piper_frames", "piper_mask", "piper_vocoder_start", "piper_vocoder_end"};
     const char* out[] = {"output"};
     OrtValue* value = nullptr;
-    checked(api->Run(job->model->decoder,job->options,names,inputs,2,out,1,&value));
+    checked(api->Run(job->model->decoder,job->options,names,inputs,cropped ? 4 : 2,out,1,&value));
     std::unique_ptr<OrtValue,decltype(api->ReleaseValue)> output_guard(value,api->ReleaseValue);
     OrtTensorTypeAndShapeInfo* out_shape = nullptr;
     checked(api->GetTensorTypeAndShape(value,&out_shape));
     std::unique_ptr<OrtTensorTypeAndShapeInfo,decltype(api->ReleaseTensorTypeAndShapeInfo)> out_guard(out_shape,api->ReleaseTensorTypeAndShapeInfo);
     size_t count=0; checked(api->GetTensorShapeElementCount(out_shape,&count));
-    if (count != width * hop) throw std::runtime_error("Unexpected Piper decoder sample count");
+    if (count != vocoder_frames * hop) throw std::runtime_error("Unexpected Piper decoder sample count");
     float* wave=nullptr; checked(api->GetTensorMutableData(value,reinterpret_cast<void**>(&wave)));
     const size_t n=(end-start)*hop;
-    wave+=(start-left)*hop;
+    wave+=(start-vocoder.left)*hop;
     if (to_file) pcm.resize(n);
     for (size_t i=0;i<n;++i) {
       if (!std::isfinite(wave[i])) throw std::runtime_error("Non-finite speech output");
@@ -141,8 +178,8 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, Ort
       bool publish_after_write = false;
       if (!start || !writer.buffered_path.empty()) {
         const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
-        seconds_per_frame = std::max(seconds / width, seconds_per_frame * .85);
-        const bool ready = has_playback_lead(end, tile, frames, seconds_per_frame);
+        seconds_per_frame = std::max(seconds / vocoder_frames, seconds_per_frame * .85);
+        const bool ready = has_playback_lead(end, tile, frames, seconds_per_frame, cropped);
         if (!start) writer.open(job->partial,static_cast<uint32_t>(total+silence),rate,!ready);
         else publish_after_write = ready && end < frames;
       }
@@ -150,7 +187,7 @@ static void decode_frames(Job* job, OrtMemoryInfo* memory, OrtValue* latent, Ort
       if (publish_after_write) writer.publish(job->partial,true);
     } else job->samples.insert(job->samples.end(),wave,wave+n);
     start=end;
-    tile=std::min(max_tile_frames,tile*2);
+    tile=next_tile(tile,cropped);
   }
   if (to_file) {
     if (silence) { pcm.assign(silence,0); writer.pcm(pcm); }

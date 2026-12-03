@@ -133,6 +133,10 @@ model-specific execution plans must be beside the pinned original `model.onnx`. 
 verifies the source model and both plans before opening the session. Hiraia Science generates its
 plans from the original protobuf, with the initializers referencing byte ranges in that same file.
 
+The native runner supports the original `piper-v2-encoder.plan` and `piper-v2-decoder.plan` pair.
+When a verified `piper-v3-encoder.plan` and its matching decoder are present, the runner keeps the
+full flow context and trims redundant vocoder work. Both formats return the same WAV interface.
+
 During `synthesizeToFile`, the native runner writes a RIFF header and consecutive real PCM samples
 to `<requestId>.wav.part`. The declared data length includes the requested trailing silence. A
 progressive reader must wait for each range to be written and handle exact-request cancellation.
