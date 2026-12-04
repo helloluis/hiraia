@@ -94,7 +94,7 @@ export const YEAR_ONE_HERO = {
   eyebrow: 'Year One Retrospective · 2026',
   title: 'Hiraia Year One',
   subtitle: 'Offline AI science tutor for Filipino public schools',
-  lead: 'From a Tether Foundation research grant and early prerelease builds to 150 donated phones, custom Filipino and English offline voices, and five Philippine school pilots.',
+  lead: 'From a Tether research grant and early prerelease builds to 150 donated phones, custom Filipino and English offline voices, and five Philippine school pilots.',
   heroImage: {
     src: '/landing.jpeg',
     width: 2048,
@@ -106,7 +106,7 @@ export const YEAR_ONE_HERO = {
 } as const;
 
 export const HEADLINE_STATS: HeadlineStat[] = [
-  { value: '$18k', label: 'Tether Foundation Research Grant' },
+  { value: '$18k', label: 'Tether Research Grant' },
   { value: '150', label: 'Mobile phones donated by YGG' },
   { value: '5', label: 'Philippine pilot schools' },
   { value: '+85%', label: 'Average improvement in student exam scores' },
@@ -116,7 +116,7 @@ export const MAJOR_HIGHLIGHTS: YearOneHighlight[] = [
   {
     number: '01',
     category: 'Research Grant',
-    headline: 'Applied for (and received!) research grant from Tether Foundation and QVAC Foundation',
+    headline: 'Applied for (and received!) research grant from Tether and QVAC Foundation',
     detail: 'Funded offline AI science tutoring research and QVAC SDK integration built to prepare Hiraia for future decentralized inference.',
     href: '#grant-qvac',
   },
@@ -162,9 +162,9 @@ export const CHAPTER_NAV = [
 
 export const GRANT_AND_QVAC = {
   eyebrow: 'Chapter 01 · Tether Research Grant & QVAC SDK',
-  title: 'Built with Tether Foundation’s research grant and QVAC SDK',
+  title: 'Built with Tether’s research grant and QVAC SDK',
   intro:
-    'Hiraia’s first year was made possible by an $18k research grant from the Tether Foundation and QVAC Foundation. From day one, we built on the QVAC SDK so every essential science lesson runs locally on a student’s phone — while laying the technical groundwork for future decentralized inference.',
+    'Hiraia’s first year was made possible by an $18k research grant from Tether and QVAC Foundation. From day one, we built on the QVAC SDK so every essential science lesson runs locally on a student’s phone — while laying the technical groundwork for future decentralized inference.',
   pillars: [
     {
       title: 'Zero cloud cost per student',

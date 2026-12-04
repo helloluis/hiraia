@@ -74,4 +74,5 @@ both eval harnesses reference the bundle so the "shipping" default can never dri
   dictionary. The Sept 2026 audit's own false-friend list was refuted three separate
   times. Known generator defects and the words that only LOOK wrong:
   `docs/TRANSLATION-LEXICON-DEFECTS.md`.
+- **Grant attribution in public copy (2026-12-04, Luis):** Attribute Hiraia's `$18k` research grant to **Tether**, **not** `Tether Foundation` (preserve `QVAC Foundation`, QVAC SDK, and unrelated organizations; never rewrite historical screenshots or third-party documents). See `docs/PUBLIC-COPY-CONVENTIONS.md` and the regression guard in `packages/web/src/data/year-one.test.ts`.
 - Avoid heuristic intent-detection; prefer principled retrieval/grounding.

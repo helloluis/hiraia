@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   CLOSING_QUOTE,
   EARLY_CONCEPT_ASSETS,
+  GRANT_AND_QVAC,
   HEADLINE_STATS,
   MAJOR_HIGHLIGHTS,
   ORIGINAL_MAY_PITCH_SLIDES,
@@ -15,6 +16,7 @@ import {
   SCHOOL_REPORT_CARDS,
   SEP_PITCH_SLIDES,
   VOICE_MODELS_SECTION,
+  YEAR_ONE_HERO,
 } from './year-one';
 
 const PUBLIC_DIR = path.resolve(import.meta.dirname, '../../public');
@@ -30,7 +32,7 @@ const EXPECTED_REPORT_SHA256: Record<string, string> = {
 
 test('four headline stats match Luis specs and reproducible learner-weighted relative improvement (+85%)', () => {
   assert.equal(HEADLINE_STATS.length, 4);
-  assert.deepEqual(HEADLINE_STATS[0], { value: '$18k', label: 'Tether Foundation Research Grant' });
+  assert.deepEqual(HEADLINE_STATS[0], { value: '$18k', label: 'Tether Research Grant' });
   assert.deepEqual(HEADLINE_STATS[1], { value: '150', label: 'Mobile phones donated by YGG' });
   assert.deepEqual(HEADLINE_STATS[2], { value: '5', label: 'Philippine pilot schools' });
 
@@ -120,4 +122,47 @@ test('no expiring relay links, pupil pseudonyms, Drive IDs, withheld child photo
   assert.ok(!serialized.includes('cornelio-lintawagin-launch.jpg'), 'Withheld pupil-face photo must stay omitted');
   assert.ok(!serialized.includes('voice-listener'), 'Unverified child photo must stay omitted');
   assert.ok(!/multi-turn|ripple-tank|interactive simulation/i.test(serialized), 'Obsolete feature talk must be removed');
+});
+
+test('grant attribution uses Tether (not Tether Foundation) across authored web source while preserving QVAC Foundation', () => {
+  const prohibited = /tether[\s\u00a0\u200b\-\–\—]*foundation/i;
+
+  const yearOneCopy = JSON.stringify({
+    YEAR_ONE_HERO,
+    HEADLINE_STATS,
+    MAJOR_HIGHLIGHTS,
+    GRANT_AND_QVAC,
+  });
+  assert.ok(!prohibited.test(yearOneCopy), 'Year One copy must attribute the grant to Tether, not Tether Foundation');
+  assert.ok(yearOneCopy.includes('QVAC Foundation'), 'QVAC Foundation attribution must remain preserved');
+
+  // Scan authored source files across packages/web/src/{app,components,data} (excluding this test & giant JSON data)
+  const srcRoot = path.resolve(import.meta.dirname, '..');
+  const scanDirs = ['app', 'components', 'data'];
+  const offenders: string[] = [];
+
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (
+        /\.(ts|tsx|js|jsx|mjs|mdx?)$/.test(entry.name) &&
+        !entry.name.endsWith('.test.ts') &&
+        !entry.name.endsWith('.test.tsx')
+      ) {
+        const text = fs.readFileSync(full, 'utf8');
+        if (prohibited.test(text)) {
+          offenders.push(path.relative(srcRoot, full));
+        }
+      }
+    }
+  };
+
+  for (const sub of scanDirs) {
+    const dir = path.join(srcRoot, sub);
+    if (fs.existsSync(dir)) walk(dir);
+  }
+
+  assert.deepEqual(offenders, [], `Authored web source must not use "Tether Foundation": ${offenders.join(', ')}`);
 });

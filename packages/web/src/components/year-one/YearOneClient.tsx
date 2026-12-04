@@ -309,7 +309,7 @@ export function YearOneClient() {
       </div>
 
       <main id="year-one-main">
-        {/* CHAPTER 01 · TETHER FOUNDATION RESEARCH GRANT, QVAC SDK & ORIGINAL PITCH DECK */}
+        {/* CHAPTER 01 · TETHER RESEARCH GRANT, QVAC SDK & ORIGINAL PITCH DECK */}
         <section id="grant-qvac" className={`${styles.band} ${styles.bandBoard}`}>
           <div className={`${styles.container} ${styles.revealBlock}`} data-reveal-target>
             <div className={styles.grantTopRow}>
