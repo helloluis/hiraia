@@ -55,8 +55,10 @@ export const DOWNLOAD_PLATFORMS: DownloadPlatform[] = [
     description: 'A little science, wherever you are. Swipe through illustrated cards, listen along, and put what you learn to the test.',
     requirements: ['Android 10 or newer · 64-bit ARM', '4 GB+ memory recommended for the optional AI tutor'],
     installNote: 'Download the APK, open it, and allow installation from your browser when Android asks. Install over your existing app to keep your progress. Install future updates manually; in-app update checks are disabled.',
-    whatsNew: { version: '0.5.1',
-      text: 'Choose your name when opening the app, join Tala classes by QR or classroom code, and listen offline with the included Filipino and English voices.' },
+    whatsNew: {
+      version: '0.5.5',
+      text: 'Hiraia Science is back on QVAC for offline Filipino and English speech. The app uses the same voices and pronunciation, and silently prepares lesson audio so playback can start sooner.',
+    },
     screenshot: { src: '/screens/download-android.png', width: 720, height: 1600,
       alt: 'Hiraia on Android showing an illustrated science card in its vertical card feed.',
       caption: 'One card at a time. Read, listen, and explore.' },
