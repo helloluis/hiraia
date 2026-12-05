@@ -881,10 +881,24 @@ export function YearOneClient() {
               </div>
             </div>
           </div>
+        </section>
 
-          <p className={`${styles.closingSupportCta} ${styles.revealBlock}`} data-reveal-target>
-            <a href={CLOSING_SUPPORT_CTA.href}>{CLOSING_SUPPORT_CTA.text}</a>
-          </p>
+        {/* FULL-WIDTH CLICKABLE GOLD CTA STRIP · SUPPORT HIRAIA YEAR TWO */}
+        <section className={styles.supportBandSection} aria-label="Support Hiraia Year Two">
+          <a href={CLOSING_SUPPORT_CTA.href} className={styles.supportBandLink}>
+            <span className={`${styles.supportBandInner} ${styles.revealBlock}`} data-reveal-target>
+              <span className={styles.supportBandCopy}>
+                <strong className={styles.supportBandLead}>{CLOSING_SUPPORT_CTA.lead}</strong>{' '}
+                <span className={styles.supportBandBody}>{CLOSING_SUPPORT_CTA.body}</span>
+              </span>
+              <span className={styles.supportBandArrow} aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14" />
+                  <path d="m13 6 6 6-6 6" />
+                </svg>
+              </span>
+            </span>
+          </a>
         </section>
       </main>
 

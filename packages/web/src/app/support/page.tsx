@@ -6,7 +6,7 @@ import styles from '@/components/Support.module.css';
 import { CryptoDonate } from '@/components/donate/CryptoDonate';
 
 export const metadata: Metadata = {
-  title: 'Support Hiraia — help put science within reach',
+  title: 'Support Hiraia — help put learning within reach',
   description:
     'Equip a classroom, work with a pilot or fund the work: how to support Hiraia, the free offline AI science tutor for Filipino students.',
 };
@@ -67,10 +67,10 @@ export default function SupportPage() {
       <main id="support-main" className={styles.main}>
         <section className={styles.hero}>
           <p className={`mc-label ${shared.eyebrow}`}>Join the next stage</p>
-          <h1>Help put science within reach.</h1>
+          <h1>Help put learning within reach</h1>
           <p className={styles.lead}>
-            Four schools are already piloting Hiraia. Here is how to help put it in more
-            classrooms.
+            Five schools and over 300 students are now piloting Hiraia. Here is how to put it in
+            more classrooms.
           </p>
         </section>
 
@@ -91,7 +91,7 @@ export default function SupportPage() {
         <section className={styles.pitch} aria-label="How to get in touch">
           <p>
             Your help and support is how we can take the Hiraia concept from a simple passion
-            project to a science tutor within reach of every Filipino student. Please message
+            project to a learning ecosystem within reach of every Filipino student. Please message
             Luis directly at <a href="mailto:lb@hiraia.org">lb@hiraia.org</a> if you have ideas,
             resources, or questions.
           </p>

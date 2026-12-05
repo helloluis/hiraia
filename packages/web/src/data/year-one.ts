@@ -701,5 +701,6 @@ export const CLOSING_QUOTE = {
 
 export const CLOSING_SUPPORT_CTA = {
   href: '/support',
-  text: 'Support Hiraia Year Two and help us grow our app library and expand our coverage to more schools here.',
+  lead: 'You can support Hiraia Year Two!',
+  body: 'Help us grow our library of apps to include Reading, Math, and AI-powered Teaching Assistance, as well as expand our coverage to more schools.',
 } as const;

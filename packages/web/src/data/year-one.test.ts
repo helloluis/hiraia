@@ -210,10 +210,33 @@ test('Year One final improvements: Support ribbon, exact headings, distinct plat
   assert.ok(clmes?.photo, 'Oriental Mindoro (CLMES) pilot card must feature its mountain-backdrop launch photo');
   assert.equal(clmes.photo.src, '/dev-diary/cornelio-lintawagin-launch.jpg');
   assert.equal(CLOSING_SUPPORT_CTA.href, '/support');
+  assert.equal(CLOSING_SUPPORT_CTA.lead, 'You can support Hiraia Year Two!');
   assert.equal(
-    CLOSING_SUPPORT_CTA.text,
-    'Support Hiraia Year Two and help us grow our app library and expand our coverage to more schools here.',
+    CLOSING_SUPPORT_CTA.body,
+    'Help us grow our library of apps to include Reading, Math, and AI-powered Teaching Assistance, as well as expand our coverage to more schools.',
   );
+  assert.ok(!CLOSING_SUPPORT_CTA.lead.includes('*') && !CLOSING_SUPPORT_CTA.body.includes('*'), 'No literal markdown asterisks');
+
+  // Verify /support page copy updates and preserved CryptoDonate integration
+  const supportPagePath = path.resolve(import.meta.dirname, '../app/support/page.tsx');
+  const supportSrc = fs.readFileSync(supportPagePath, 'utf8');
+  assert.ok(supportSrc.includes("title: 'Support Hiraia — help put learning within reach'"));
+  assert.ok(supportSrc.includes('<h1>Help put learning within reach</h1>'));
+  assert.ok(!supportSrc.includes('Help put science within reach'));
+  const normalizedSupport = supportSrc.replace(/\s+/g, ' ');
+  assert.ok(
+    normalizedSupport.includes(
+      'Five schools and over 300 students are now piloting Hiraia. Here is how to put it in more classrooms.',
+    ),
+  );
+  assert.ok(
+    normalizedSupport.includes(
+      'Your help and support is how we can take the Hiraia concept from a simple passion project to a learning ecosystem within reach of every Filipino student.',
+    ),
+  );
+  assert.ok(!normalizedSupport.includes('Four schools are already piloting Hiraia'));
+  assert.ok(!normalizedSupport.includes('to a science tutor within reach of every Filipino student'));
+  assert.ok(supportSrc.includes('<CryptoDonate />'), 'CryptoDonate funding widget must remain preserved');
 
   // Every platform panel links to its own official homepage download tab anchor
   assert.equal(PLATFORMS_SHOWCASE.length, 3);
