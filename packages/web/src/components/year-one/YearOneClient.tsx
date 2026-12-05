@@ -764,7 +764,7 @@ export function YearOneClient() {
               <p className={styles.eyebrowAccent}>Chapter 05 · Pilot School Reports</p>
               <h2 className={styles.sectionTitle}>Early results from our participating schools</h2>
               <p className={styles.sectionIntro}>
-                Three of our five pilot sites have submitted their pre- and post-test evaluation reports. Open any
+                Four of our five pilot sites have submitted their pre- and post-test evaluation reports. Open any
                 card below to read the redacted school report directly.
               </p>
             </div>
@@ -848,9 +848,9 @@ export function YearOneClient() {
             </div>
 
             <p className={styles.resultsFootnote}>
-              These are early school-reported pre/post results from 3 of our 5 pilot sites (reports from Better World
-              Smokey Mountain in Manila and Siay National High School in Zamboanga Sibugay are pending). All linked
-              reports have student identifiers, signatures, personal staff contacts, and pupil photos removed.
+              These are early school-reported pre/post results from 4 of our 5 pilot sites (report from Better World
+              Smokey Mountain in Manila is pending). All linked reports have student identifiers, signatures, personal
+              staff contacts, and pupil photos removed.
             </p>
           </div>
         </section>

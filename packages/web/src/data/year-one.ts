@@ -1,10 +1,10 @@
 /**
  * Data for https://hiraia.org/year-one (revised editorial showcase).
  *
- * Headline exam improvement (+85% relative gain) is computed reproducibly from
- * the four eligible cohorts across the three reporting schools (N = 138 matched/
- * cohort learners; learner-weighted pre-test average 43.72% -> post-test average
- * 80.67%, +36.95 percentage points, +84.53% relative increase -> +85%).
+ * Headline exam improvement (+79% relative gain) is computed reproducibly from
+ * the seven eligible cohorts across the four reporting schools (N = 241 matched/
+ * cohort learners; learner-weighted pre-test average 46.68% -> post-test average
+ * 83.76%, +37.08 percentage points, +79.43% relative increase -> +79%).
  * Detailed methodology, denominators, and source provenance live in private
  * release review records (CALCULATION-LEDGER.md / RELEASE-REVIEW-NOTES.md).
  */
@@ -102,14 +102,14 @@ export const YEAR_ONE_HERO = {
     alt: 'Filipino public school students gathered outdoors looking together at a Hiraia science lesson on a smartphone',
   },
   statFootnote:
-    'Relative score improvement computed across 138 learners in the 3 reporting pilot schools (weighted average rising from 43.7% pre-test to 80.7% post-test, +37.0 percentage points; school-reported pre/post results, 2 pilot schools pending).',
+    'Relative score improvement computed across 241 learners in the 4 reporting pilot schools (weighted average rising from 46.7% pre-test to 83.8% post-test, +37.1 percentage points; school-reported pre/post results, 1 pilot school pending).',
 } as const;
 
 export const HEADLINE_STATS: HeadlineStat[] = [
   { value: '$18k', label: 'Tether Research Grant' },
   { value: '150', label: 'Mobile phones donated by YGG' },
   { value: '5', label: 'Philippine pilot schools' },
-  { value: '+85%', label: 'Average improvement in student exam scores' },
+  { value: '+79%', label: 'Average improvement in student exam scores' },
 ];
 
 export const MAJOR_HIGHLIGHTS: YearOneHighlight[] = [
@@ -144,8 +144,8 @@ export const MAJOR_HIGHLIGHTS: YearOneHighlight[] = [
   {
     number: '05',
     category: 'Early Pilot Results',
-    headline: 'Initial pilot results from 3 reporting schools show exam averages rising from 43.7% pre-test to 80.7% post-test (+85% relative gain)',
-    detail: 'Across 138 learners in Cornelio Lintawagin MES, Calapacuan ES, and Daanghari ES (reports from 2 pilot sites still pending).',
+    headline: 'Initial pilot results from 4 reporting schools show exam averages rising from 46.7% pre-test to 83.8% post-test (+79% relative gain)',
+    detail: 'Across 241 learners in Cornelio Lintawagin MES, Calapacuan ES, Daanghari ES, and Siay NHS (report from 1 pilot site still pending).',
     href: '#pilot-results',
   },
 ];
@@ -557,7 +557,7 @@ export const PILOT_SITES: PilotSite[] = [
     province: 'Zamboanga Sibugay',
     launchDate: '6 November 2026',
     phonesDeployed: 15,
-    reportStatus: 'pending',
+    reportStatus: 'reported',
     photo: {
       src: '/year-one/pilot-siay.webp',
       width: 1440,
@@ -641,6 +641,32 @@ export const SCHOOL_REPORT_CARDS: SchoolReportCard[] = [
       date: 'School Report · Redacted',
       textEquivalent:
         'Daanghari Elementary School, SDO Navotas City (49 selected Grades 3–6 learners, 4 weeks): rose from 46.84% to 83.16% MPS on a 20-item Science test.',
+    },
+  },
+  {
+    id: 'siay-card',
+    schoolName: 'Siay National High School',
+    location: 'Poblacion, Siay, Zamboanga Sibugay',
+    gradeLabel: 'Grade 9 Science · Three sections',
+    learnerSummary: '103 learners (32 Narra, 34 Gemelina, 37 Mangrove)',
+    timingCopy:
+      'A 30-item Grade 9 Science pre-test was given before Hiraia was introduced to all three sections, and the 30-item post-test was given after classroom Hiraia usage.',
+    cohorts: [
+      { label: 'Grade 9 – Narra (32 learners)', learners: 32, prePct: 57.5, postPct: 93.02 },
+      { label: 'Grade 9 – Gemelina (34 learners)', learners: 34, prePct: 45.49, postPct: 87.16 },
+      { label: 'Grade 9 – Mangrove (37 learners)', learners: 37, prePct: 49.46, postPct: 84.14 },
+    ],
+    reportUrl: '/year-one/reports/siay-grade-9-science-report-redacted.pdf',
+    reportLabel: 'Read redacted Siay NHS report (PDF)',
+    excerpt: {
+      src: '/year-one/report-siay-tables.webp',
+      width: 1760,
+      height: 1781,
+      alt: 'Cropped excerpt from the redacted Siay National High School Grade 9 Science report showing Narra (57.50% to 93.02% MPS), Gemelina (45.49% to 87.16% MPS), Mangrove (49.46% to 84.14% MPS), and Overall (50.65% to 87.89% MPS across 103 learners)',
+      caption: 'Redacted excerpt from the school-submitted Grade 9 Science pilot testing report.',
+      date: 'School Report · Redacted',
+      textEquivalent:
+        'Siay National High School, Grade 9 Science (30-item pre/post across 103 learners): Narra (32) rose from 57.50% to 93.02% MPS; Gemelina (34) rose from 45.49% to 87.16% MPS; Mangrove (37) rose from 49.46% to 84.14% MPS (reported overall 50.65% to 87.89% MPS).',
     },
   },
 ];

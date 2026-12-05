@@ -28,33 +28,57 @@ const EXPECTED_REPORT_SHA256: Record<string, string> = {
     'a4718b492f1b26c7ea56416d7d5a044e6195d546e2b650acb4942c85d5129473',
   '/year-one/reports/daanghari-grades-3-6-science-remediation-report-redacted.pdf':
     '82107553188eaf2e430228f49b4813fcf34fa19f713edf7546808b860cb3482e',
+  '/year-one/reports/siay-grade-9-science-report-redacted.pdf':
+    'ce298655560aec42e94a4eb0cefc73cb547be75e4005b19d74ec222d89dc910b',
 };
 
-test('four headline stats match Luis specs and reproducible learner-weighted relative improvement (+85%)', () => {
+test('four headline stats match Luis specs and reproducible 4-school learner-weighted relative improvement (+79%)', () => {
   assert.equal(HEADLINE_STATS.length, 4);
   assert.deepEqual(HEADLINE_STATS[0], { value: '$18k', label: 'Tether Research Grant' });
   assert.deepEqual(HEADLINE_STATS[1], { value: '150', label: 'Mobile phones donated by YGG' });
   assert.deepEqual(HEADLINE_STATS[2], { value: '5', label: 'Philippine pilot schools' });
 
   const cohorts = SCHOOL_REPORT_CARDS.flatMap((c) => c.cohorts);
+  assert.equal(cohorts.length, 7, 'Expected 7 eligible section cohorts across 4 reporting schools');
   const totalN = cohorts.reduce((acc, c) => acc + c.learners, 0);
-  assert.equal(totalN, 138, 'Expected N = 138 learners (29 + 28 + 32 + 49)');
+  assert.equal(totalN, 241, 'Expected N = 241 learners (29 + 28 + 32 + 49 + 32 + 34 + 37)');
   const preBar = cohorts.reduce((acc, c) => acc + c.learners * c.prePct, 0) / totalN;
   const postBar = cohorts.reduce((acc, c) => acc + c.learners * c.postPct, 0) / totalN;
   const relativeIncreasePct = ((postBar - preBar) / preBar) * 100;
-  assert.equal(Math.round(relativeIncreasePct), 85, `Expected +85% relative gain, got ${relativeIncreasePct}`);
+  assert.equal(preBar.toFixed(1), '46.7', `Expected weighted pre average 46.7%, got ${preBar}`);
+  assert.equal(postBar.toFixed(1), '83.8', `Expected weighted post average 83.8%, got ${postBar}`);
+  assert.equal((postBar - preBar).toFixed(1), '37.1', `Expected +37.1 pp gain, got ${postBar - preBar}`);
+  assert.equal(Math.round(relativeIncreasePct), 79, `Expected +79% relative gain, got ${relativeIncreasePct}`);
+
+  // Independent cross-check from exact underlying score ratios normalized to each test denominator (25, 25, 40, 20, 30, 30, 30)
+  const exactRatios = [
+    { n: 29, max: 25, prePts: 193, postPts: 626 },
+    { n: 28, max: 25, prePts: 344, postPts: 561 },
+    { n: 32, max: 40, prePts: 636, postPts: 924 },
+    { n: 49, max: 20, prePts: 459, postPts: 815 },
+    { n: 32, max: 30, prePts: 552, postPts: 893 },
+    { n: 34, max: 30, prePts: 464, postPts: 889 },
+    { n: 37, max: 30, prePts: 549, postPts: 934 },
+  ];
+  const exactN = exactRatios.reduce((acc, r) => acc + r.n, 0);
+  assert.equal(exactN, totalN);
+  const exactPre = (exactRatios.reduce((acc, r) => acc + r.prePts / r.max, 0) / exactN) * 100;
+  const exactPost = (exactRatios.reduce((acc, r) => acc + r.postPts / r.max, 0) / exactN) * 100;
+  const exactRel = ((exactPost - exactPre) / exactPre) * 100;
+  assert.equal(Math.round(exactRel), 79, `Expected exact ratio relative gain +79%, got ${exactRel}`);
+
   assert.deepEqual(HEADLINE_STATS[3], {
-    value: '+85%',
+    value: '+79%',
     label: 'Average improvement in student exam scores',
   });
 });
 
-test('all five pilot sites are present (3 reported, 2 pending) and 3 durable redacted report PDFs match verified SHA-256 hashes', () => {
+test('all five pilot sites are present (4 reported, 1 pending) and 4 durable redacted report PDFs match verified SHA-256 hashes', () => {
   assert.equal(PILOT_SITES.length, 5);
-  assert.equal(PILOT_SITES.filter((s) => s.reportStatus === 'reported').length, 3);
-  assert.equal(PILOT_SITES.filter((s) => s.reportStatus === 'pending').length, 2);
+  assert.equal(PILOT_SITES.filter((s) => s.reportStatus === 'reported').length, 4);
+  assert.equal(PILOT_SITES.filter((s) => s.reportStatus === 'pending').length, 1);
 
-  assert.equal(SCHOOL_REPORT_CARDS.length, 3);
+  assert.equal(SCHOOL_REPORT_CARDS.length, 4);
   for (const card of SCHOOL_REPORT_CARDS) {
     assert.ok(card.reportUrl.startsWith('/year-one/reports/'), `Expected durable site-relative report URL: ${card.reportUrl}`);
     assert.ok(!card.reportUrl.includes('lnj.b11.dev'), `Expiring relay URL must not ship: ${card.reportUrl}`);
@@ -121,6 +145,8 @@ test('no expiring relay links, pupil pseudonyms, Drive IDs, withheld child photo
   assert.ok(!serialized.includes('siay-nhs-phones.jpg'), 'Must use banner-cropped pilot-siay.webp');
   assert.ok(!serialized.includes('cornelio-lintawagin-launch.jpg'), 'Withheld pupil-face photo must stay omitted');
   assert.ok(!serialized.includes('voice-listener'), 'Unverified child photo must stay omitted');
+  assert.ok(!/\b09\d{2}[-\s]?\d{3}[-\s]?\d{4}\b/.test(serialized), 'Philippine mobile numbers must not appear in public data');
+  assert.ok(!serialized.includes('+85%') && !serialized.includes('138 learners'), 'Stale 3-school average must be updated to 4-school +79% / 241 learners');
   assert.ok(!/multi-turn|ripple-tank|interactive simulation/i.test(serialized), 'Obsolete feature talk must be removed');
 });
 

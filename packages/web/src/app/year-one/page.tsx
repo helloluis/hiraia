@@ -4,7 +4,7 @@ import { YearOneClient } from '@/components/year-one/YearOneClient';
 export const metadata: Metadata = {
   title: 'Hiraia Year One — Offline AI science tutor for Filipino public schools',
   description:
-    'Hiraia Year One: $18k Tether research grant, QVAC SDK architecture, custom offline Filipino and English voices, 150 mobile phones donated by YGG, five Philippine pilot schools, and +85% average student exam score improvement across reporting schools.',
+    'Hiraia Year One: $18k Tether research grant, QVAC SDK architecture, custom offline Filipino and English voices, 150 mobile phones donated by YGG, five Philippine pilot schools, and +79% average student exam score improvement across four reporting schools.',
   alternates: { canonical: 'https://hiraia.org/year-one' },
   openGraph: {
     title: 'Hiraia Year One — Offline AI science tutor for Filipino public schools',
