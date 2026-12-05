@@ -3,8 +3,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { DOWNLOAD_PLATFORMS } from '../config/platforms';
 import {
   CLOSING_QUOTE,
+  CLOSING_SUPPORT_CTA,
   EARLY_CONCEPT_ASSETS,
   GRANT_AND_QVAC,
   HEADLINE_STATS,
@@ -15,6 +17,7 @@ import {
   PRERELEASE_SCREENSHOTS,
   SCHOOL_REPORT_CARDS,
   SEP_PITCH_SLIDES,
+  SUPPORT_RIBBON,
   VOICE_MODELS_SECTION,
   YEAR_ONE_HERO,
 } from './year-one';
@@ -143,7 +146,6 @@ test('no expiring relay links, pupil pseudonyms, Drive IDs, withheld child photo
   assert.ok(!serialized.includes('1Crbgc3wlhQTGVvA6TkxGPj9ISCmrUep7'), 'Must not expose Drive file ID');
   assert.ok(!serialized.includes('"/pilots'), 'Must not link to unlinked /pilots route');
   assert.ok(!serialized.includes('siay-nhs-phones.jpg'), 'Must use banner-cropped pilot-siay.webp');
-  assert.ok(!serialized.includes('cornelio-lintawagin-launch.jpg'), 'Withheld pupil-face photo must stay omitted');
   assert.ok(!serialized.includes('voice-listener'), 'Unverified child photo must stay omitted');
   assert.ok(!/\b09\d{2}[-\s]?\d{3}[-\s]?\d{4}\b/.test(serialized), 'Philippine mobile numbers must not appear in public data');
   assert.ok(!serialized.includes('+85%') && !serialized.includes('138 learners'), 'Stale 3-school average must be updated to 4-school +79% / 241 learners');
@@ -191,4 +193,37 @@ test('grant attribution uses Tether (not Tether Foundation) across authored web 
   }
 
   assert.deepEqual(offenders, [], `Authored web source must not use "Tether Foundation": ${offenders.join(', ')}`);
+});
+
+test('Year One final improvements: Support ribbon, exact headings, distinct platform download links, and closing Support CTA', () => {
+  assert.deepEqual(SUPPORT_RIBBON, {
+    href: '/support',
+    label: 'Support Hiraia!',
+    ariaLabel: 'Support Hiraia',
+  });
+  assert.equal(YEAR_ONE_HERO.eyebrow, '2026 Retrospective');
+  assert.equal(
+    YEAR_ONE_HERO.lead,
+    'From a Tether research grant and early prerelease builds to 150 donated phones, custom Filipino and English offline voices, and five Philippine school pilots with 300 participating students.',
+  );
+  const clmes = PILOT_SITES.find((s) => s.id === 'clmes');
+  assert.ok(clmes?.photo, 'Oriental Mindoro (CLMES) pilot card must feature its mountain-backdrop launch photo');
+  assert.equal(clmes.photo.src, '/dev-diary/cornelio-lintawagin-launch.jpg');
+  assert.equal(CLOSING_SUPPORT_CTA.href, '/support');
+  assert.equal(
+    CLOSING_SUPPORT_CTA.text,
+    'Support Hiraia Year Two and help us grow our app library and expand our coverage to more schools here.',
+  );
+
+  // Every platform panel links to its own official homepage download tab anchor
+  assert.equal(PLATFORMS_SHOWCASE.length, 3);
+  const validIds = new Set(DOWNLOAD_PLATFORMS.map((p) => p.id));
+  const hrefs = new Set<string>();
+  for (const plat of PLATFORMS_SHOWCASE) {
+    assert.ok(validIds.has(plat.id), `Unknown platform id: ${plat.id}`);
+    assert.equal(plat.downloadHref, `/#download-${plat.id}`);
+    assert.ok(plat.downloadCta.length > 0);
+    hrefs.add(plat.downloadHref);
+  }
+  assert.equal(hrefs.size, 3, 'Android, ChromeOS, and Windows panels must have distinct download destinations');
 });

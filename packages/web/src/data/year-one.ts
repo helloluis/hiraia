@@ -53,6 +53,8 @@ export interface PlatformShowcaseItem {
   audience: string;
   summary: string;
   highlights: string[];
+  downloadHref: string;
+  downloadCta: string;
   image: MediaAsset;
 }
 
@@ -90,11 +92,17 @@ export interface SchoolReportCard {
   };
 }
 
+export const SUPPORT_RIBBON = {
+  href: '/support',
+  label: 'Support Hiraia!',
+  ariaLabel: 'Support Hiraia',
+} as const;
+
 export const YEAR_ONE_HERO = {
-  eyebrow: 'Year One Retrospective · 2026',
+  eyebrow: '2026 Retrospective',
   title: 'Hiraia Year One',
   subtitle: 'Offline AI science tutor for Filipino public schools',
-  lead: 'From a Tether research grant and early prerelease builds to 150 donated phones, custom Filipino and English offline voices, and five Philippine school pilots.',
+  lead: 'From a Tether research grant and early prerelease builds to 150 donated phones, custom Filipino and English offline voices, and five Philippine school pilots with 300 participating students.',
   heroImage: {
     src: '/landing.jpeg',
     width: 2048,
@@ -435,6 +443,8 @@ export const PLATFORMS_SHOWCASE: PlatformShowcaseItem[] = [
       'Bundled science cards, quizzes, illustrations & voices',
       'Offline Nearby sync with the Tala companion app',
     ],
+    downloadHref: '/#download-android',
+    downloadCta: 'Download for Android 10+',
     image: {
       src: '/screens/download-android.png',
       width: 720,
@@ -456,6 +466,8 @@ export const PLATFORMS_SHOWCASE: PlatformShowcaseItem[] = [
       'Multi-card side-by-side browsing layout',
       'School Chromebook field testing pending',
     ],
+    downloadHref: '/#download-chromeos',
+    downloadCta: 'Download ChromeOS preview',
     image: {
       src: '/screens/download-chromeos.png',
       width: 1366,
@@ -477,6 +489,8 @@ export const PLATFORMS_SHOWCASE: PlatformShowcaseItem[] = [
       'Full 12-question offline exam carousel',
       'No dedicated graphics card or account required',
     ],
+    downloadHref: '/#download-windows',
+    downloadCta: 'Download Windows preview',
     image: {
       src: '/screens/download-windows-exam-carousel.png',
       width: 1350,
@@ -548,7 +562,14 @@ export const PILOT_SITES: PilotSite[] = [
     launchDate: '26 October 2026',
     phonesDeployed: 36,
     reportStatus: 'reported',
-    plateNote: 'Barangay Paitan · SDO Oriental Mindoro',
+    photo: {
+      src: '/dev-diary/cornelio-lintawagin-launch.jpg',
+      width: 1600,
+      height: 1202,
+      alt: 'Students, teachers, and Hiraia collaborators standing together holding up Hiraia phones at Cornelio Lintawagin Memorial Elementary School in Naujan, Oriental Mindoro, with the Philippine flag and forested mountains behind them',
+      caption: 'Cornelio Lintawagin Memorial Elementary School, Naujan, Oriental Mindoro — launched 26 Oct 2026.',
+      date: '26 Oct 2026',
+    },
   },
   {
     id: 'siay',
@@ -676,4 +697,9 @@ export const CLOSING_QUOTE = {
     'The comparison of pre-test and post-test results revealed notable improvements in learners’ mean scores following the utilization of the HIRAIA application as a supplementary remediation tool. These results suggest that the application contributed positively to addressing learning gaps, reinforcing essential Science concepts, and enhancing learners’ understanding of the subject competencies.',
   author: 'ANN REA S. GLORIOSO',
   role: 'Navotas science coordinator',
+} as const;
+
+export const CLOSING_SUPPORT_CTA = {
+  href: '/support',
+  text: 'Support Hiraia Year Two and help us grow our app library and expand our coverage to more schools here.',
 } as const;

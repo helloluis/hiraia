@@ -6,6 +6,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import {
   CHAPTER_NAV,
   CLOSING_QUOTE,
+  CLOSING_SUPPORT_CTA,
   EARLY_CONCEPT_ASSETS,
   GRANT_AND_QVAC,
   HEADLINE_STATS,
@@ -16,6 +17,7 @@ import {
   PRERELEASE_SCREENSHOTS,
   SCHOOL_REPORT_CARDS,
   SEP_PITCH_SLIDES,
+  SUPPORT_RIBBON,
   VOICE_MODELS_SECTION,
   YEAR_ONE_HERO,
   type VoiceSample,
@@ -191,6 +193,14 @@ export function YearOneClient() {
         Skip to content
       </a>
 
+      <a
+        href={SUPPORT_RIBBON.href}
+        className={`mc-support ${styles.supportRibbon}`}
+        aria-label={SUPPORT_RIBBON.ariaLabel}
+      >
+        <span>{SUPPORT_RIBBON.label}</span>
+      </a>
+
       <div className={styles.progressTrack} aria-hidden="true">
         <div className={styles.progressFill} style={{ width: `${scrollPct}%` }} />
       </div>
@@ -266,9 +276,9 @@ export function YearOneClient() {
           </div>
 
           {/* Right: Major Highlights Board */}
-          <aside className={styles.highlightsPanel} aria-label="Year One major highlights">
+          <aside className={styles.highlightsPanel} aria-label="Highlights">
             <div className={styles.highlightsHeader}>
-              <h2>Year One Highlights</h2>
+              <h2>Highlights</h2>
               <span className={styles.eyebrowGold}>2026</span>
             </div>
             <ol className={styles.highlightsList}>
@@ -673,7 +683,12 @@ export function YearOneClient() {
 
             <div className={`${styles.platformGrid} ${styles.revealBlock}`} data-reveal-target>
               {PLATFORMS_SHOWCASE.map((plat) => (
-                <article key={plat.id} className={styles.platformCard}>
+                <a
+                  key={plat.id}
+                  href={plat.downloadHref}
+                  className={styles.platformCard}
+                  aria-label={`${plat.downloadCta} (${plat.status})`}
+                >
                   <div className={styles.platformHead}>
                     <h3>{plat.name}</h3>
                     <span className={plat.status === 'Available' ? styles.statusAvail : styles.statusPreview}>
@@ -681,14 +696,7 @@ export function YearOneClient() {
                     </span>
                   </div>
                   <p className={styles.platformAudience}>{plat.audience}</p>
-                  <button
-                    type="button"
-                    className={styles.platformFrame}
-                    onClick={(e) =>
-                      openLightbox({ ...plat.image, badge: `${plat.name} · ${plat.status}` }, e.currentTarget)
-                    }
-                    aria-label={`Inspect ${plat.name} screenshot full-screen`}
-                  >
+                  <div className={styles.platformFrame}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={plat.image.src}
@@ -698,14 +706,18 @@ export function YearOneClient() {
                       loading="lazy"
                       decoding="async"
                     />
-                  </button>
-                  <p style={{ fontSize: '0.94rem', lineHeight: 1.5, margin: 0 }}>{plat.summary}</p>
+                  </div>
+                  <p className={styles.platformSummary}>{plat.summary}</p>
                   <ul className={styles.platformBullets}>
                     {plat.highlights.map((h) => (
                       <li key={h}>{h}</li>
                     ))}
                   </ul>
-                </article>
+                  <span className={styles.platformCta}>
+                    <span>{plat.downloadCta}</span>
+                    <span aria-hidden="true">→</span>
+                  </span>
+                </a>
               ))}
             </div>
 
@@ -869,6 +881,10 @@ export function YearOneClient() {
               </div>
             </div>
           </div>
+
+          <p className={`${styles.closingSupportCta} ${styles.revealBlock}`} data-reveal-target>
+            <a href={CLOSING_SUPPORT_CTA.href}>{CLOSING_SUPPORT_CTA.text}</a>
+          </p>
         </section>
       </main>
 
