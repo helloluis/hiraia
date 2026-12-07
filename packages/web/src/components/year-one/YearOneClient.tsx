@@ -9,6 +9,7 @@ import {
   CLOSING_SUPPORT_CTA,
   EARLY_CONCEPT_ASSETS,
   GRANT_AND_QVAC,
+  HARDWARE_FEATURES,
   HEADLINE_STATS,
   MAJOR_HIGHLIGHTS,
   ORIGINAL_MAY_PITCH_SLIDES,
@@ -20,12 +21,84 @@ import {
   SUPPORT_RIBBON,
   VOICE_MODELS_SECTION,
   YEAR_ONE_HERO,
+  type HardwareFeatureItem,
   type VoiceSample,
 } from '@/data/year-one';
 import { EvidenceLightbox, type LightboxItem } from './EvidenceLightbox';
 import styles from './YearOne.module.css';
 
 type DeckEdition = 'may30' | 'sep21';
+
+function HardwareFeatureIcon({ icon }: { icon: HardwareFeatureItem['icon'] }) {
+  if (icon === 'wifi-off') {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        width="28"
+        height="28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M3.8 12.2a17.2 17.2 0 0 1 24.4 0" />
+        <path d="M7.9 16.4a11.5 11.5 0 0 1 16.2 0" />
+        <path d="M12.1 20.6a5.6 5.6 0 0 1 7.8 0" />
+        <circle cx="16" cy="24.5" r="1.55" fill="currentColor" stroke="none" />
+        <path d="M5.5 5.5L26.5 26.5" stroke="#EFE0B7" strokeWidth="4.6" />
+        <path d="M5.5 5.5L26.5 26.5" strokeWidth="2.2" />
+      </svg>
+    );
+  }
+  if (icon === 'shared-phones') {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        width="28"
+        height="28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <circle cx="7.2" cy="11" r="2.9" />
+        <path d="M2.5 22c0-2.8 2.1-4.7 4.9-4.7 1.5 0 2.7.5 3.6 1.3" />
+        <circle cx="24.8" cy="11" r="2.9" />
+        <path d="M29.5 22c0-2.8-2.1-4.7-4.9-4.7-1.5 0-2.7.5-3.6 1.3" />
+        <rect x="11" y="6" width="10" height="20" rx="2.3" fill="#EFE0B7" />
+        <path d="M14.6 9h2.8" />
+        <circle cx="16" cy="22.8" r="0.95" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      width="28"
+      height="28"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.05"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M7.5 4.5h11.3L24.5 10v16a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2Z" fill="#EFE0B7" />
+      <path d="M18.8 4.5V10h5.7" />
+      <path d="M9.6 15.2l1.6 1.6 3.2-3.4" />
+      <path d="M16.8 15.2h4.6" />
+      <path d="M9.6 21.5l1.6 1.6 3.2-3.4" />
+      <path d="M16.8 21.5h4.6" />
+    </svg>
+  );
+}
 
 export function YearOneClient() {
   const [deckEdition, setDeckEdition] = useState<DeckEdition>('may30');
@@ -649,22 +722,18 @@ export function YearOneClient() {
                 </p>
               </div>
               <div className={styles.hardwareCalloutCard}>
-                <div className={styles.bigStatRow}>
-                  <span className={styles.bigStatNum}>150</span>
-                  <span className={styles.bigStatLabel}>mobile phones donated by Yield Guild Games</span>
-                </div>
-                <ul className={styles.hardwareList}>
-                  <li>
-                    <strong>Zero classroom Wi-Fi needed:</strong> cards, illustrations, quizzes, and voices live on the
-                    device.
-                  </li>
-                  <li>
-                    <strong>Shared classroom sets:</strong> schools rotate handsets across science classes and
-                    remediation blocks.
-                  </li>
-                  <li>
-                    <strong>Offline Tala sync:</strong> teachers collect class activity over local Nearby transfers.
-                  </li>
+                <ul className={styles.hardwareFeatureList}>
+                  {HARDWARE_FEATURES.map((feature) => (
+                    <li key={feature.id} className={styles.hardwareFeatureItem}>
+                      <div className={styles.hardwareFeatureHead}>
+                        <span className={styles.hardwareFeatureIcon} aria-hidden="true">
+                          <HardwareFeatureIcon icon={feature.icon} />
+                        </span>
+                        <h3 className={styles.hardwareFeatureTitle}>{feature.title}</h3>
+                      </div>
+                      <p className={styles.hardwareFeatureBody}>{feature.description}</p>
+                    </li>
+                  ))}
                 </ul>
               </div>
             </div>

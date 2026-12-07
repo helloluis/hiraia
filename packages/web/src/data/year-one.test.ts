@@ -9,6 +9,7 @@ import {
   CLOSING_SUPPORT_CTA,
   EARLY_CONCEPT_ASSETS,
   GRANT_AND_QVAC,
+  HARDWARE_FEATURES,
   HEADLINE_STATS,
   MAJOR_HIGHLIGHTS,
   ORIGINAL_MAY_PITCH_SLIDES,
@@ -249,4 +250,42 @@ test('Year One final improvements: Support ribbon, exact headings, distinct plat
     hrefs.add(plat.downloadHref);
   }
   assert.equal(hrefs.size, 3, 'Android, ChromeOS, and Windows panels must have distinct download destinations');
+});
+
+test('Chapter 04 hardware card removes duplicate 150 stat, provides 3 icon-paired feature groups, and keeps each blurb <= 25 words', () => {
+  assert.equal(HARDWARE_FEATURES.length, 3);
+  assert.deepEqual(
+    HARDWARE_FEATURES.map((f) => ({ id: f.id, icon: f.icon, title: f.title })),
+    [
+      { id: 'zero-wifi', icon: 'wifi-off', title: 'Zero classroom Wi-Fi needed' },
+      { id: 'shared-sets', icon: 'shared-phones', title: 'Shared classroom sets' },
+      { id: 'tala-sync', icon: 'tala-sync', title: 'Offline Tala sync' },
+    ],
+  );
+
+  for (const feature of HARDWARE_FEATURES) {
+    const wsWords = feature.description.trim().split(/\s+/);
+    const strictWords = feature.description.match(/[A-Za-z0-9’']+/g) ?? [];
+    assert.ok(
+      wsWords.length <= 25 && strictWords.length <= 25,
+      `Hardware blurb "${feature.title}" exceeds 25 words: ws=${wsWords.length}, strict=${strictWords.length}`,
+    );
+    assert.ok(wsWords.length >= 15, `Hardware blurb "${feature.title}" should be fleshed out (got ${wsWords.length} words)`);
+    assert.ok(!feature.description.includes('-'), `Avoid hyphenation to game word count in "${feature.title}"`);
+    assert.ok(
+      !/automatic(?:ally)?\s+sync|dashboard|encrypt|cloud\s+backup|turn\s+off\s+(?:wi-?fi|bluetooth)/i.test(
+        feature.description,
+      ),
+      `Unverified or misleading claim in "${feature.title}": ${feature.description}`,
+    );
+  }
+
+  const clientPath = path.resolve(import.meta.dirname, '../components/year-one/YearOneClient.tsx');
+  const clientSrc = fs.readFileSync(clientPath, 'utf8');
+  assert.ok(!clientSrc.includes('bigStatRow') && !clientSrc.includes('bigStatNum'), 'Duplicate 150 stat block must be removed from right hardware card');
+  assert.ok(
+    clientSrc.includes('150 donated phones put offline science into classrooms'),
+    'Left-hand 150 donated phones headline must remain preserved',
+  );
+  assert.ok(clientSrc.includes('HARDWARE_FEATURES.map'), 'Right hardware card must render structured HARDWARE_FEATURES');
 });

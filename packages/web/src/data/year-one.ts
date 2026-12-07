@@ -46,6 +46,13 @@ export interface VoiceSample {
   src: string;
 }
 
+export interface HardwareFeatureItem {
+  id: string;
+  icon: 'wifi-off' | 'shared-phones' | 'tala-sync';
+  title: string;
+  description: string;
+}
+
 export interface PlatformShowcaseItem {
   id: 'android' | 'chromeos' | 'windows';
   name: string;
@@ -429,6 +436,30 @@ export const VOICE_MODELS_SECTION = {
     },
   ] as VoiceSample[],
 } as const;
+
+export const HARDWARE_FEATURES: HardwareFeatureItem[] = [
+  {
+    id: 'zero-wifi',
+    icon: 'wifi-off',
+    title: 'Zero classroom Wi-Fi needed',
+    description:
+      'Science cards, illustrations, quizzes, and offline voices come preloaded on every handset, so students study smoothly without school internet or mobile data.',
+  },
+  {
+    id: 'shared-sets',
+    icon: 'shared-phones',
+    title: 'Shared classroom sets',
+    description:
+      'Schools rotate donated handsets across science classes and remediation blocks, while local student profiles keep each learner’s reading and quiz progress separate.',
+  },
+  {
+    id: 'tala-sync',
+    icon: 'tala-sync',
+    title: 'Offline Tala sync',
+    description:
+      'Teachers run the Tala companion app on a separate Android phone to collect student card views and quiz activity through local Nearby transfers.',
+  },
+];
 
 export const PLATFORMS_SHOWCASE: PlatformShowcaseItem[] = [
   {

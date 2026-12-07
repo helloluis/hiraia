@@ -972,8 +972,8 @@
 /* CHAPTER 04 · HARDWARE, PLATFORMS & 5 PILOTS */
 .hardwareHero {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 32px;
   align-items: center;
 }
 .hardwareCalloutCard {
@@ -981,33 +981,61 @@
   color: var(--ink);
   border: 3px solid var(--ink);
   border-radius: 18px;
-  padding: 24px;
+  padding: 28px 28px 26px;
   box-shadow: 0 8px 0 rgba(28, 59, 46, 0.45);
 }
-.bigStatRow {
+.hardwareFeatureList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.hardwareFeatureItem {
+  padding: 18px 0;
+}
+.hardwareFeatureItem:first-child {
+  padding-top: 0;
+}
+.hardwareFeatureItem:last-child {
+  padding-bottom: 0;
+}
+.hardwareFeatureItem + .hardwareFeatureItem {
+  border-top: 1.5px solid rgba(28, 59, 46, 0.16);
+}
+.hardwareFeatureHead {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 14px;
-  flex-wrap: wrap;
 }
-.bigStatNum {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: clamp(3rem, 5vw, 4.2rem);
-  line-height: 0.95;
-  color: var(--accent);
-}
-.bigStatLabel {
-  font-size: 1.12rem;
-  font-weight: 700;
+.hardwareFeatureIcon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #efe0b7;
+  border: 2px solid var(--ink);
   color: var(--ink);
 }
-.hardwareList {
-  margin-top: 14px;
-  padding-left: 20px;
-  display: grid;
-  gap: 8px;
-  font-size: 0.98rem;
-  line-height: 1.5;
+.hardwareFeatureTitle {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(1.22rem, 1.75vw, 1.4rem);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.hardwareFeatureBody {
+  margin: 8px 0 0;
+  padding-left: 58px;
+  font-family: 'Zilla Slab', Georgia, serif;
+  font-size: 0.99rem;
+  line-height: 1.52;
+  color: rgba(28, 59, 46, 0.92);
+  text-wrap: pretty;
 }
 
 .platformGrid {
@@ -1805,6 +1833,16 @@
   }
   .highlightsPanel {
     padding: 18px 16px;
+  }
+  .hardwareCalloutCard {
+    padding: 22px 18px;
+  }
+  .hardwareFeatureItem {
+    padding: 16px 0;
+  }
+  .hardwareFeatureBody {
+    padding-left: 0;
+    margin-top: 10px;
   }
   .band {
     padding: 52px 16px;
