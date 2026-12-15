@@ -109,7 +109,12 @@ export const YEAR_ONE_HERO = {
   eyebrow: '2026 Retrospective',
   title: 'Hiraia Year One',
   subtitle: 'Offline AI science tutor for Filipino public schools',
-  lead: 'From a Tether research grant and early prerelease builds to 150 donated phones, custom Filipino and English offline voices, and five Philippine school pilots with 300 participating students.',
+  leadPrefix: 'With a research grant from ',
+  leadGrantLinkLabel: 'Tether and the QVAC Foundation',
+  leadGrantHref: '#grant-qvac',
+  leadSuffix:
+    ', we took Hiraia from an early prototype to classrooms across the Philippines, complete with our own Filipino and English offline voice models.',
+  lead: 'With a research grant from Tether and the QVAC Foundation, we took Hiraia from an early prototype to classrooms across the Philippines, complete with our own Filipino and English offline voice models.',
   heroImage: {
     src: '/landing.jpeg',
     width: 2048,
@@ -121,7 +126,7 @@ export const YEAR_ONE_HERO = {
 } as const;
 
 export const HEADLINE_STATS: HeadlineStat[] = [
-  { value: '$18k', label: 'Tether Research Grant' },
+  { value: '300', label: 'Participating students' },
   { value: '150', label: 'Mobile phones donated by YGG' },
   { value: '5', label: 'Philippine pilot schools' },
   { value: '+79%', label: 'Average improvement in student exam scores' },
@@ -179,7 +184,7 @@ export const GRANT_AND_QVAC = {
   eyebrow: 'Chapter 01 · Tether Research Grant & QVAC SDK',
   title: 'Built with Tether’s research grant and QVAC SDK',
   intro:
-    'Hiraia’s first year was made possible by an $18k research grant from Tether and QVAC Foundation. From day one, we built on the QVAC SDK so every essential science lesson runs locally on a student’s phone — while laying the technical groundwork for future decentralized inference.',
+    'Hiraia’s first year was made possible by a research grant from Tether and the QVAC Foundation. From day one, we built on the QVAC SDK so every essential science lesson runs locally on a student’s phone — while laying the technical groundwork for future decentralized inference.',
   pillars: [
     {
       title: 'Zero cloud cost per student',

@@ -324,7 +324,13 @@ export function YearOneClient() {
               <i />
               <span />
             </div>
-            <p className={styles.heroLead}>{YEAR_ONE_HERO.lead}</p>
+            <p className={styles.heroLead}>
+              {YEAR_ONE_HERO.leadPrefix}
+              <a href={YEAR_ONE_HERO.leadGrantHref} className={styles.heroLeadGrantLink}>
+                {YEAR_ONE_HERO.leadGrantLinkLabel}
+              </a>
+              {YEAR_ONE_HERO.leadSuffix}
+            </p>
 
             <dl className={styles.heroStatsGrid} aria-label="Year One headline statistics">
               {HEADLINE_STATS.map((st) => (

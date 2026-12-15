@@ -38,7 +38,7 @@ const EXPECTED_REPORT_SHA256: Record<string, string> = {
 
 test('four headline stats match Luis specs and reproducible 4-school learner-weighted relative improvement (+79%)', () => {
   assert.equal(HEADLINE_STATS.length, 4);
-  assert.deepEqual(HEADLINE_STATS[0], { value: '$18k', label: 'Tether Research Grant' });
+  assert.deepEqual(HEADLINE_STATS[0], { value: '300', label: 'Participating students' });
   assert.deepEqual(HEADLINE_STATS[1], { value: '150', label: 'Mobile phones donated by YGG' });
   assert.deepEqual(HEADLINE_STATS[2], { value: '5', label: 'Philippine pilot schools' });
 
@@ -205,8 +205,27 @@ test('Year One final improvements: Support ribbon, exact headings, distinct plat
   assert.equal(YEAR_ONE_HERO.eyebrow, '2026 Retrospective');
   assert.equal(
     YEAR_ONE_HERO.lead,
-    'From a Tether research grant and early prerelease builds to 150 donated phones, custom Filipino and English offline voices, and five Philippine school pilots with 300 participating students.',
+    'With a research grant from Tether and the QVAC Foundation, we took Hiraia from an early prototype to classrooms across the Philippines, complete with our own Filipino and English offline voice models.',
   );
+  assert.equal(
+    `${YEAR_ONE_HERO.leadPrefix}${YEAR_ONE_HERO.leadGrantLinkLabel}${YEAR_ONE_HERO.leadSuffix}`,
+    YEAR_ONE_HERO.lead,
+  );
+  assert.equal(YEAR_ONE_HERO.leadGrantLinkLabel, 'Tether and the QVAC Foundation');
+  assert.equal(YEAR_ONE_HERO.leadGrantHref, '#grant-qvac');
+  assert.ok(
+    !GRANT_AND_QVAC.intro.includes('$') && !/\b18\s*(?:k|,000)\b/i.test(GRANT_AND_QVAC.intro),
+    'Chapter 01 intro must not disclose a grant dollar amount',
+  );
+  const yearOnePublicFiles = [
+    path.resolve(import.meta.dirname, '../app/year-one/page.tsx'),
+    path.resolve(import.meta.dirname, '../components/year-one/YearOneClient.tsx'),
+    path.resolve(import.meta.dirname, './year-one.ts'),
+  ];
+  for (const file of yearOnePublicFiles) {
+    const text = fs.readFileSync(file, 'utf8');
+    assert.ok(!/\$18\b|\b18k\b|18,000/i.test(text), `Public Year One file must not disclose grant amount: ${path.basename(file)}`);
+  }
   const clmes = PILOT_SITES.find((s) => s.id === 'clmes');
   assert.ok(clmes?.photo, 'Oriental Mindoro (CLMES) pilot card must feature its mountain-backdrop launch photo');
   assert.equal(clmes.photo.src, '/dev-diary/cornelio-lintawagin-launch.jpg');
